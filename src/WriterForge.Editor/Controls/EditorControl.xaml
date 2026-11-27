@@ -81,7 +81,8 @@
                                  FontFamily="Georgia"
                                  FontSize="14"
                                  Padding="48,24"
-                                 ContextMenuOpening="Document_ContextMenuOpening">
+                                 ContextMenuOpening="Document_ContextMenuOpening"
+                                 KeyDown="Document_KeyDown">
                         <RichTextBox.ContextMenu>
                             <ContextMenu x:Name="DocContextMenu">
                                 <MenuItem Header="Cut" Click="CtxCut_Click"/>

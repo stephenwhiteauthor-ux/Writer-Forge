@@ -101,9 +101,21 @@ public partial class MainWindow : RibbonWindow
         _syncingRibbon = true;
         try
         {
-            StyleBox.Items.Clear();
-            foreach (var (name, key) in Editor.GetParagraphStyles())
-                StyleBox.Items.Add(new ComboBoxItem { Content = name, Tag = key });
+            // Rebuild the quick-styles gallery, keeping the built-in preview tiles.
+            var builtIn = new HashSet<string>(EditorControl.BuiltInStyles.Select(s => s.Key));
+            for (var i = StyleGalleryCat.Items.Count - 1; i >= 0; i--)
+            {
+                if (StyleGalleryCat.Items[i] is RibbonGalleryItem { Tag: string k } && !builtIn.Contains(k))
+                    StyleGalleryCat.Items.RemoveAt(i);
+            }
+            foreach (var (name, key) in Editor.GetParagraphStyles().Where(s => !builtIn.Contains(s.Key)))
+            {
+                StyleGalleryCat.Items.Add(new RibbonGalleryItem
+                {
+                    Tag = key,
+                    Content = new TextBlock { Text = name, FontSize = 11 },
+                });
+            }
         }
         finally
         {
@@ -128,11 +140,9 @@ public partial class MainWindow : RibbonWindow
             AlignCenterToggle.IsChecked = s.Alignment == TextAlignment.Center;
             AlignRightToggle.IsChecked = s.Alignment == TextAlignment.Right;
             AlignJustifyToggle.IsChecked = s.Alignment == TextAlignment.Justify;
-            BulletsToggle.IsChecked = s.Bullets;
-            NumbersToggle.IsChecked = s.Numbers;
+            _ = s.Bullets; _ = s.Numbers; // list state shown via editor markers
             SelectComboItem(FontBox, s.FontFamily);
             SelectComboItem(SizeBox, s.FontSize?.ToString("0.##", CultureInfo.InvariantCulture));
-            SelectComboItem(StyleBox, s.StyleKey ?? "StyleNormal");
             TableTab.Visibility = s.InTable ? Visibility.Visible : Visibility.Collapsed;
         }
         finally
@@ -168,19 +178,64 @@ public partial class MainWindow : RibbonWindow
     private void AlignCenter_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Center);
     private void AlignRight_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Right);
     private void AlignJustify_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Justify);
-    private void Bullets_Click(object sender, RoutedEventArgs e) => Editor.ToggleBullets();
-    private void Numbers_Click(object sender, RoutedEventArgs e) => Editor.ToggleNumbered();
+    private void ListStyle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<TextMarkerStyle>(tag, out var style))
+            Editor.SetListStyle(style);
+    }
+    private void ListLevelUp_Click(object sender, RoutedEventArgs e) => Editor.IncreaseListLevel();
+    private void ListLevelDown_Click(object sender, RoutedEventArgs e) => Editor.DecreaseListLevel();
     private void IndentRight_Click(object sender, RoutedEventArgs e) => Editor.Indent(24);
     private void IndentLeft_Click(object sender, RoutedEventArgs e) => Editor.Indent(-24);
     private void ClearFormatting_Click(object sender, RoutedEventArgs e) => Editor.ClearFormatting();
     private void FontColor_Click(object sender, RoutedEventArgs e) => Editor.ShowFontColorMenu(FontColorBtn);
     private void Highlight_Click(object sender, RoutedEventArgs e) => Editor.ShowHighlightMenu(HighlightBtn);
 
+    // ---------- Clipboard ----------
+    private void PasteMain_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepFormatting();
+    private void PasteKeepFormatting_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepFormatting();
+    private void PasteKeepText_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepText();
+    private void PainterOnce_Click(object sender, RoutedEventArgs e) => Editor.FormatPainter(false);
+    private void PainterLocked_Click(object sender, RoutedEventArgs e) => Editor.FormatPainter(true);
+
+    // ---------- Font extras ----------
+    private void Case_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } && Enum.TryParse<EditorControl.TextCase>(tag, out var mode))
+            Editor.ChangeTextCase(mode);
+    }
+    private void SizeUp_Click(object sender, RoutedEventArgs e) => Editor.AdjustFontSize(true);
+    private void SizeDown_Click(object sender, RoutedEventArgs e) => Editor.AdjustFontSize(false);
+    private void UnderlineStyle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag })
+            Editor.SetUnderlineStyle(tag);
+    }
+    private void UnderlineColor_Click(object sender, RoutedEventArgs e) =>
+        Editor.ShowUnderlineColorMenu(UnderlineMenuButton);
+
+    // ---------- Paragraph extras ----------
+    private void SortAsc_Click(object sender, RoutedEventArgs e) => Editor.SortParagraphs(true);
+    private void SortDesc_Click(object sender, RoutedEventArgs e) => Editor.SortParagraphs(false);
+    private void BorderPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag })
+            Editor.SetParagraphBorder(tag);
+    }
+    private void SelectAll_Click(object sender, RoutedEventArgs e) => Editor.SelectAllText();
+
     private void FontBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (_syncingRibbon || Editor is null) return;
         if (FontBox.SelectedItem is ComboBoxItem { Tag: string name })
             Editor.SetFontFamily(name);
+    }
+
+    private void FontBox_LostFocus(object sender, RoutedEventArgs e)
+    {
+        if (_syncingRibbon || Editor is null) return;
+        if (!string.IsNullOrWhiteSpace(FontBox.Text))
+            Editor.SetFontFamily(FontBox.Text.Trim());
     }
 
     private void SizeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -191,11 +246,25 @@ public partial class MainWindow : RibbonWindow
             Editor.SetFontSize(size);
     }
 
-    private void StyleBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void SizeBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (_syncingRibbon || Editor is null) return;
-        if (StyleBox.SelectedItem is ComboBoxItem { Tag: string key })
+        if (double.TryParse(SizeBox.Text, NumberStyles.Float, CultureInfo.InvariantCulture, out var size) &&
+            size is >= 1 and <= 1638)
+            Editor.SetFontSize(size);
+    }
+
+    private void StyleGallery_SelectionChanged(object sender, RoutedPropertyChangedEventArgs<object> e)
+    {
+        if (_syncingRibbon || Editor is null) return;
+        if (StyleGallery.SelectedItem is RibbonGalleryItem { Tag: string key })
+        {
             Editor.SetStyle(key);
+            // Clear selection so clicking the same style again re-fires.
+            _syncingRibbon = true;
+            StyleGallery.SelectedItem = null;
+            _syncingRibbon = false;
+        }
     }
 
     private void SpacingBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -398,6 +467,80 @@ public partial class MainWindow : RibbonWindow
     private const int PickerRows = 8;
     private int _pickRows;
     private int _pickCols;
+
+    // ---------- Insert tab ----------
+    private void CoverPage_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string kind })
+            Editor.InsertCoverPage(kind);
+    }
+    private void BlankPage_Click(object sender, RoutedEventArgs e) => Editor.InsertBlankPage();
+    private void PageBreak_Click(object sender, RoutedEventArgs e) => Editor.InsertPageBreak();
+    private void TablePicker_Click(object sender, RoutedEventArgs e)
+    {
+        BuildTablePicker();
+        TablePickerPopup.IsOpen = true;
+    }
+    private void InsertTableDialog_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new InsertTableWindow { Owner = this };
+        if (dlg.ShowDialog() == true)
+            Editor.InsertTable(dlg.Rows, dlg.Columns);
+    }
+    private void ConvertTable_Click(object sender, RoutedEventArgs e) => Editor.ConvertSelectionToTable();
+    private void Hyperlink_Click(object sender, RoutedEventArgs e)
+    {
+        var urlDlg = new TextInputWindow("Insert Hyperlink", "Address (e.g. https://example.com):") { Owner = this };
+        if (urlDlg.ShowDialog() != true) return;
+        var textDlg = new TextInputWindow("Insert Hyperlink", "Text to display (leave empty for the address):", urlDlg.Value)
+        { Owner = this };
+        textDlg.ShowDialog();
+        Editor.InsertHyperlink(urlDlg.Value, textDlg.Value);
+    }
+    private void Bookmark_Click(object sender, RoutedEventArgs e) =>
+        new BookmarkWindow(Editor) { Owner = this }.ShowDialog();
+    private void EditHeader_Click(object sender, RoutedEventArgs e)
+    {
+        PrintLayoutToggle.IsChecked = true;
+        MessageBox.Show(this, "Click the header text at the top of any page to edit it.",
+            "Header", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void EditFooter_Click(object sender, RoutedEventArgs e)
+    {
+        PrintLayoutToggle.IsChecked = true;
+        MessageBox.Show(this, "Click the footer text at the bottom of any page to edit it (the page-number part stays automatic).",
+            "Footer", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void RemoveHeader_Click(object sender, RoutedEventArgs e) => Editor.RemoveHeaderFooter(true);
+    private void RemoveFooter_Click(object sender, RoutedEventArgs e) => Editor.RemoveHeaderFooter(false);
+    private void DateTime_Click(object sender, RoutedEventArgs e)
+    {
+        var fmt = sender is MenuItem { Tag: string t } ? t : "D";
+        Editor.InsertTextAtCaret(DateTime.Now.ToString(fmt));
+    }
+    private void TextFromFile_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Filter = "Text files (*.txt;*.md;*.csv)|*.txt;*.md;*.csv|All files (*.*)|*.*",
+            Title = "Insert Text from File",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try { Editor.InsertTextAtCaret(File.ReadAllText(dlg.FileName)); }
+        catch { /* unreadable file */ }
+    }
+    private void Equation_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new EquationWindow { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Result is { Count: > 0 } inlines)
+            Editor.InsertInlinesAtCaret(inlines);
+    }
+    private void Symbol_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new SymbolPickerWindow { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Selected is { } sym)
+            Editor.InsertTextAtCaret(sym);
+    }
 
     private void InsertTableButton_Click(object sender, RoutedEventArgs e)
     {

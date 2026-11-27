@@ -29,6 +29,7 @@ using WpNumberingInstance = DocumentFormat.OpenXml.Wordprocessing.NumberingInsta
 using WpNumberingProperties = DocumentFormat.OpenXml.Wordprocessing.NumberingProperties;
 using WpNumberingLevelReference = DocumentFormat.OpenXml.Wordprocessing.NumberingLevelReference;
 using WpLevel = DocumentFormat.OpenXml.Wordprocessing.Level;
+using WpIndentation = DocumentFormat.OpenXml.Wordprocessing.Indentation;
 using WpLevelText = DocumentFormat.OpenXml.Wordprocessing.LevelText;
 using WpNumberFormat = DocumentFormat.OpenXml.Wordprocessing.NumberingFormat;
 using WpNumberFormatValues = DocumentFormat.OpenXml.Wordprocessing.NumberFormatValues;
@@ -101,14 +102,39 @@ namespace WriterForge.Editor.Services
                 var numId = _nextNum++;
 
                 var abs = new WpAbstractNum { AbstractNumberId = abstractId };
-                var lvl = new WpLevel { LevelIndex = 0 };
-                lvl.Append(new WpStart { Val = 1 });
-                lvl.Append(new WpNumberFormat
+                // Four levels, Word-style: numbered → decimal/lowerLetter/lowerRoman/decimal;
+                // bullets → • ◦ ▪ · per level.
+                for (var ilvl = 0; ilvl < 4; ilvl++)
                 {
-                    Val = isBullet ? WpNumberFormatValues.Bullet : WpNumberFormatValues.Decimal,
-                });
-                lvl.Append(new WpLevelText { Val = isBullet ? "•" : "%1." });
-                abs.Append(lvl);
+                    var lvl = new WpLevel { LevelIndex = ilvl };
+                    lvl.Append(new WpStart { Val = 1 });
+                    lvl.Append(new WpNumberFormat
+                    {
+                        Val = isBullet
+                            ? WpNumberFormatValues.Bullet
+                            : ilvl switch
+                            {
+                                1 => WpNumberFormatValues.LowerLetter,
+                                2 => WpNumberFormatValues.LowerRoman,
+                                _ => WpNumberFormatValues.Decimal,
+                            },
+                    });
+                    lvl.Append(new WpLevelText
+                    {
+                        Val = isBullet
+                            ? ilvl switch { 0 => "•", 1 => "◦", 2 => "▪", _ => "·" }
+                            : $"%{ilvl + 1}.",
+                    });
+                    lvl.Append(new WpParagraphProperties
+                    {
+                        Indentation = new WpIndentation
+                        {
+                            Left = (720 + 360 * ilvl).ToString(),
+                            Hanging = "360",
+                        },
+                    });
+                    abs.Append(lvl);
+                }
                 _abstracts.Add(abs);
 
                 var num = new WpNumberingInstance { NumberID = numId };
@@ -129,7 +155,7 @@ namespace WriterForge.Editor.Services
             }
         }
 
-        private static void ExportBlock(Block block, WpBody body, NumberingState state)
+        private static void ExportBlock(Block block, WpBody body, NumberingState state, int listDepth = 0)
         {
             switch (block)
             {
@@ -138,19 +164,20 @@ namespace WriterForge.Editor.Services
                     break;
                 case Section section:
                     foreach (var child in section.Blocks)
-                        ExportBlock(child, body, state);
+                        ExportBlock(child, body, state, listDepth);
                     break;
                 case List list:
                     var numId = state.GetNumId(list.MarkerStyle);
+                    var ilvl = Math.Min(listDepth, 3);
                     foreach (var item in list.ListItems)
                     {
                         var first = true;
                         foreach (var child in item.Blocks)
                         {
                             if (child is Paragraph itemParagraph)
-                                body.AppendChild(ExportParagraph(itemParagraph, state, first ? numId : 0));
+                                body.AppendChild(ExportParagraph(itemParagraph, state, first ? numId : 0, ilvl));
                             else
-                                ExportBlock(child, body, state);
+                                ExportBlock(child, body, state, child is List ? listDepth + 1 : listDepth);
                             first = false;
                         }
                     }
@@ -158,7 +185,7 @@ namespace WriterForge.Editor.Services
             }
         }
 
-        private static WpParagraph ExportParagraph(Paragraph paragraph, NumberingState state, int numId = 0)
+        private static WpParagraph ExportParagraph(Paragraph paragraph, NumberingState state, int numId = 0, int ilvl = 0)
         {
             var wp = new WpParagraph();
             var pPr = new WpParagraphProperties();
@@ -172,7 +199,7 @@ namespace WriterForge.Editor.Services
                 pPr.Append(new WpNumberingProperties
                 {
                     NumberingId = new WpNumberingId { Val = numId },
-                    NumberingLevelReference = new WpNumberingLevelReference { Val = 0 },
+                    NumberingLevelReference = new WpNumberingLevelReference { Val = ilvl },
                 });
             }
 
@@ -192,6 +219,8 @@ namespace WriterForge.Editor.Services
                     wp.AppendChild(ExportRun(r));
                 else if (run is LineBreak)
                     wp.AppendChild(new WpRun(new WpBreak()));
+                else if (run is InlineUIContainer c && EquationService.GetLinearText(c) is { } linear)
+                    wp.AppendChild(new WpRun(new WpText(linear)));
             }
 
             return wp;

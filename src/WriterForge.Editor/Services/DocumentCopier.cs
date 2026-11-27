@@ -92,6 +92,14 @@ namespace WriterForge.Editor.Services
                 if (!double.IsNaN(img.Height)) copy.Height = img.Height;
                 dst.Child = copy;
             }
+            else if (EquationService.GetEquationNode(src) is { } eqNode
+                     && EquationService.BuildVisual(eqNode, EquationService.GetEquationFontSize(src)) is { } visual)
+            {
+                dst.Child = visual;
+                EquationService.SetLinearText(dst, EquationService.GetLinearText(src));
+                dst.SetValue(EquationService.EquationNodeProperty, eqNode);
+                dst.SetValue(EquationService.EquationFontSizeProperty, EquationService.GetEquationFontSize(src));
+            }
             return dst;
         }
 

@@ -181,6 +181,11 @@ public static class PdfExportService
                     case WF.LineBreak: sb.Append('\n'); break;
                     case WF.Span s: Walk(s.Inlines); break;
                     case WF.InlineUIContainer c:
+                        if (EquationService.GetLinearText(c) is { } linear)
+                        {
+                            sb.Append(linear);
+                            break;
+                        }
                         if (TryImageEntry(c, out var img))
                         {
                             Flush();
@@ -280,7 +285,9 @@ public static class PdfExportService
                 {
                     case WF.Run r: sb.Append(r.Text); break;
                     case WF.LineBreak: sb.Append('\n'); break;
-                    case WF.InlineUIContainer: sb.Append("[image]"); break;
+                    case WF.InlineUIContainer c:
+                        sb.Append(EquationService.GetLinearText(c) ?? "[image]");
+                        break;
                     case WF.Span s: Walk(s.Inlines); break;
                 }
             }

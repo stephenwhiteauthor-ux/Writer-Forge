@@ -54,6 +54,17 @@ namespace WriterForge.Editor.Documents
         public List<FootnoteMarkerRecord>? FootnoteMarkers { get; set; }
         /// <summary>Session custom paragraph styles.</summary>
         public List<CustomStyleRecord>? CustomStyles { get; set; }
+        /// <summary>Named bookmark positions (paragraph index + offset + context hint).</summary>
+        public List<BookmarkRecord>? Bookmarks { get; set; }
+    }
+
+    /// <summary>A named bookmark: paragraph index, char offset, and a text hint for relocation.</summary>
+    public sealed class BookmarkRecord
+    {
+        public string Name { get; set; } = "";
+        public int ParagraphIndex { get; set; }
+        public int Offset { get; set; }
+        public string? Context { get; set; }
     }
 
     /// <summary>

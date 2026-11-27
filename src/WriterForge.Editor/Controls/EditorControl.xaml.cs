@@ -119,6 +119,7 @@ namespace WriterForge.Editor.Controls
                 _suspendDirty = false;
             }
             Metadata = new DocumentMetadata();
+            _bookmarks.Clear();
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
@@ -127,6 +128,7 @@ namespace WriterForge.Editor.Controls
         public void LoadDocument(string path)
         {
             _suspendDirty = true;
+            _bookmarks.Clear();
             try
             {
                 if (path.EndsWith(".wforge", StringComparison.OrdinalIgnoreCase))
@@ -136,6 +138,8 @@ namespace WriterForge.Editor.Controls
                     RestoreCustomStyles(metadata);
                     Document.Document = document;
                     Metadata = metadata;
+                    _bookmarks.Clear();
+                    if (metadata.Bookmarks is { } bms) _bookmarks.AddRange(bms);
                     ApplyImportedStyles();
                 }
                 else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
@@ -169,6 +173,9 @@ namespace WriterForge.Editor.Controls
                 DocumentAnnotations.Collect(Document.Document, Metadata);
                 Metadata.CustomStyles = _customStyles.Count > 0
                     ? new List<CustomStyleRecord>(_customStyles)
+                    : null;
+                Metadata.Bookmarks = _bookmarks.Count > 0
+                    ? new List<BookmarkRecord>(_bookmarks)
                     : null;
                 WforgePackage.Save(path, Document.Document, Metadata);
             }
@@ -216,6 +223,11 @@ namespace WriterForge.Editor.Controls
 
         private void Document_SelectionChanged(object sender, RoutedEventArgs e)
         {
+            if (_painterActive && !Document.Selection.IsEmpty)
+            {
+                ApplyFormatPainter();
+                return; // formatting changed; SyncToolbar ran inside
+            }
             SyncToolbar();
         }
 
@@ -788,8 +800,10 @@ namespace WriterForge.Editor.Controls
                 FontSize = GetValue(sel, TextElement.FontSizeProperty) as double?,
                 StyleKey = paragraph is null ? null : EditorTags.GetStyleKey(paragraph),
                 Alignment = paragraph?.TextAlignment,
-                Bullets = list?.MarkerStyle == TextMarkerStyle.Disc,
-                Numbers = list?.MarkerStyle == TextMarkerStyle.Decimal,
+                Bullets = list?.MarkerStyle is TextMarkerStyle.Disc or TextMarkerStyle.Circle
+                    or TextMarkerStyle.Square or TextMarkerStyle.Box,
+                Numbers = list?.MarkerStyle is TextMarkerStyle.Decimal or TextMarkerStyle.LowerRoman
+                    or TextMarkerStyle.UpperRoman or TextMarkerStyle.LowerLatin or TextMarkerStyle.UpperLatin,
                 InTable = TableContextAtCaret() is not null,
             });
         }
@@ -1203,6 +1217,41 @@ namespace WriterForge.Editor.Controls
             Document.CaretPosition = paragraph.ContentEnd;
         }
 
+        /// <summary>Insert a sequence of inlines at the caret (equations, etc.).
+        /// Caret lands just after the last inserted inline.</summary>
+        public void InsertInlinesAtCaret(IReadOnlyList<Inline> inlines)
+        {
+            if (inlines.Count == 0) return;
+            var caret = Document.CaretPosition;
+            var paragraph = caret.Paragraph;
+            if (paragraph is null)
+            {
+                paragraph = new Paragraph();
+                Document.Document.Blocks.Add(paragraph);
+            }
+
+            var offset = paragraph.ContentStart.GetOffsetToPosition(caret);
+            var acc = 0;
+            Inline? before = null;
+            Inline? after = null;
+            foreach (var inline in paragraph.Inlines)
+            {
+                var len = InlineLength(inline);
+                if (offset < acc + len) { after = inline; break; }
+                before = inline;
+                acc += len;
+            }
+
+            if (after is not null)
+                foreach (var i in inlines) paragraph.Inlines.InsertBefore(after, i);
+            else
+                foreach (var i in inlines) paragraph.Inlines.Add(i);
+
+            Document.CaretPosition = inlines[^1].ContentEnd;
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
         private static int InlineLength(Inline inline) => inline switch
         {
             Run run => run.Text.Length,
@@ -1254,6 +1303,9 @@ namespace WriterForge.Editor.Controls
                     case "Superscript": ToggleBaseline(BaselineAlignment.Superscript, BaselineAlignment.Baseline); break;
                     case "Bullets": ToggleList(TextMarkerStyle.Disc); break;
                     case "Numbers": ToggleList(TextMarkerStyle.Decimal); break;
+                    case "ListStyle" when a.Arg is not null && Enum.TryParse<TextMarkerStyle>(a.Arg, out var ms): SetListStyle(ms); break;
+                    case "ListLevelUp": IncreaseListLevel(); break;
+                    case "ListLevelDown": DecreaseListLevel(); break;
                     case "Clear": ClearAllFormatting(); break;
                     case "Style" when a.Arg is not null: ApplyParagraphStyle(a.Arg); break;
                     case "Font" when a.Arg is not null: ApplyFontName(a.Arg); break;
@@ -1596,6 +1648,48 @@ namespace WriterForge.Editor.Controls
         /// <summary>Toggle a numbered list on the selected paragraphs.</summary>
         public void ToggleNumbered() { ToggleList(TextMarkerStyle.Decimal); MacroRecorder.Record("Numbers"); }
 
+        /// <summary>
+        /// Gallery semantics: set the marker style on the selection. Paragraphs
+        /// already in lists get their list's MarkerStyle changed; mixed or
+        /// unlisted selections are unwrapped and re-wrapped in one list.
+        /// </summary>
+        public void SetListStyle(TextMarkerStyle markerStyle)
+        {
+            var sel = Document.Selection;
+            var selected = BlockTree.AllParagraphs(Document.Document)
+                .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 && p.ContentEnd.CompareTo(sel.Start) >= 0)
+                .ToList();
+            if (selected.Count == 0) return;
+
+            var inList = selected.Where(p => BlockTree.ParentList(p) is not null).ToList();
+            if (inList.Count == selected.Count)
+            {
+                foreach (var l in inList.Select(BlockTree.ParentList).Distinct())
+                    if (l is not null) l.MarkerStyle = markerStyle;
+            }
+            else
+            {
+                UnwrapListItems(inList);
+                WrapInList(selected, markerStyle);
+            }
+            SyncToolbar();
+            MacroRecorder.Record("ListStyle", markerStyle.ToString());
+        }
+
+        /// <summary>Multilevel list: indent the caret's item one level (Tab equivalent).</summary>
+        public void IncreaseListLevel()
+        {
+            if (IndentListItem()) { NoteStructureChanged(); SyncToolbar(); }
+            MacroRecorder.Record("ListLevelUp");
+        }
+
+        /// <summary>Multilevel list: outdent the caret's item one level (Shift+Tab equivalent).</summary>
+        public void DecreaseListLevel()
+        {
+            if (OutdentListItem()) { NoteStructureChanged(); SyncToolbar(); }
+            MacroRecorder.Record("ListLevelDown");
+        }
+
         private void ToggleList(TextMarkerStyle markerStyle)
         {
             var sel = Document.Selection;
@@ -1664,6 +1758,100 @@ namespace WriterForge.Editor.Controls
             }
         }
 
+        // ---------- List indent/outdent (Tab / Shift+Tab) ----------
+
+        private static ListItem ItemAt(List list, int index)
+        {
+            var i = 0;
+            foreach (var li in list.ListItems)
+                if (i++ == index) return li;
+            throw new ArgumentOutOfRangeException(nameof(index));
+        }
+
+        private (List List, ListItem Item, int Index)? ListItemAtCaret()
+        {
+            if (Document.CaretPosition.Paragraph?.Parent is not ListItem item ||
+                item.Parent is not List list)
+                return null;
+            var index = -1; var i = 0;
+            foreach (var li in list.ListItems)
+            {
+                if (ReferenceEquals(li, item)) { index = i; break; }
+                i++;
+            }
+            return index < 0 ? null : (list, item, index);
+        }
+
+        /// <summary>Tab: nest the caret's list item under the previous item.</summary>
+        private bool IndentListItem()
+        {
+            var ctx = ListItemAtCaret();
+            if (ctx is null || ctx.Value.Index == 0) return false;
+            var (list, item, index) = ctx.Value;
+            var prevItem = ItemAt(list, index - 1);
+
+            var nested = prevItem.Blocks.OfType<List>().LastOrDefault();
+            if (nested is null)
+            {
+                nested = new List { MarkerStyle = list.MarkerStyle, StartIndex = 1 };
+                prevItem.Blocks.Add(nested);
+            }
+
+            list.ListItems.Remove(item);
+            nested.ListItems.Add(item);
+            return true;
+        }
+
+        /// <summary>Shift+Tab: promote the caret's list item one level out.</summary>
+        private bool OutdentListItem()
+        {
+            var ctx = ListItemAtCaret();
+            if (ctx is null) return false;
+            var (list, item, _) = ctx.Value;
+            if (list.Parent is not ListItem outerItem || outerItem.Parent is not List outerList)
+                return false;
+
+            var outerItems = new List<ListItem>();
+            var outerIndex = -1; var i = 0;
+            foreach (var li in outerList.ListItems)
+            {
+                if (ReferenceEquals(li, outerItem)) outerIndex = i;
+                outerItems.Add(li); i++;
+            }
+            if (outerIndex < 0) return false;
+
+            list.ListItems.Remove(item);
+            if (list.ListItems.Count == 0 && ParentBlocksOf(list) is { } host)
+                host.Remove(list);
+
+            // ListItemCollection has no Insert — rebuild with the item spliced in.
+            outerList.ListItems.Clear();
+            for (var j = 0; j <= outerIndex; j++) outerList.ListItems.Add(outerItems[j]);
+            outerList.ListItems.Add(item);
+            for (var j = outerIndex + 1; j < outerItems.Count; j++) outerList.ListItems.Add(outerItems[j]);
+            return true;
+        }
+
+        private void Document_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && _painterActive)
+            {
+                CancelFormatPainter();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key != Key.Tab) return;
+            var handled = Keyboard.Modifiers == ModifierKeys.Shift
+                ? OutdentListItem()
+                : Keyboard.Modifiers == ModifierKeys.None && IndentListItem();
+            if (handled)
+            {
+                e.Handled = true;
+                NoteStructureChanged();
+                SyncToolbar();
+            }
+        }
+
         private static BlockCollection? ParentBlocksOf(Block block) =>
             block.Parent switch
             {
@@ -1673,6 +1861,670 @@ namespace WriterForge.Editor.Controls
                 TableCell cell => cell.Blocks,
                 _ => null,
             };
+
+        // ---------- Home ribbon parity ----------
+
+        /// <summary>Change-case modes matching Word's Change Case menu.</summary>
+        public enum TextCase { Sentence, Lower, Upper, Title, Toggle }
+
+        /// <summary>
+        /// Apply a case transform to the selection, preserving run formatting.
+        /// Runs partially covered by the selection are split so only the
+        /// selected characters change case.
+        /// </summary>
+        public void ChangeTextCase(TextCase mode)
+        {
+            var sel = Document.Selection;
+            if (sel.IsEmpty) return;
+            foreach (var para in BlockTree.AllParagraphs(Document.Document)
+                .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 && p.ContentEnd.CompareTo(sel.Start) >= 0))
+            {
+                foreach (var run in para.Inlines.ToList().OfType<Run>())
+                {
+                    var rs = run.ContentStart;
+                    var re = run.ContentEnd;
+                    if (re.CompareTo(sel.Start) <= 0 || rs.CompareTo(sel.End) >= 0) continue;
+
+                    var start = rs.CompareTo(sel.Start) < 0 ? sel.Start : rs;
+                    var end = re.CompareTo(sel.End) > 0 ? sel.End : re;
+                    var i0 = rs.GetOffsetToPosition(start);
+                    var i1 = rs.GetOffsetToPosition(end);
+                    var text = run.Text;
+                    if (i0 < 0 || i1 < 0 || i1 > text.Length || i0 >= i1) continue;
+
+                    if (i0 == 0 && i1 == text.Length)
+                    {
+                        run.Text = ApplyCase(text, mode);
+                        continue;
+                    }
+
+                    var mid = new Run(ApplyCase(text.Substring(i0, i1 - i0), mode));
+                    CopyRunProps(run, mid);
+                    var tail = text.Substring(i1);
+                    if (tail.Length > 0)
+                    {
+                        var after = new Run(tail);
+                        CopyRunProps(run, after);
+                        para.Inlines.InsertBefore(run, after);
+                    }
+                    var head = text.Substring(0, i0);
+                    if (head.Length > 0)
+                    {
+                        var before = new Run(head);
+                        CopyRunProps(run, before);
+                        para.Inlines.InsertBefore(run, before);
+                    }
+                    para.Inlines.InsertBefore(run, mid);
+                    para.Inlines.Remove(run);
+                }
+            }
+            NoteStructureChanged();
+            MacroRecorder.Record("Case", mode.ToString());
+        }
+
+        private static void CopyRunProps(Run src, Run dst)
+        {
+            dst.FontFamily = src.FontFamily;
+            dst.FontSize = src.FontSize;
+            dst.FontWeight = src.FontWeight;
+            dst.FontStyle = src.FontStyle;
+            dst.Foreground = src.Foreground;
+            dst.Background = src.Background;
+            dst.BaselineAlignment = src.BaselineAlignment;
+            if (src.TextDecorations is { } td && td.Count > 0)
+                dst.TextDecorations = new TextDecorationCollection(td);
+        }
+
+        private static string ApplyCase(string text, TextCase mode) => mode switch
+        {
+            TextCase.Lower => text.ToLowerInvariant(),
+            TextCase.Upper => text.ToUpperInvariant(),
+            TextCase.Toggle => new string(text.Select(c => char.IsLetter(c)
+                ? char.IsUpper(c) ? char.ToLowerInvariant(c) : char.ToUpperInvariant(c) : c).ToArray()),
+            TextCase.Title => TitleCase(text),
+            _ => SentenceCase(text),
+        };
+
+        private static string TitleCase(string text)
+        {
+            var chars = text.ToCharArray();
+            var boundary = true;
+            for (var i = 0; i < chars.Length; i++)
+            {
+                var c = chars[i];
+                if (char.IsLetter(c))
+                {
+                    chars[i] = boundary ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c);
+                    boundary = false;
+                }
+                else if (c != '\'' && !char.IsDigit(c))
+                    boundary = true;
+            }
+            return new string(chars);
+        }
+
+        private static string SentenceCase(string text)
+        {
+            var chars = text.ToLowerInvariant().ToCharArray();
+            var start = true;
+            for (var i = 0; i < chars.Length; i++)
+            {
+                if (char.IsLetter(chars[i]))
+                {
+                    if (start) chars[i] = char.ToUpperInvariant(chars[i]);
+                    start = false;
+                }
+                else if (chars[i] is '.' or '!' or '?' or '\n' or '\r')
+                    start = true;
+            }
+            return new string(chars);
+        }
+
+        private static readonly double[] FontSizePresets =
+            { 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72 };
+
+        /// <summary>Step the selection's font size up or down the standard preset list.</summary>
+        public void AdjustFontSize(bool increase)
+        {
+            var current = Document.Selection.GetPropertyValue(TextElement.FontSizeProperty) as double? ?? 11;
+            double target;
+            if (increase)
+                target = FontSizePresets.FirstOrDefault(s => s > current + 0.01) is { } up && up > 0 ? up : FontSizePresets[^1];
+            else
+                target = FontSizePresets.LastOrDefault(s => s < current - 0.01) is { } down && down > 0 ? down : FontSizePresets[0];
+            ApplyProperty(TextElement.FontSizeProperty, target);
+            SyncToolbar();
+            MacroRecorder.Record("Size", target.ToString(CultureInfo.InvariantCulture));
+        }
+
+        // ---------- Underline styles ----------
+
+        /// <summary>
+        /// Set an underline style on the selection. Keys: Single, Thick, Dotted,
+        /// Dashed, DashDot, DashDotDot; null/"None" removes underlining.
+        /// </summary>
+        public void SetUnderlineStyle(string? key)
+        {
+            var sel = Document.Selection;
+            if (sel.GetPropertyValue(Inline.TextDecorationsProperty) is not TextDecorationCollection current)
+                current = new TextDecorationCollection();
+
+            var decorations = new TextDecorationCollection();
+            foreach (var d in current)
+                if (d.Location != TextDecorationLocation.Underline)
+                    decorations.Add(d);
+
+            if (key is not null && key != "None")
+            {
+                var fg = sel.GetPropertyValue(TextElement.ForegroundProperty) as Brush ?? Brushes.Black;
+                var (thickness, dash) = key switch
+                {
+                    "Thick" => (2.2, DashStyles.Solid),
+                    "Dotted" => (1.0, DashStyles.Dot),
+                    "Dashed" => (1.0, DashStyles.Dash),
+                    "DashDot" => (1.0, DashStyles.DashDot),
+                    "DashDotDot" => (1.0, DashStyles.DashDotDot),
+                    _ => (1.0, DashStyles.Solid),
+                };
+                decorations.Add(new TextDecoration
+                {
+                    Location = TextDecorationLocation.Underline,
+                    Pen = new Pen(fg, thickness) { DashStyle = dash },
+                });
+            }
+            ApplyProperty(Inline.TextDecorationsProperty, decorations.Count > 0 ? decorations : null);
+            SyncToolbar();
+            MacroRecorder.Record("UnderlineStyle", key ?? "None");
+        }
+
+        /// <summary>Recolour the underline (keeps its line style) on the selection.</summary>
+        public void SetUnderlineColor(string hex)
+        {
+            var sel = Document.Selection;
+            if (sel.GetPropertyValue(Inline.TextDecorationsProperty) is not TextDecorationCollection current)
+                return;
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+            brush.Freeze();
+            var decorations = new TextDecorationCollection();
+            foreach (var d in current)
+            {
+                if (d.Location == TextDecorationLocation.Underline && d.Pen is { } pen)
+                {
+                    var clone = new TextDecoration
+                    {
+                        Location = d.Location,
+                        Pen = new Pen(brush, pen.Thickness) { DashStyle = pen.DashStyle },
+                    };
+                    decorations.Add(clone);
+                }
+                else decorations.Add(d);
+            }
+            ApplyProperty(Inline.TextDecorationsProperty, decorations);
+        }
+
+        /// <summary>Show the underline-colour palette anchored to <paramref name="target"/>.</summary>
+        public void ShowUnderlineColorMenu(FrameworkElement target) => ShowColorMenu(target, false, SetUnderlineColor);
+
+        private void ShowColorMenu(FrameworkElement target, bool foreground, Action<string>? custom = null)
+        {
+            var popup = new Popup
+            {
+                PlacementTarget = target,
+                Placement = PlacementMode.Bottom,
+                StaysOpen = false,
+            };
+            var wrap = new WrapPanel { Margin = new Thickness(4) };
+            foreach (var (name, hex) in foreground ? FontColorPalette : HighlightPalette)
+            {
+                var h = hex;
+                var swatch = new Border
+                {
+                    Width = 20,
+                    Height = 20,
+                    Margin = new Thickness(1),
+                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)),
+                    BorderBrush = Brushes.Gray,
+                    BorderThickness = new Thickness(0.5),
+                    Cursor = Cursors.Hand,
+                    ToolTip = name,
+                };
+                swatch.MouseLeftButtonDown += (_, _) =>
+                {
+                    if (custom is not null) custom(h);
+                    else ApplyColour(h, foreground);
+                    popup.IsOpen = false;
+                };
+                wrap.Children.Add(swatch);
+            }
+            popup.Child = new Border
+            {
+                BorderBrush = SystemColors.ControlDarkBrush,
+                BorderThickness = new Thickness(1),
+                Background = SystemColors.WindowBrush,
+                Child = wrap,
+            };
+            popup.IsOpen = true;
+        }
+
+        // ---------- Format Painter ----------
+
+        private bool _painterActive;
+        private bool _painterLocked;
+        private readonly Dictionary<DependencyProperty, object?> _paintCharProps = new();
+        private readonly Dictionary<DependencyProperty, object?> _paintParaProps = new();
+
+        private static readonly DependencyProperty[] PaintCharProps =
+        {
+            TextElement.FontFamilyProperty, TextElement.FontSizeProperty,
+            TextElement.FontWeightProperty, TextElement.FontStyleProperty,
+            TextElement.ForegroundProperty, TextElement.BackgroundProperty,
+            Inline.BaselineAlignmentProperty, Inline.TextDecorationsProperty,
+        };
+
+        private static readonly DependencyProperty[] PaintParaProps =
+        {
+            Paragraph.TextAlignmentProperty, Paragraph.MarginProperty,
+            Paragraph.BorderBrushProperty, Paragraph.BorderThicknessProperty,
+        };
+
+        /// <summary>Capture formatting from the selection; applied to the next selection.</summary>
+        public void FormatPainter(bool locked)
+        {
+            if (_painterActive && !_painterLocked) { _painterActive = false; return; }
+            if (_painterActive && _painterLocked && !locked) { _painterActive = false; return; }
+
+            var sel = Document.Selection;
+            _paintCharProps.Clear();
+            _paintParaProps.Clear();
+            foreach (var dp in PaintCharProps)
+            {
+                var v = sel.GetPropertyValue(dp);
+                if (!ReferenceEquals(v, DependencyProperty.UnsetValue) && v is not null)
+                    _paintCharProps[dp] = v;
+            }
+            var para = sel.Start.Paragraph ?? sel.End.Paragraph;
+            if (para is not null)
+                foreach (var dp in PaintParaProps)
+                {
+                    var v = para.GetValue(dp);
+                    if (!ReferenceEquals(v, DependencyProperty.UnsetValue) && v is not null)
+                        _paintParaProps[dp] = v;
+                }
+
+            _painterActive = true;
+            _painterLocked = locked;
+            SyncToolbar();
+        }
+
+        private void ApplyFormatPainter()
+        {
+            var sel = Document.Selection;
+            foreach (var (dp, v) in _paintCharProps)
+                sel.ApplyPropertyValue(dp, v);
+            foreach (var p in SelectedParagraphs())
+                foreach (var (dp, v) in _paintParaProps)
+                    p.SetValue(dp, v);
+            if (!_painterLocked) _painterActive = false;
+            SyncToolbar();
+        }
+
+        /// <summary>Cancel an active Format Painter session (Esc).</summary>
+        public void CancelFormatPainter()
+        {
+            if (_painterActive) { _painterActive = false; SyncToolbar(); }
+        }
+
+        // ---------- Sort, borders, selection, paste ----------
+
+        /// <summary>Sort contiguous selected top-level paragraphs alphabetically.</summary>
+        public void SortParagraphs(bool ascending)
+        {
+            var sel = Document.Selection;
+            var selected = BlockTree.AllParagraphs(Document.Document)
+                .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 && p.ContentEnd.CompareTo(sel.Start) >= 0 &&
+                            p.Parent is Section or FlowDocument)
+                .ToList();
+            if (selected.Count < 2) return;
+
+            var sorted = false;
+            foreach (var group in selected.GroupBy(ParentBlocksOf).Where(g => g.Key is not null))
+            {
+                var coll = group.Key!;
+                // Maximal runs of adjacent selected paragraphs (document order).
+                var runs = new List<(List<Paragraph> Paras, Block? Anchor)>();
+                List<Paragraph>? run = null;
+                foreach (var p in group)
+                {
+                    if (run is not null && ReferenceEquals(NextBlockIn(run[^1], coll), p))
+                        run.Add(p);
+                    else
+                    {
+                        run = new List<Paragraph> { p };
+                        runs.Add((run, null));
+                    }
+                }
+                foreach (var (paras, _) in runs.Where(r => r.Paras.Count > 1))
+                {
+                    var anchor = NextBlockIn(paras[^1], coll);
+                    var ordered = paras
+                        .OrderBy(p => PlainText(p).Trim(), StringComparer.CurrentCultureIgnoreCase)
+                        .ToList();
+                    if (!ascending) ordered.Reverse();
+                    foreach (var p in paras) coll.Remove(p);
+                    foreach (var p in ordered)
+                    {
+                        if (anchor is not null) coll.InsertBefore(anchor, p);
+                        else coll.Add(p);
+                    }
+                    sorted = true;
+                }
+            }
+            if (sorted) { NoteStructureChanged(); SyncToolbar(); }
+        }
+
+        private static Block? NextBlockIn(Block block, BlockCollection coll)
+        {
+            var seen = false;
+            foreach (var b in coll)
+            {
+                if (seen) return b;
+                if (ReferenceEquals(b, block)) seen = true;
+            }
+            return null;
+        }
+
+        /// <summary>Apply a paragraph border preset: none/bottom/top/left/right/all.</summary>
+        public void SetParagraphBorder(string preset)
+        {
+            var black = Brushes.Black;
+            foreach (var p in SelectedParagraphs())
+            {
+                var thickness = preset switch
+                {
+                    "bottom" => new Thickness(0, 0, 0, 1),
+                    "top" => new Thickness(0, 1, 0, 0),
+                    "left" => new Thickness(1, 0, 0, 0),
+                    "right" => new Thickness(0, 0, 1, 0),
+                    "all" or "box" => new Thickness(1),
+                    _ => new Thickness(0),
+                };
+                p.BorderBrush = black;
+                p.BorderThickness = thickness;
+            }
+            NoteStructureChanged();
+        }
+
+        /// <summary>Select the entire document (Ctrl+A equivalent for ribbon use).</summary>
+        public void SelectAllText() => Document.SelectAll();
+
+        /// <summary>Paste unformatted text at the caret (Word's "Keep Text Only").
+        /// Swaps the clipboard to plain text for the paste, then restores it.</summary>
+        public void PasteKeepText()
+        {
+            if (!Clipboard.ContainsText()) return;
+            var original = Clipboard.GetDataObject();
+            var text = Clipboard.GetText();
+            try
+            {
+                Clipboard.SetText(text);
+                Document.Paste();
+            }
+            finally
+            {
+                if (original is not null) Clipboard.SetDataObject(original);
+            }
+        }
+
+        /// <summary>Paste with the source's own formatting (Word's "Keep Source Formatting").</summary>
+        public void PasteKeepFormatting() => Document.Paste();
+
+        // ---------- Pages, cover, links, bookmarks, text ----------
+
+        /// <summary>Insert a page break at the caret: split the paragraph and
+        /// force everything after the caret onto a fresh page.</summary>
+        public void InsertPageBreak()
+        {
+            var caret = Document.CaretPosition;
+            var para = caret.Paragraph;
+            if (para is null) return;
+            caret.InsertParagraphBreak();
+            if (caret.Paragraph is { } tail) tail.BreakPageBefore = true;
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>Insert a blank page: two consecutive page breaks.</summary>
+        public void InsertBlankPage()
+        {
+            InsertPageBreak();
+            InsertPageBreak();
+        }
+
+        /// <summary>
+        /// Insert a simple cover page at the very start of the document.
+        /// Variants: "title", "half", "titleauthor". Text is real editable
+        /// paragraphs (title, author, date) — not locked placeholders.
+        /// </summary>
+        public void InsertCoverPage(string kind)
+        {
+            Paragraph P(string text, double size, bool bold = false, string? color = null,
+                        double before = 0, double after = 0)
+            {
+                var p = new Paragraph(new Run(text))
+                {
+                    FontSize = size,
+                    FontWeight = bold ? FontWeights.Bold : FontWeights.Normal,
+                    TextAlignment = TextAlignment.Center,
+                    Margin = new Thickness(0, before, 0, after),
+                };
+                if (color is not null)
+                {
+                    var b = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+                    b.Freeze();
+                    p.Foreground = b;
+                }
+                return p;
+            }
+
+            var blocks = new List<Block>();
+            switch (kind)
+            {
+                case "half":
+                    blocks.Add(P("Document Title", 36, true));
+                    break;
+                case "titleauthor":
+                    blocks.Add(P("Document Title", 30, true));
+                    blocks.Add(P("by Author Name", 16, false, "#555555", 12));
+                    blocks.Add(P(DateTime.Now.ToString("MMMM d, yyyy"), 12, false, "#555555", 24));
+                    break;
+                default:
+                    blocks.Add(P("Document Title", 32, true));
+                    blocks.Add(P("Subtitle", 18, false, "#555555", 10, 30));
+                    blocks.Add(P("Author Name", 14, false, null, 0, 6));
+                    blocks.Add(P(DateTime.Now.ToString("MMMM d, yyyy"), 12, false, "#555555"));
+                    break;
+            }
+            blocks.Add(new Paragraph { Margin = new Thickness(0, 0, 0, 120) });
+            blocks.Add(new Paragraph { BreakPageBefore = true });
+
+            var first = Document.Document.Blocks.FirstOrDefault();
+            var coll = first switch
+            {
+                Section s => s.Blocks,
+                _ => Document.Document.Blocks,
+            };
+            var anchor = coll?.FirstOrDefault();
+            if (coll is null) return;
+            foreach (var b in blocks)
+            {
+                if (anchor is null) coll.Add(b);
+                else coll.InsertBefore(anchor, b);
+            }
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>Insert plain text at the caret inheriting paragraph formatting.</summary>
+        public void InsertTextAtCaret(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            InsertInlineAtCaret(new Run(text));
+            NoteStructureChanged();
+        }
+
+        /// <summary>Insert a clickable hyperlink at the caret.</summary>
+        public void InsertHyperlink(string url, string text)
+        {
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)) return;
+            var link = new Hyperlink(new Run(string.IsNullOrWhiteSpace(text) ? uri.Host : text.Trim()))
+            {
+                NavigateUri = uri,
+            };
+            var blue = new SolidColorBrush(Color.FromRgb(0x05, 0x63, 0xC1));
+            blue.Freeze();
+            link.Foreground = blue;
+            link.TextDecorations = TextDecorations.Underline;
+            link.RequestNavigate += (_, e) =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true }); }
+                catch { /* no handler for scheme */ }
+                e.Handled = true;
+            };
+            InsertInlineAtCaret(link);
+            NoteStructureChanged();
+        }
+
+        // ---------- Bookmarks ----------
+
+        private readonly List<BookmarkRecord> _bookmarks = new();
+
+        /// <summary>
+        /// Insert a named bookmark at the caret. Stored as a paragraph index +
+        /// char offset + text hint in document metadata (persisted in .wforge).
+        /// Positions can drift if large edits happen far from the bookmark.
+        /// </summary>
+        public void InsertBookmark(string name)
+        {
+            name = name?.Trim() ?? "";
+            if (name.Length == 0 || name.Any(char.IsWhiteSpace)) return;
+
+            var caret = Document.CaretPosition;
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var index = paras.FindIndex(p =>
+                caret.CompareTo(p.ContentStart) >= 0 && caret.CompareTo(p.ContentEnd) <= 0);
+            if (index < 0) index = 0;
+            var para = paras[index];
+            var offset = Math.Max(0, para.ContentStart.GetOffsetToPosition(caret));
+            var text = PlainText(para);
+            var context = text.Length > 40 ? text[..40] : text;
+
+            _bookmarks.RemoveAll(b => b.Name == name);
+            _bookmarks.Add(new BookmarkRecord
+            {
+                Name = name,
+                ParagraphIndex = index,
+                Offset = offset,
+                Context = context,
+            });
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>All bookmark names in the document.</summary>
+        public IReadOnlyList<string> GetBookmarks() =>
+            _bookmarks.Select(b => b.Name).Distinct().ToList();
+
+        /// <summary>Move the caret to a bookmark. Returns false when not found.</summary>
+        public bool GoToBookmark(string name)
+        {
+            var rec = _bookmarks.FirstOrDefault(b => b.Name == name);
+            if (rec is null) return false;
+
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            if (paras.Count == 0) return false;
+
+            // Prefer a paragraph whose text still matches the recorded hint,
+            // searching near the recorded index first (edits may have shifted it).
+            Paragraph? para = null;
+            if (!string.IsNullOrEmpty(rec.Context))
+            {
+                var lo = Math.Max(0, rec.ParagraphIndex - 20);
+                para = paras.Skip(lo).Take(41)
+                    .FirstOrDefault(p => PlainText(p).StartsWith(rec.Context, StringComparison.Ordinal));
+            }
+            para ??= paras[Math.Clamp(rec.ParagraphIndex, 0, paras.Count - 1)];
+
+            var maxOff = para.ContentStart.GetOffsetToPosition(para.ContentEnd);
+            var target = para.ContentStart.GetPositionAtOffset(
+                Math.Min(rec.Offset, maxOff), LogicalDirection.Forward) ?? para.ContentEnd;
+            Document.CaretPosition = target;
+            Document.Focus();
+            return true;
+        }
+
+        /// <summary>Delete a bookmark record.</summary>
+        public bool DeleteBookmark(string name)
+        {
+            var removed = _bookmarks.RemoveAll(b => b.Name == name) > 0;
+            if (removed) { NoteStructureChanged(); SyncToolbar(); }
+            return removed;
+        }
+
+        /// <summary>Remove the document header or footer text.</summary>
+        public void RemoveHeaderFooter(bool header)
+        {
+            if (header) Metadata.Header = null;
+            else Metadata.Footer = null;
+            NoteStructureChanged();
+        }
+
+        /// <summary>Convert the selected text to a table (tab/comma delimited).</summary>
+        public bool ConvertSelectionToTable()
+        {
+            var sel = Document.Selection;
+            if (sel.IsEmpty) return false;
+            var lines = sel.Text.Replace("\r\n", "\n").Replace('\r', '\n')
+                .Split('\n');
+            while (lines.Length > 0 && string.IsNullOrWhiteSpace(lines[^1]))
+                lines = lines[..^1];
+            if (lines.Length == 0) return false;
+
+            var useTabs = lines.Any(l => l.Contains('\t'));
+            var useCommas = !useTabs && lines.Any(l => l.Contains(','));
+            string[] Split(string l) => useTabs ? l.Split('\t')
+                : useCommas ? l.Split(',')
+                : new[] { l };
+
+            var cells = lines.Select(Split).ToArray();
+            var cols = cells.Max(r => r.Length);
+
+            var group = new TableRowGroup();
+            foreach (var rowCells in cells)
+            {
+                var row = new TableRow();
+                for (var c = 0; c < cols; c++)
+                {
+                    var text = c < rowCells.Length ? rowCells[c].Trim() : "";
+                    var cell = NewTableCell();
+                    cell.Blocks.Clear();
+                    cell.Blocks.Add(new Paragraph(new Run(text)));
+                    row.Cells.Add(cell);
+                }
+                group.Rows.Add(row);
+            }
+            var table = new Table { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(0.5) };
+            table.RowGroups.Add(group);
+
+            Document.Cut(); // remove the source text (lands on clipboard, as in Word)
+            var caretParagraph = Document.CaretPosition.Paragraph;
+            var blocks = caretParagraph is null ? null : ParentBlocksOf(caretParagraph);
+            if (blocks is null) Document.Document.Blocks.Add(table);
+            else if (caretParagraph is not null) blocks.InsertBefore(caretParagraph, table);
+            else blocks.Add(table);
+            NoteStructureChanged();
+            SyncToolbar();
+            return true;
+        }
 
         // ---------- Tables ----------
 

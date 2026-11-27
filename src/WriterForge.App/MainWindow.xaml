@@ -65,13 +65,23 @@
                 <RibbonGroup Header="Clipboard">
                     <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click"/>
                     <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click"/>
+                    <RibbonMenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste">
+                        <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click"/>
+                        <Separator/>
+                        <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click"/>
+                        <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click"/>
+                        <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click"/>
+                    </RibbonMenuButton>
                     <RibbonButton Label="Cut" ToolTip="Cut (Ctrl+X)" Command="Cut"/>
                     <RibbonButton Label="Copy" ToolTip="Copy (Ctrl+C)" Command="Copy"/>
-                    <RibbonButton Label="Paste" ToolTip="Paste (Ctrl+V)" Command="Paste"/>
+                    <RibbonMenuButton Label="Format Painter" ToolTip="Copy formatting to another selection">
+                        <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click"/>
+                        <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click"/>
+                    </RibbonMenuButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Font">
-                    <ComboBox x:Name="FontBox" ToolTip="Font" Width="150" SelectionChanged="FontBox_SelectionChanged">
+                    <ComboBox x:Name="FontBox" ToolTip="Font" Width="140" IsEditable="True" LostFocus="FontBox_LostFocus" SelectionChanged="FontBox_SelectionChanged">
                         <ComboBoxItem Content="Georgia" Tag="Georgia"/>
                         <ComboBoxItem Content="Times New Roman" Tag="Times New Roman"/>
                         <ComboBoxItem Content="Arial" Tag="Arial"/>
@@ -80,7 +90,7 @@
                         <ComboBoxItem Content="Courier New" Tag="Courier New"/>
                         <ComboBoxItem Content="Garamond" Tag="Garamond"/>
                     </ComboBox>
-                    <ComboBox x:Name="SizeBox" ToolTip="Font size" Width="60" SelectionChanged="SizeBox_SelectionChanged">
+                    <ComboBox x:Name="SizeBox" ToolTip="Font size" Width="55" IsEditable="True" LostFocus="SizeBox_LostFocus" SelectionChanged="SizeBox_SelectionChanged">
                         <ComboBoxItem Content="8" Tag="8"/>
                         <ComboBoxItem Content="9" Tag="9"/>
                         <ComboBoxItem Content="10" Tag="10"/>
@@ -97,45 +107,200 @@
                         <ComboBoxItem Content="48" Tag="48"/>
                         <ComboBoxItem Content="72" Tag="72"/>
                     </ComboBox>
+                    <RibbonButton Label="A▲" ToolTip="Increase font size" Click="SizeUp_Click"/>
+                    <RibbonButton Label="A▼" ToolTip="Decrease font size" Click="SizeDown_Click"/>
+                    <RibbonMenuButton Label="Aa" ToolTip="Change case">
+                        <MenuItem Header="Sentence case." Click="Case_Click" Tag="Sentence"/>
+                        <MenuItem Header="lowercase" Click="Case_Click" Tag="Lower"/>
+                        <MenuItem Header="UPPERCASE" Click="Case_Click" Tag="Upper"/>
+                        <MenuItem Header="Capitalize Each Word" Click="Case_Click" Tag="Title"/>
+                        <MenuItem Header="tOGGLE cASE" Click="Case_Click" Tag="Toggle"/>
+                    </RibbonMenuButton>
+                    <RibbonButton Label="A✕" ToolTip="Clear all formatting" Click="ClearFormatting_Click"/>
                     <RibbonToggleButton x:Name="BoldToggle" Label="B" ToolTip="Bold (Ctrl+B)" FontWeight="Bold" Click="Bold_Click"/>
                     <RibbonToggleButton x:Name="ItalicToggle" Label="I" ToolTip="Italic (Ctrl+I)" FontStyle="Italic" Click="Italic_Click"/>
                     <RibbonToggleButton x:Name="UnderlineToggle" Label="U" ToolTip="Underline (Ctrl+U)" Click="Underline_Click"/>
-                    <RibbonToggleButton x:Name="StrikeToggle" Label="S" ToolTip="Strikethrough" Click="Strike_Click"/>
+                    <RibbonMenuButton x:Name="UnderlineMenuButton" Label="U▾" ToolTip="Underline style">
+                        <MenuItem Header="(No underline)" Click="UnderlineStyle_Click" Tag="None"/>
+                        <MenuItem Header="Single" IsChecked="True" Click="UnderlineStyle_Click" Tag="Single"/>
+                        <MenuItem Header="Thick" Click="UnderlineStyle_Click" Tag="Thick"/>
+                        <MenuItem Header="Dotted" Click="UnderlineStyle_Click" Tag="Dotted"/>
+                        <MenuItem Header="Dashed" Click="UnderlineStyle_Click" Tag="Dashed"/>
+                        <MenuItem Header="Dash dot" Click="UnderlineStyle_Click" Tag="DashDot"/>
+                        <MenuItem Header="Dash dot dot" Click="UnderlineStyle_Click" Tag="DashDotDot"/>
+                        <Separator/>
+                        <MenuItem Header="Underline colour..." Click="UnderlineColor_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonToggleButton x:Name="StrikeToggle" Label="abc" ToolTip="Strikethrough" Click="Strike_Click"/>
                     <RibbonToggleButton x:Name="SubToggle" Label="x₂" ToolTip="Subscript" Click="Sub_Click"/>
                     <RibbonToggleButton x:Name="SupToggle" Label="x²" ToolTip="Superscript" Click="Sup_Click"/>
-                    <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click"/>
                     <RibbonButton x:Name="HighlightBtn" Label="ab" ToolTip="Highlight colour" Click="Highlight_Click"/>
-                    <RibbonButton Label="Clear" ToolTip="Clear formatting" Click="ClearFormatting_Click"/>
+                    <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Paragraph">
-                    <ComboBox x:Name="StyleBox" ToolTip="Paragraph style" Width="130" SelectionChanged="StyleBox_SelectionChanged">
-                        <ComboBoxItem Content="Normal" Tag="StyleNormal"/>
-                        <ComboBoxItem Content="Heading 1" Tag="StyleHeading1"/>
-                        <ComboBoxItem Content="Heading 2" Tag="StyleHeading2"/>
-                        <ComboBoxItem Content="Heading 3" Tag="StyleHeading3"/>
-                        <ComboBoxItem Content="Quote" Tag="StyleQuote"/>
-                        <ComboBoxItem Content="Caption" Tag="StyleCaption"/>
-                    </ComboBox>
+                    <RibbonMenuButton Label="Bullets" ToolTip="Bulleted list">
+                        <MenuItem Header="•   Bulleted list" Tag="Disc" Click="ListStyle_Click"/>
+                        <MenuItem Header="◦   Circle" Tag="Circle" Click="ListStyle_Click"/>
+                        <MenuItem Header="▪   Square" Tag="Square" Click="ListStyle_Click"/>
+                        <MenuItem Header="▯   Box" Tag="Box" Click="ListStyle_Click"/>
+                        <Separator/>
+                        <MenuItem Header="Increase Level" Click="ListLevelUp_Click"/>
+                        <MenuItem Header="Decrease Level" Click="ListLevelDown_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Numbering" ToolTip="Numbered list">
+                        <MenuItem Header="1.  2.  3." Tag="Decimal" Click="ListStyle_Click"/>
+                        <MenuItem Header="A.  B.  C." Tag="UpperLatin" Click="ListStyle_Click"/>
+                        <MenuItem Header="a.  b.  c." Tag="LowerLatin" Click="ListStyle_Click"/>
+                        <MenuItem Header="I.  II.  III." Tag="UpperRoman" Click="ListStyle_Click"/>
+                        <MenuItem Header="i.  ii.  iii." Tag="LowerRoman" Click="ListStyle_Click"/>
+                        <Separator/>
+                        <MenuItem Header="Increase Level" Click="ListLevelUp_Click"/>
+                        <MenuItem Header="Decrease Level" Click="ListLevelDown_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Multilevel" ToolTip="Multilevel list">
+                        <MenuItem Header="Increase Level" ToolTip="Indent list item (Tab)" Click="ListLevelUp_Click"/>
+                        <MenuItem Header="Decrease Level" ToolTip="Outdent list item (Shift+Tab)" Click="ListLevelDown_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonButton Label="←|" ToolTip="Decrease indent" Click="IndentLeft_Click"/>
+                    <RibbonButton Label="→|" ToolTip="Increase indent" Click="IndentRight_Click"/>
+                    <RibbonMenuButton Label="Sort" ToolTip="Sort paragraphs">
+                        <MenuItem Header="A → Z" Click="SortAsc_Click"/>
+                        <MenuItem Header="Z → A" Click="SortDesc_Click"/>
+                    </RibbonMenuButton>
                     <RibbonToggleButton x:Name="AlignLeftToggle" Label="Left" ToolTip="Align left" Click="AlignLeft_Click"/>
                     <RibbonToggleButton x:Name="AlignCenterToggle" Label="Centre" ToolTip="Align centre" Click="AlignCenter_Click"/>
                     <RibbonToggleButton x:Name="AlignRightToggle" Label="Right" ToolTip="Align right" Click="AlignRight_Click"/>
                     <RibbonToggleButton x:Name="AlignJustifyToggle" Label="Justify" ToolTip="Justify" Click="AlignJustify_Click"/>
-                    <RibbonToggleButton x:Name="BulletsToggle" Label="• List" ToolTip="Bulleted list" Click="Bullets_Click"/>
-                    <RibbonToggleButton x:Name="NumbersToggle" Label="1. List" ToolTip="Numbered list" Click="Numbers_Click"/>
+                    <ComboBox x:Name="SpacingBox" ToolTip="Line spacing" Width="80" SelectionChanged="SpacingBox_SelectionChanged">
+                        <ComboBoxItem Content="1.0" Tag="1" IsSelected="True"/>
+                        <ComboBoxItem Content="1.15" Tag="1.15"/>
+                        <ComboBoxItem Content="1.5" Tag="1.5"/>
+                        <ComboBoxItem Content="2.0" Tag="2"/>
+                        <ComboBoxItem Content="2.5" Tag="2.5"/>
+                        <ComboBoxItem Content="3.0" Tag="3"/>
+                    </ComboBox>
+                    <RibbonMenuButton Label="Borders" ToolTip="Paragraph borders">
+                        <MenuItem Header="Bottom border" Click="BorderPreset_Click" Tag="bottom"/>
+                        <MenuItem Header="Top border" Click="BorderPreset_Click" Tag="top"/>
+                        <MenuItem Header="Left border" Click="BorderPreset_Click" Tag="left"/>
+                        <MenuItem Header="Right border" Click="BorderPreset_Click" Tag="right"/>
+                        <MenuItem Header="Box" Click="BorderPreset_Click" Tag="box"/>
+                        <Separator/>
+                        <MenuItem Header="No border" Click="BorderPreset_Click" Tag="none"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="Styles">
+                    <RibbonMenuButton Label="Styles" ToolTip="Quick styles">
+                        <RibbonGallery x:Name="StyleGallery" SelectionChanged="StyleGallery_SelectionChanged">
+                        <RibbonGalleryCategory x:Name="StyleGalleryCat" Header="Quick Styles">
+                            <RibbonGalleryItem Tag="StyleNormal">
+                                <TextBlock Text="Normal" FontSize="11"/>
+                            </RibbonGalleryItem>
+                            <RibbonGalleryItem Tag="StyleHeading1">
+                                <TextBlock Text="Heading 1" FontSize="16" FontWeight="Bold"/>
+                            </RibbonGalleryItem>
+                            <RibbonGalleryItem Tag="StyleHeading2">
+                                <TextBlock Text="Heading 2" FontSize="13" FontWeight="Bold"/>
+                            </RibbonGalleryItem>
+                            <RibbonGalleryItem Tag="StyleHeading3">
+                                <TextBlock Text="Heading 3" FontSize="11" FontWeight="Bold"/>
+                            </RibbonGalleryItem>
+                            <RibbonGalleryItem Tag="StyleQuote">
+                                <TextBlock Text="Quote" FontStyle="Italic"/>
+                            </RibbonGalleryItem>
+                            <RibbonGalleryItem Tag="StyleCaption">
+                                <TextBlock Text="Caption" FontSize="9" Foreground="Gray"/>
+                            </RibbonGalleryItem>
+                        </RibbonGalleryCategory>
+                        </RibbonGallery>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="Editing">
+                    <RibbonMenuButton Label="Find" ToolTip="Find">
+                        <MenuItem Header="Find..." Command="{x:Static local:MainWindow.FindCommand}"/>
+                        <MenuItem Header="Replace..." Command="{x:Static local:MainWindow.ReplaceCommand}"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Select" ToolTip="Select">
+                        <MenuItem Header="Select All" ToolTip="Ctrl+A" Click="SelectAll_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="Editor">
+                    <RibbonButton Label="Editor" ToolTip="Writing analysis and suggestions" Click="Analysis_Click"/>
                 </RibbonGroup>
             </RibbonTab>
 
             <!-- ================= INSERT ================= -->
             <RibbonTab Header="Insert">
-                <RibbonGroup Header="Illustrations">
-                    <RibbonButton Label="Picture" ToolTip="Insert image" Click="InsertImage_Click"/>
+                <RibbonGroup Header="Pages">
+                    <RibbonMenuButton Label="Cover Page" ToolTip="Insert a cover page at the start">
+                        <MenuItem Header="Title Page" Click="CoverPage_Click" Tag="title"/>
+                        <MenuItem Header="Half Title" Click="CoverPage_Click" Tag="half"/>
+                        <MenuItem Header="Title &amp; Author" Click="CoverPage_Click" Tag="titleauthor"/>
+                    </RibbonMenuButton>
+                    <RibbonButton Label="Blank Page" ToolTip="Insert an empty page" Click="BlankPage_Click"/>
+                    <RibbonButton Label="Page Break" ToolTip="End the page here (Ctrl+Enter)" Click="PageBreak_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Tables">
-                    <RibbonButton x:Name="InsertTableButton" Label="Table" ToolTip="Insert table" Click="InsertTableButton_Click"/>
+                    <RibbonMenuButton Label="Table" ToolTip="Insert table">
+                        <MenuItem Header="Pick rows × columns..." Click="TablePicker_Click"/>
+                        <MenuItem Header="Insert Table..." Click="InsertTableDialog_Click"/>
+                        <MenuItem Header="Convert Text to Table" ToolTip="Turn tab/comma-separated selected text into a table" Click="ConvertTable_Click"/>
+                    </RibbonMenuButton>
                 </RibbonGroup>
-                <RibbonGroup Header="Reference">
+                <RibbonGroup Header="Illustrations">
+                    <RibbonMenuButton Label="Pictures" ToolTip="Insert picture">
+                        <MenuItem Header="This Device..." Click="InsertImage_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Links">
+                    <RibbonMenuButton Label="Link" ToolTip="Insert hyperlink (Ctrl+K)">
+                        <MenuItem Header="Insert Hyperlink..." Click="Hyperlink_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Bookmark" ToolTip="Insert, go to, or delete bookmarks">
+                        <MenuItem Header="Bookmark..." Click="Bookmark_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Header &amp; Footer">
+                    <RibbonMenuButton Label="Header" ToolTip="Document header">
+                        <MenuItem Header="Edit Header" ToolTip="Switch to Print Layout and click the header" Click="EditHeader_Click"/>
+                        <MenuItem Header="Remove Header" Click="RemoveHeader_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Footer" ToolTip="Document footer">
+                        <MenuItem Header="Edit Footer" ToolTip="Switch to Print Layout and click the footer" Click="EditFooter_Click"/>
+                        <MenuItem Header="Remove Footer" Click="RemoveFooter_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Text">
+                    <RibbonMenuButton Label="Date &amp; Time" ToolTip="Insert the current date or time">
+                        <MenuItem Header="Long date" Click="DateTime_Click" Tag="D"/>
+                        <MenuItem Header="Short date" Click="DateTime_Click" Tag="d"/>
+                        <MenuItem Header="Long time" Click="DateTime_Click" Tag="T"/>
+                        <MenuItem Header="Date &amp; time" Click="DateTime_Click" Tag="F"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Text from File" ToolTip="Insert the contents of a text file">
+                        <MenuItem Header="Text from File..." Click="TextFromFile_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Symbols">
+                    <RibbonMenuButton Label="Equation" ToolTip="Insert an equation">
+                        <MenuItem Header="Insert Equation..." ToolTip="Type math linearly: x^2, (a+b)/(c+d), sqrt(x), sum_{i=1}^n" Click="Equation_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Symbol" ToolTip="Insert a special character">
+                        <MenuItem Header="More Symbols..." Click="Symbol_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+            </RibbonTab>
+
+            <!-- ================= REFERENCES ================= -->
+            <RibbonTab Header="References">
+                <RibbonGroup Header="Table of Contents">
                     <RibbonButton Label="Table of Contents" ToolTip="Insert table of contents" Click="InsertToc_Click"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Footnotes">
                     <RibbonButton Label="Footnote" ToolTip="Insert footnote" Click="InsertFootnote_Click"/>
                     <RibbonButton Label="Endnote" ToolTip="Insert endnote" Click="InsertEndnote_Click"/>
                     <RibbonButton Label="Delete Note" ToolTip="Delete footnote/endnote at caret" Click="DeleteNote_Click"/>
@@ -147,12 +312,6 @@
             <!-- ================= LAYOUT ================= -->
             <RibbonTab Header="Layout">
                 <RibbonGroup Header="Paragraph">
-                    <ComboBox x:Name="SpacingBox" ToolTip="Line spacing" Width="80" SelectionChanged="SpacingBox_SelectionChanged">
-                        <ComboBoxItem Content="Single" Tag="1" IsSelected="True"/>
-                        <ComboBoxItem Content="1.15" Tag="1.15"/>
-                        <ComboBoxItem Content="1.5" Tag="1.5"/>
-                        <ComboBoxItem Content="Double" Tag="2"/>
-                    </ComboBox>
                     <ComboBox x:Name="BeforeBox" ToolTip="Space before paragraph" Width="75" SelectionChanged="BeforeBox_SelectionChanged">
                         <ComboBoxItem Content="Auto" Tag="" IsSelected="True"/>
                         <ComboBoxItem Content="0 pt" Tag="0"/>
@@ -167,8 +326,6 @@
                         <ComboBoxItem Content="12 pt" Tag="12"/>
                         <ComboBoxItem Content="18 pt" Tag="18"/>
                     </ComboBox>
-                    <RibbonButton Label="→|" ToolTip="Increase indent" Click="IndentRight_Click"/>
-                    <RibbonButton Label="←|" ToolTip="Decrease indent" Click="IndentLeft_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Page Setup">
                     <RibbonButton Label="Page Setup..." ToolTip="Page size, margins, header and footer" Click="PageSetup_Click"/>

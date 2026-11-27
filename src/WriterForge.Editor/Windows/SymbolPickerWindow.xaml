@@ -1,0 +1,17 @@
+<Window x:Class="WriterForge.Editor.Windows.SymbolPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Symbol" Width="460" Height="430"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Subset:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="SubsetBox" Width="220" SelectionChanged="Subset_Changed"/>
+        </StackPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <WrapPanel x:Name="SymbolPanel"/>
+        </ScrollViewer>
+        <TextBlock DockPanel.Dock="Bottom" Text="Click a symbol to insert it at the caret."
+                   Foreground="Gray" FontSize="11" Margin="0,8,0,0"/>
+    </DockPanel>
+</Window>

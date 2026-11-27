@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Documents;
 
 namespace WriterForge.Editor.Services
@@ -63,18 +64,35 @@ namespace WriterForge.Editor.Services
                 PagePadding = source.PagePadding,
             };
 
-            List? currentList = null;
-            ListItem? currentItem = null;
+            // Lists are rebuilt per nesting level: levelSrcs tracks which source
+            // List each open output list mirrors, levelItems the current ListItem.
+            var levelLists = new List<List?>();
+            var levelSrcs = new List<List?>();
+            var levelItems = new List<ListItem?>();
+            var levelSrcItems = new List<ListItem?>();
 
-            void CloseList()
+            static int ListLevel(Paragraph p)
             {
-                currentItem = null;
-                currentList = null;
+                var level = -1;
+                for (DependencyObject? e = p.Parent; e is not null; e = (e as FrameworkContentElement)?.Parent)
+                    if (e is List) level++;
+                return Math.Max(level, 0);
+            }
+
+            void CloseFrom(int level)
+            {
+                for (var i = level; i < levelLists.Count; i++)
+                {
+                    levelLists[i] = null;
+                    levelSrcs[i] = null;
+                    levelItems[i] = null;
+                    levelSrcItems[i] = null;
+                }
             }
 
             void EmitTable(Table slice)
             {
-                CloseList();
+                CloseFrom(0);
                 result.Blocks.Add(DocumentCopier.Copy(slice));
             }
 
@@ -84,29 +102,42 @@ namespace WriterForge.Editor.Services
                 var list = BlockTree.ParentList(sourcePara);
                 var item = sourcePara.Parent as ListItem;
 
-                if (!ReferenceEquals(list, currentList))
+                if (list is null)
                 {
-                    CloseList();
-                    if (list is not null)
-                    {
-                        currentList = new List { MarkerStyle = list.MarkerStyle, StartIndex = list.StartIndex };
-                        result.Blocks.Add(currentList);
-                    }
+                    CloseFrom(0);
+                    result.Blocks.Add(merged);
+                    return;
                 }
 
-                if (currentList is null)
+                var level = ListLevel(sourcePara);
+                while (levelLists.Count <= level)
                 {
-                    result.Blocks.Add(merged);
+                    levelLists.Add(null);
+                    levelSrcs.Add(null);
+                    levelItems.Add(null);
+                    levelSrcItems.Add(null);
                 }
-                else
+                CloseFrom(level + 1);
+
+                if (!ReferenceEquals(list, levelSrcs[level]))
                 {
-                    if (currentItem is null || !ReferenceEquals(item, currentItem))
-                    {
-                        currentItem = new ListItem();
-                        currentList.ListItems.Add(currentItem);
-                    }
-                    currentItem.Blocks.Add(merged);
+                    CloseFrom(level);
+                    var newList = new List { MarkerStyle = list.MarkerStyle, StartIndex = list.StartIndex };
+                    if (level == 0) result.Blocks.Add(newList);
+                    else if (levelItems[level - 1] is { } host) host.Blocks.Add(newList);
+                    else result.Blocks.Add(newList);
+                    levelLists[level] = newList;
+                    levelSrcs[level] = list;
                 }
+
+                if (levelSrcItems[level] is null || !ReferenceEquals(item, levelSrcItems[level]))
+                {
+                    var li = new ListItem();
+                    levelLists[level]!.ListItems.Add(li);
+                    levelItems[level] = li;
+                    levelSrcItems[level] = item;
+                }
+                levelItems[level]!.Blocks.Add(merged);
             }
 
             Paragraph MergeParagraphFragments(int ordinal)
