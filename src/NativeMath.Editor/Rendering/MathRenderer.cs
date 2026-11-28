@@ -17,6 +17,10 @@ namespace NativeMath.Editor.Rendering
         /// <summary>Display scale for FormattedText; hosts update this from their visual tree.</summary>
         public DpiScale Dpi { get; set; } = new DpiScale(1, 1);
 
+        /// <summary>When set, Draw records each atom's bounding box (in draw
+        /// coordinates) so hosts can paint caret/selection indicators.</summary>
+        public IDictionary<MathAtom, Rect>? AtomBounds { get; set; }
+
         private Typeface GetTypeface(MathAtom a, MathStyle style)
         {
             var italic = a is TextAtom t && t.FontKind is "italic" or "" ;
@@ -186,6 +190,11 @@ namespace NativeMath.Editor.Rendering
         private void DrawAtom(DrawingContext dc, MathAtom atom, double x, double y, MathStyle style)
         {
             // y = top of the measured box; baseline approximated at 80% height
+            if (AtomBounds is not null)
+            {
+                var sz = Measure(atom, style);
+                AtomBounds[atom] = new Rect(x, y, sz.Width, sz.Height);
+            }
             switch (atom)
             {
                 case MathListAtom list:

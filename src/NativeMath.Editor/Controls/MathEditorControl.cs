@@ -1052,6 +1052,12 @@ namespace NativeMath.Editor.Controls
         /// <summary>Current atom tree (read-only access for hosts).</summary>
         public MathListAtom Root => _root;
 
+        /// <summary>The atom the caret is currently on (text run or placeholder slot).</summary>
+        public MathAtom? CaretAtom => (MathAtom?)_textTarget ?? _slot;
+
+        /// <summary>True when the caret is parked at the end of the formula.</summary>
+        public bool CaretAtEnd => _caretEnd;
+
         // ---------- rendering ----------
 
         private void Invalidate()
@@ -1095,7 +1101,11 @@ namespace NativeMath.Editor.Controls
                 else
                 {
                     var size = _owner._renderer.Measure(_owner._root);
+                    var bounds = new Dictionary<MathAtom, Rect>();
+                    _owner._renderer.AtomBounds = bounds;
                     _owner._renderer.Draw(dc, _owner._root, new Rect(4, 4, size.Width, size.Height));
+                    _owner._renderer.AtomBounds = null;
+                    DrawCaret(dc, bounds, size);
                     // equation number, flush right for display equations
                     if (_owner.DisplayMode == MathDisplayMode.Display && _owner.EquationNumber > 0)
                     {
@@ -1113,12 +1123,34 @@ namespace NativeMath.Editor.Controls
                         dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x10, 0xFF, 0xE1, 0x00)), pen,
                             new Rect(1, 1, ActualWidth - 2, ActualHeight - 2));
                     }
-                    // active-slot caret indicator
-                    if (_owner._slot is not null)
+                }
+            }
+
+            /// <summary>Paint the caret: a bar after the active text run, a highlight
+            /// on the active placeholder slot, or a bar at formula end.</summary>
+            private void DrawCaret(DrawingContext dc, Dictionary<MathAtom, Rect> bounds, Size formulaSize)
+            {
+                var caret = _owner.CaretAtom;
+                var pen = new Pen(new SolidColorBrush(Color.FromArgb(230, 0x1E, 0x5A, 0x96)), 1.6);
+                if (caret is not null && bounds.TryGetValue(caret, out var r))
+                {
+                    if (caret is PlaceholderAtom)
                     {
-                        dc.DrawLine(new Pen(Brushes.DodgerBlue, 1),
-                            new Point(4 + size.Width + 1, 4), new Point(4 + size.Width + 1, 4 + size.Height));
+                        dc.DrawRectangle(
+                            new SolidColorBrush(Color.FromArgb(70, 0x1E, 0x5A, 0x96)), pen, r);
                     }
+                    else
+                    {
+                        var bx = r.Right - 0.5;
+                        dc.DrawLine(pen, new Point(bx, r.Y + r.Height * 0.12),
+                            new Point(bx, r.Y + r.Height * 0.88));
+                    }
+                }
+                else if (_owner.CaretAtEnd)
+                {
+                    var bx = 4 + formulaSize.Width;
+                    dc.DrawLine(pen, new Point(bx, 4 + formulaSize.Height * 0.1),
+                        new Point(bx, 4 + formulaSize.Height * 0.9));
                 }
             }
         }
