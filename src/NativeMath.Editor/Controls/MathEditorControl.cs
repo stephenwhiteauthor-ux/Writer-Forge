@@ -804,12 +804,14 @@ namespace NativeMath.Editor.Controls
 
             protected override Size MeasureOverride(Size availableSize)
             {
+                try { _owner._renderer.Dpi = VisualTreeHelper.GetDpi(this); } catch { }
                 var s = _owner._renderer.Measure(_owner._root);
                 return new Size(s.Width + 8, s.Height + 8);
             }
 
             protected override void OnRender(DrawingContext dc)
             {
+                try { _owner._renderer.Dpi = VisualTreeHelper.GetDpi(this); } catch { }
                 if (_owner.LinearMode)
                 {
                     // flat linear rendering

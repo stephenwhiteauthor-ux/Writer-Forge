@@ -14,6 +14,8 @@ namespace NativeMath.Editor.Rendering
         public double FontSize { get; set; } = 16;         // base size, device px
         public string FontFamily { get; set; } = "Cambria Math";
         public MathStyle RootStyle { get; set; } = MathStyle.Text;
+        /// <summary>Display scale for FormattedText; hosts update this from their visual tree.</summary>
+        public DpiScale Dpi { get; set; } = new DpiScale(1, 1);
 
         private Typeface GetTypeface(MathAtom a, MathStyle style)
         {
@@ -29,7 +31,7 @@ namespace NativeMath.Editor.Rendering
             return new FormattedText(
                 text, System.Globalization.CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, typeface, size, brush ?? Brushes.Black,
-                VisualTreeHelper.GetDpi(null).PixelsPerDip);
+                Dpi.PixelsPerDip);
         }
 
         // ---------- measure ----------

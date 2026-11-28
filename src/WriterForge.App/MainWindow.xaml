@@ -65,7 +65,7 @@
                 <RibbonGroup Header="Clipboard">
                     <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click"/>
                     <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click"/>
-                    <RibbonMenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste">
+                    <local:MenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste">
                         <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click"/>
                         <Separator/>
                         <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click"/>
@@ -73,13 +73,13 @@
                         <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click"/>
                         <Separator/>
                         <MenuItem x:Name="ClipboardRecentMenu" Header="Office Clipboard" ToolTip="Recently copied items"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Cut" ToolTip="Cut (Ctrl+X)" Command="Cut"/>
                     <RibbonButton Label="Copy" ToolTip="Copy (Ctrl+C)" Command="Copy"/>
-                    <RibbonMenuButton Label="Format Painter" ToolTip="Copy formatting to another selection">
+                    <local:MenuButton Label="Format Painter" ToolTip="Copy formatting to another selection">
                         <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click"/>
                         <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Font">
@@ -111,18 +111,18 @@
                     </ComboBox>
                     <RibbonButton Label="A▲" ToolTip="Increase font size" Click="SizeUp_Click"/>
                     <RibbonButton Label="A▼" ToolTip="Decrease font size" Click="SizeDown_Click"/>
-                    <RibbonMenuButton Label="Aa" ToolTip="Change case">
+                    <local:MenuButton Label="Aa" ToolTip="Change case">
                         <MenuItem Header="Sentence case." Click="Case_Click" Tag="Sentence"/>
                         <MenuItem Header="lowercase" Click="Case_Click" Tag="Lower"/>
                         <MenuItem Header="UPPERCASE" Click="Case_Click" Tag="Upper"/>
                         <MenuItem Header="Capitalize Each Word" Click="Case_Click" Tag="Title"/>
                         <MenuItem Header="tOGGLE cASE" Click="Case_Click" Tag="Toggle"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="A✕" ToolTip="Clear all formatting" Click="ClearFormatting_Click"/>
                     <RibbonToggleButton x:Name="BoldToggle" Label="B" ToolTip="Bold (Ctrl+B)" FontWeight="Bold" Click="Bold_Click"/>
                     <RibbonToggleButton x:Name="ItalicToggle" Label="I" ToolTip="Italic (Ctrl+I)" FontStyle="Italic" Click="Italic_Click"/>
                     <RibbonToggleButton x:Name="UnderlineToggle" Label="U" ToolTip="Underline (Ctrl+U)" Click="Underline_Click"/>
-                    <RibbonMenuButton x:Name="UnderlineMenuButton" Label="U▾" ToolTip="Underline style">
+                    <local:MenuButton x:Name="UnderlineMenuButton" Label="U▾" ToolTip="Underline style">
                         <MenuItem Header="(No underline)" Click="UnderlineStyle_Click" Tag="None"/>
                         <MenuItem Header="Single" IsChecked="True" Click="UnderlineStyle_Click" Tag="Single"/>
                         <MenuItem Header="Thick" Click="UnderlineStyle_Click" Tag="Thick"/>
@@ -132,7 +132,7 @@
                         <MenuItem Header="Dash dot dot" Click="UnderlineStyle_Click" Tag="DashDotDot"/>
                         <Separator/>
                         <MenuItem Header="Underline colour..." Click="UnderlineColor_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonToggleButton x:Name="StrikeToggle" Label="abc" ToolTip="Strikethrough" Click="Strike_Click"/>
                     <RibbonToggleButton x:Name="SubToggle" Label="x₂" ToolTip="Subscript" Click="Sub_Click"/>
                     <RibbonToggleButton x:Name="SupToggle" Label="x²" ToolTip="Superscript" Click="Sup_Click"/>
@@ -141,7 +141,7 @@
                 </RibbonGroup>
 
                 <RibbonGroup Header="Paragraph">
-                    <RibbonMenuButton Label="Bullets" ToolTip="Bulleted list">
+                    <local:MenuButton Label="Bullets" ToolTip="Bulleted list">
                         <MenuItem Header="•   Bulleted list" Tag="Disc" Click="ListStyle_Click"/>
                         <MenuItem Header="◦   Circle" Tag="Circle" Click="ListStyle_Click"/>
                         <MenuItem Header="▪   Square" Tag="Square" Click="ListStyle_Click"/>
@@ -149,8 +149,8 @@
                         <Separator/>
                         <MenuItem Header="Increase Level" Click="ListLevelUp_Click"/>
                         <MenuItem Header="Decrease Level" Click="ListLevelDown_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Numbering" ToolTip="Numbered list">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Numbering" ToolTip="Numbered list">
                         <MenuItem Header="1.  2.  3." Tag="Decimal" Click="ListStyle_Click"/>
                         <MenuItem Header="A.  B.  C." Tag="UpperLatin" Click="ListStyle_Click"/>
                         <MenuItem Header="a.  b.  c." Tag="LowerLatin" Click="ListStyle_Click"/>
@@ -163,17 +163,17 @@
                         <Separator/>
                         <MenuItem Header="Increase Level" Click="ListLevelUp_Click"/>
                         <MenuItem Header="Decrease Level" Click="ListLevelDown_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Multilevel" ToolTip="Multilevel list">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Multilevel" ToolTip="Multilevel list">
                         <MenuItem Header="Increase Level" ToolTip="Indent list item (Tab)" Click="ListLevelUp_Click"/>
                         <MenuItem Header="Decrease Level" ToolTip="Outdent list item (Shift+Tab)" Click="ListLevelDown_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="←|" ToolTip="Decrease indent" Click="IndentLeft_Click"/>
                     <RibbonButton Label="→|" ToolTip="Increase indent" Click="IndentRight_Click"/>
-                    <RibbonMenuButton Label="Sort" ToolTip="Sort paragraphs">
+                    <local:MenuButton Label="Sort" ToolTip="Sort paragraphs">
                         <MenuItem Header="A → Z" Click="SortAsc_Click"/>
                         <MenuItem Header="Z → A" Click="SortDesc_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonToggleButton x:Name="AlignLeftToggle" Label="Left" ToolTip="Align left" Click="AlignLeft_Click"/>
                     <RibbonToggleButton x:Name="AlignCenterToggle" Label="Centre" ToolTip="Align centre" Click="AlignCenter_Click"/>
                     <RibbonToggleButton x:Name="AlignRightToggle" Label="Right" ToolTip="Align right" Click="AlignRight_Click"/>
@@ -186,7 +186,7 @@
                         <ComboBoxItem Content="2.5" Tag="2.5"/>
                         <ComboBoxItem Content="3.0" Tag="3"/>
                     </ComboBox>
-                    <RibbonMenuButton Label="Borders" ToolTip="Paragraph borders">
+                    <local:MenuButton Label="Borders" ToolTip="Paragraph borders">
                         <MenuItem Header="Bottom border" Click="BorderPreset_Click" Tag="bottom"/>
                         <MenuItem Header="Top border" Click="BorderPreset_Click" Tag="top"/>
                         <MenuItem Header="Left border" Click="BorderPreset_Click" Tag="left"/>
@@ -194,12 +194,12 @@
                         <MenuItem Header="Box" Click="BorderPreset_Click" Tag="box"/>
                         <Separator/>
                         <MenuItem Header="No border" Click="BorderPreset_Click" Tag="none"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Styles">
-                    <RibbonMenuButton Label="Styles" ToolTip="Quick styles">
+                    <local:MenuButton Label="Styles" ToolTip="Quick styles">
                         <RibbonGallery x:Name="StyleGallery" SelectionChanged="StyleGallery_SelectionChanged">
                         <RibbonGalleryCategory x:Name="StyleGalleryCat" Header="Quick Styles">
                             <RibbonGalleryItem Tag="StyleNormal">
@@ -222,17 +222,17 @@
                             </RibbonGalleryItem>
                         </RibbonGalleryCategory>
                         </RibbonGallery>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">
-                    <RibbonMenuButton Label="Find" ToolTip="Find">
+                    <local:MenuButton Label="Find" ToolTip="Find">
                         <MenuItem Header="Find..." Command="{x:Static local:MainWindow.FindCommand}"/>
                         <MenuItem Header="Replace..." Command="{x:Static local:MainWindow.ReplaceCommand}"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Select" ToolTip="Select">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Select" ToolTip="Select">
                         <MenuItem Header="Select All" ToolTip="Ctrl+A" Click="SelectAll_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editor">
@@ -243,47 +243,47 @@
             <!-- ================= INSERT ================= -->
             <RibbonTab Header="Insert">
                 <RibbonGroup Header="Pages">
-                    <RibbonMenuButton Label="Cover Page" ToolTip="Insert a cover page at the start">
+                    <local:MenuButton Label="Cover Page" ToolTip="Insert a cover page at the start">
                         <MenuItem Header="Title Page" Click="CoverPage_Click" Tag="title"/>
                         <MenuItem Header="Half Title" Click="CoverPage_Click" Tag="half"/>
                         <MenuItem Header="Title &amp; Author" Click="CoverPage_Click" Tag="titleauthor"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Blank Page" ToolTip="Insert an empty page" Click="BlankPage_Click"/>
                     <RibbonButton Label="Page Break" ToolTip="End the page here (Ctrl+Enter)" Click="PageBreak_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Tables">
                     <RibbonButton Label="Draw Table" ToolTip="Drag to draw a table grid" Click="DrawTable_Click"/>
-                    <RibbonMenuButton x:Name="InsertTableButton" Label="Table" ToolTip="Insert table">
+                    <local:MenuButton x:Name="InsertTableButton" Label="Table" ToolTip="Insert table">
                         <MenuItem Header="Pick rows × columns..." Click="TablePicker_Click"/>
                         <MenuItem Header="Insert Table..." Click="InsertTableDialog_Click"/>
                         <MenuItem Header="Convert Text to Table" ToolTip="Turn tab/comma-separated selected text into a table" Click="ConvertTable_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Illustrations">
-                    <RibbonMenuButton Label="Pictures" ToolTip="Insert picture">
+                    <local:MenuButton Label="Pictures" ToolTip="Insert picture">
                         <MenuItem Header="This Device..." Click="InsertImage_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Links">
-                    <RibbonMenuButton Label="Link" ToolTip="Insert hyperlink (Ctrl+K)">
+                    <local:MenuButton Label="Link" ToolTip="Insert hyperlink (Ctrl+K)">
                         <MenuItem Header="Insert Hyperlink..." Click="Hyperlink_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Bookmark" ToolTip="Insert, go to, or delete bookmarks">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Bookmark" ToolTip="Insert, go to, or delete bookmarks">
                         <MenuItem Header="Bookmark..." Click="Bookmark_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Header &amp; Footer">
-                    <RibbonMenuButton Label="Header" ToolTip="Document header">
+                    <local:MenuButton Label="Header" ToolTip="Document header">
                         <MenuItem Header="Edit Header" ToolTip="Switch to Print Layout and click the header" Click="EditHeader_Click"/>
                         <MenuItem Header="Remove Header" Click="RemoveHeader_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Footer" ToolTip="Document footer">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Footer" ToolTip="Document footer">
                         <MenuItem Header="Edit Footer" ToolTip="Switch to Print Layout and click the footer" Click="EditFooter_Click"/>
                         <MenuItem Header="Remove Footer" Click="RemoveFooter_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <MenuItem Header="Different Odd &amp; Even Pages" ToolTip="Use separate headers/footers for odd and even pages" IsCheckable="True" Click="DifferentOddEven_Click"/>
                     <MenuItem Header="Different First Page" ToolTip="Use a separate header/footer on page 1 (title page)" IsCheckable="True" Click="DifferentFirstPage_Click"/>
-                    <RibbonMenuButton Label="Page Number" ToolTip="Insert a page number">
+                    <local:MenuButton Label="Page Number" ToolTip="Insert a page number">
                         <MenuItem Header="Top of Page" IsEnabled="False"/>
                         <MenuItem Header="    Top Left" Click="PageNumber_Click" Tag="top-left"/>
                         <MenuItem Header="    Top Center" Click="PageNumber_Click" Tag="top-center"/>
@@ -303,10 +303,10 @@
                         </MenuItem>
                         <Separator/>
                         <MenuItem Header="Remove Page Numbers" Click="PageNumberRemove_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Text">
-                    <RibbonMenuButton Label="WordArt" ToolTip="Insert decorative display text">
+                    <local:MenuButton Label="WordArt" ToolTip="Insert decorative display text">
                         <MenuItem Header="Gradient Blue" Click="WordArtPreset_Click" Tag="gradient-blue"/>
                         <MenuItem Header="Gradient Silver" Click="WordArtPreset_Click" Tag="gradient-silver"/>
                         <MenuItem Header="Gradient Gold" Click="WordArtPreset_Click" Tag="gradient-gold"/>
@@ -320,107 +320,107 @@
                         <MenuItem Header="Heavy Shadow Italic" Click="WordArtPreset_Click" Tag="shadow-heavy"/>
                         <Separator/>
                         <MenuItem Header="Custom WordArt..." Click="WordArtCustom_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Drop Cap" ToolTip="Large initial letter">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Drop Cap" ToolTip="Large initial letter">
                         <MenuItem Header="Dropped" Click="DropCap_Click" Tag="drop"/>
                         <MenuItem Header="Remove Drop Cap" Click="DropCap_Click" Tag="remove"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Signature Line" ToolTip="Insert a signature rule with caption" Click="SignatureLine_Click"/>
                     <MenuItem x:Name="QuickPartsMenu" Header="Quick Parts" ToolTip="Saved reusable snippets">
                         <MenuItem Header="Save Selection to Quick Part Gallery..." Click="SaveQuickPart_Click"/>
                     </MenuItem>
-                    <RibbonMenuButton Label="Date &amp; Time" ToolTip="Insert the current date or time">
+                    <local:MenuButton Label="Date &amp; Time" ToolTip="Insert the current date or time">
                         <MenuItem Header="Long date" Click="DateTime_Click" Tag="D"/>
                         <MenuItem Header="Short date" Click="DateTime_Click" Tag="d"/>
                         <MenuItem Header="Long time" Click="DateTime_Click" Tag="T"/>
                         <MenuItem Header="Date &amp; time" Click="DateTime_Click" Tag="F"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Text from File" ToolTip="Insert the contents of a text file">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Text from File" ToolTip="Insert the contents of a text file">
                         <MenuItem Header="Text from File..." Click="TextFromFile_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Symbols">
-                    <RibbonMenuButton Label="Equation" ToolTip="Insert an equation">
+                    <local:MenuButton Label="Equation" ToolTip="Insert an equation">
                         <MenuItem Header="Insert Equation..." ToolTip="Type math linearly: x^2, (a+b)/(c+d), sqrt(x), sum_{i=1}^n" Click="Equation_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Symbol" ToolTip="Insert a special character">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Symbol" ToolTip="Insert a special character">
                         <MenuItem Header="More Symbols..." Click="Symbol_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
             </RibbonTab>
 
             <!-- ================= DESIGN ================= -->
             <RibbonTab Header="Design">
                 <RibbonGroup Header="Document Formatting">
-                    <RibbonMenuButton x:Name="ThemesMenu" Label="Themes" ToolTip="Document theme: heading/body fonts + accent"/>
-                    <RibbonMenuButton x:Name="StyleSetMenu" Label="Style Set" ToolTip="Coordinated look for the built-in styles"/>
-                    <RibbonMenuButton x:Name="ColorsMenu" Label="Colors" ToolTip="Theme accent color palette"/>
-                    <RibbonMenuButton x:Name="FontsMenu" Label="Fonts" ToolTip="Heading and body font pair"/>
-                    <RibbonMenuButton x:Name="SpacingMenu" Label="Paragraph Spacing" ToolTip="Default spacing for the whole document"/>
-                    <RibbonMenuButton Label="Effects" ToolTip="Shape/chart effects are not supported">
+                    <local:MenuButton x:Name="ThemesMenu" Label="Themes" ToolTip="Document theme: heading/body fonts + accent"/>
+                    <local:MenuButton x:Name="StyleSetMenu" Label="Style Set" ToolTip="Coordinated look for the built-in styles"/>
+                    <local:MenuButton x:Name="ColorsMenu" Label="Colors" ToolTip="Theme accent color palette"/>
+                    <local:MenuButton x:Name="FontsMenu" Label="Fonts" ToolTip="Heading and body font pair"/>
+                    <local:MenuButton x:Name="SpacingMenu" Label="Paragraph Spacing" ToolTip="Default spacing for the whole document"/>
+                    <local:MenuButton Label="Effects" ToolTip="Shape/chart effects are not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Set as Default" ToolTip="Make this design the default for new documents" Click="SetDesignDefault_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Page Background">
-                    <RibbonMenuButton x:Name="WatermarkMenu" Label="Watermark" ToolTip="Ghost text behind the page content"/>
-                    <RibbonMenuButton x:Name="PageColorMenu" Label="Page Color" ToolTip="Background color of the page"/>
-                    <RibbonMenuButton x:Name="PageBorderMenu" Label="Page Borders" ToolTip="Border around every page"/>
+                    <local:MenuButton x:Name="WatermarkMenu" Label="Watermark" ToolTip="Ghost text behind the page content"/>
+                    <local:MenuButton x:Name="PageColorMenu" Label="Page Color" ToolTip="Background color of the page"/>
+                    <local:MenuButton x:Name="PageBorderMenu" Label="Page Borders" ToolTip="Border around every page"/>
                 </RibbonGroup>
             </RibbonTab>
 
             <!-- ================= REFERENCES ================= -->
             <RibbonTab Header="References">
                 <RibbonGroup Header="Table of Contents">
-                    <RibbonMenuButton x:Name="TocMenu" Label="Table of Contents" ToolTip="Insert a table of contents"/>
-                    <RibbonMenuButton Label="Add Text" ToolTip="Include a paragraph in the TOC without a heading style">
+                    <local:MenuButton x:Name="TocMenu" Label="Table of Contents" ToolTip="Insert a table of contents"/>
+                    <local:MenuButton Label="Add Text" ToolTip="Include a paragraph in the TOC without a heading style">
                         <MenuItem Header="Do Not Show in Table of Contents" Click="TocLevel0_Click"/>
                         <MenuItem Header="Level 1" Click="TocLevel1_Click"/>
                         <MenuItem Header="Level 2" Click="TocLevel2_Click"/>
                         <MenuItem Header="Level 3" Click="TocLevel3_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Update Table" ToolTip="Rebuild the table of contents" Click="UpdateToc_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Footnotes">
                     <RibbonButton Label="Insert Footnote" ToolTip="Insert footnote (Alt+Ctrl+F)" Click="InsertFootnote_Click"/>
                     <RibbonButton Label="Insert Endnote" ToolTip="Insert endnote (Alt+Ctrl+D)" Click="InsertEndnote_Click"/>
-                    <RibbonMenuButton Label="Next Footnote" ToolTip="Jump between notes">
+                    <local:MenuButton Label="Next Footnote" ToolTip="Jump between notes">
                         <MenuItem Header="Next Footnote" Click="NextFootnote_Click"/>
                         <MenuItem Header="Previous Footnote" Click="PrevFootnote_Click"/>
                         <MenuItem Header="Next Endnote" Click="NextEndnote_Click"/>
                         <MenuItem Header="Previous Endnote" Click="PrevEndnote_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Show Notes" ToolTip="Jump between text and note area" Click="ShowNotes_Click"/>
-                    <RibbonMenuButton Label="Manage" ToolTip="Note management">
+                    <local:MenuButton Label="Manage" ToolTip="Note management">
                         <MenuItem Header="Delete Note" Click="DeleteNote_Click"/>
                         <MenuItem Header="Convert Notes" Click="ConvertNotes_Click"/>
                         <MenuItem Header="Renumber Notes" Click="RenumberNotes_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Research">
-                    <RibbonMenuButton Label="Search" ToolTip="Web research is not supported">
+                    <local:MenuButton Label="Search" ToolTip="Web research is not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Citations &amp; Bibliography">
-                    <RibbonMenuButton x:Name="CitationMenu" Label="Insert Citation" ToolTip="Insert a citation"/>
+                    <local:MenuButton x:Name="CitationMenu" Label="Insert Citation" ToolTip="Insert a citation"/>
                     <RibbonButton Label="Manage Sources" ToolTip="Add/edit/delete bibliography sources" Click="ManageSources_Click"/>
-                    <RibbonMenuButton x:Name="BibStyleMenu" Label="Style" ToolTip="Bibliography style"/>
-                    <RibbonMenuButton x:Name="BibliographyMenu" Label="Bibliography" ToolTip="Insert a bibliography"/>
+                    <local:MenuButton x:Name="BibStyleMenu" Label="Style" ToolTip="Bibliography style"/>
+                    <local:MenuButton x:Name="BibliographyMenu" Label="Bibliography" ToolTip="Insert a bibliography"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Captions">
-                    <RibbonMenuButton Label="Insert Caption" ToolTip="Numbered figure/table/equation caption">
+                    <local:MenuButton Label="Insert Caption" ToolTip="Numbered figure/table/equation caption">
                         <MenuItem Header="Figure" Click="CaptionFigure_Click"/>
                         <MenuItem Header="Table" Click="CaptionTable_Click"/>
                         <MenuItem Header="Equation" Click="CaptionEquation_Click"/>
                         <Separator/>
                         <MenuItem Header="Custom Label..." Click="CaptionCustom_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Insert Table of Figures" ToolTip="List all captions of a label">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Insert Table of Figures" ToolTip="List all captions of a label">
                         <MenuItem Header="Figures" Click="TofFigures_Click"/>
                         <MenuItem Header="Tables" Click="TofTables_Click"/>
                         <MenuItem Header="Equations" Click="TofEquations_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Update Table" ToolTip="Rebuild the table of figures" Click="UpdateTof_Click"/>
                     <RibbonButton Label="Cross-reference" ToolTip="Reference a heading, caption, or bookmark" Click="CrossRef_Click"/>
                 </RibbonGroup>
@@ -429,28 +429,28 @@
                     <RibbonButton Label="Insert Index" ToolTip="Compile the alphabetical index" Click="InsertIndex_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Table of Authorities">
-                    <RibbonMenuButton Label="Mark Citation" ToolTip="Legal tables of authorities are not supported">
+                    <local:MenuButton Label="Mark Citation" ToolTip="Legal tables of authorities are not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
             </RibbonTab>
 
             <!-- ================= LAYOUT ================= -->
             <RibbonTab Header="Layout">
                 <RibbonGroup Header="Page Setup">
-                    <RibbonMenuButton x:Name="MarginMenu" Label="Margins" ToolTip="Page margins"/>
-                    <RibbonMenuButton x:Name="OrientationMenu" Label="Orientation" ToolTip="Portrait or landscape"/>
-                    <RibbonMenuButton x:Name="SizeMenu" Label="Size" ToolTip="Paper size"/>
-                    <RibbonMenuButton x:Name="BreaksMenu" Label="Breaks" ToolTip="Page and section breaks"/>
-                    <RibbonMenuButton x:Name="ColumnsMenu" Label="Columns" ToolTip="Newspaper-style columns"/>
-                    <RibbonMenuButton Label="Line Numbers" ToolTip="Margin line numbering">
+                    <local:MenuButton x:Name="MarginMenu" Label="Margins" ToolTip="Page margins"/>
+                    <local:MenuButton x:Name="OrientationMenu" Label="Orientation" ToolTip="Portrait or landscape"/>
+                    <local:MenuButton x:Name="SizeMenu" Label="Size" ToolTip="Paper size"/>
+                    <local:MenuButton x:Name="BreaksMenu" Label="Breaks" ToolTip="Page and section breaks"/>
+                    <local:MenuButton x:Name="ColumnsMenu" Label="Columns" ToolTip="Newspaper-style columns"/>
+                    <local:MenuButton Label="Line Numbers" ToolTip="Margin line numbering">
                         <MenuItem Header="None" Click="LineNumbers_Click" Tag=""/>
                         <MenuItem Header="Continuous" Click="LineNumbers_Click" Tag="continuous"/>
                         <MenuItem Header="Restart Each Page" Click="LineNumbers_Click" Tag="restart-page"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Hyphenation" ToolTip="Automatic hyphenation is not supported">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Hyphenation" ToolTip="Automatic hyphenation is not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Page Setup..." ToolTip="Page size, margins, header and footer" Click="PageSetup_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Paragraph">
@@ -466,15 +466,15 @@
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Arrange">
-                    <RibbonMenuButton Label="Position" ToolTip="Floating-object positioning is not supported">
+                    <local:MenuButton Label="Position" ToolTip="Floating-object positioning is not supported">
                         <MenuItem Header="Images are inline — no floating objects" IsEnabled="False"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Wrap Text" ToolTip="Text wrapping is not supported">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Wrap Text" ToolTip="Text wrapping is not supported">
                         <MenuItem Header="Images are inline — no text wrapping" IsEnabled="False"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Align" ToolTip="Object alignment is not supported">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Align" ToolTip="Object alignment is not supported">
                         <MenuItem Header="No floating objects" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
             </RibbonTab>
 
@@ -531,7 +531,7 @@
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Zoom">
-                    <RibbonMenuButton x:Name="ZoomMenu" Label="Zoom" ToolTip="Zoom options">
+                    <local:MenuButton x:Name="ZoomMenu" Label="Zoom" ToolTip="Zoom options">
                         <MenuItem Header="200%" Click="ZoomPreset_Click" Tag="2"/>
                         <MenuItem Header="100%" Click="ZoomPreset_Click" Tag="1"/>
                         <MenuItem Header="75%" Click="ZoomPreset_Click" Tag="0.75"/>
@@ -542,7 +542,7 @@
                         <MenuItem Header="Two Pages" Click="ZoomFit_Click" Tag="twoPages"/>
                         <Separator/>
                         <MenuItem Header="Custom Zoom..." Click="ZoomCustom_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="100%" ToolTip="Actual size" Click="Zoom100_Click"/>
                     <RibbonButton Label="One Page" ToolTip="Fit one page to window height" Click="OnePage_Click"/>
                     <RibbonButton Label="Multiple Pages" ToolTip="Fit two pages side by side" Click="TwoPages_Click"/>
@@ -551,19 +551,19 @@
                 <RibbonGroup Header="Window">
                     <RibbonButton Label="New Window" ToolTip="Open another window on this document" Click="NewWindow_Click"/>
                     <RibbonButton Label="Arrange All" ToolTip="Cascade open windows" Click="ArrangeAll_Click"/>
-                    <RibbonMenuButton Label="Switch Windows" ToolTip="Jump between open windows" x:Name="SwitchWindowsMenu"/>
-                    <RibbonMenuButton Label="Split" ToolTip="Not supported — single-pane editor">
+                    <local:MenuButton Label="Switch Windows" ToolTip="Jump between open windows" x:Name="SwitchWindowsMenu"/>
+                    <local:MenuButton Label="Split" ToolTip="Not supported — single-pane editor">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="View Side by Side" ToolTip="Not supported — needs multiple windows">
+                    </local:MenuButton>
+                    <local:MenuButton Label="View Side by Side" ToolTip="Not supported — needs multiple windows">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Synchronous Scrolling" ToolTip="Not supported">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Synchronous Scrolling" ToolTip="Not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Reset Window Position" ToolTip="Not supported">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Reset Window Position" ToolTip="Not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
             </RibbonTab>
 
@@ -579,10 +579,10 @@
                 <RibbonGroup Header="Comments">
                     <RibbonButton Label="New Comment" ToolTip="Comment on the current paragraph" Click="NewComment_Click"/>
                     <RibbonButton Label="Delete" ToolTip="Delete the comment at the caret" Click="DeleteComment_Click"/>
-                    <RibbonMenuButton Label="Navigate" ToolTip="Jump between comments">
+                    <local:MenuButton Label="Navigate" ToolTip="Jump between comments">
                         <MenuItem Header="Previous Comment" Click="PrevComment_Click"/>
                         <MenuItem Header="Next Comment" Click="NextComment_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Show All" ToolTip="List all comments" Click="ShowComments_Click"/>
                     <RibbonButton Label="Pane" ToolTip="Comments task pane" Click="CommentsPane_Click"/>
                 </RibbonGroup>
@@ -626,10 +626,10 @@
                         <RibbonButton x:Name="RecordMacroBtn" Label="Record Macro" ToolTip="Capture editing actions as a macro" Click="RecordMacro_Click"/>
                         <RibbonToggleButton x:Name="PauseMacroToggle" Label="Pause Recording" ToolTip="Suspend capture while recording" IsChecked="False" Click="PauseMacro_Click"/>
                     </StackPanel>
-                    <RibbonMenuButton Label="Macro Security" ToolTip="Allow or block macros">
+                    <local:MenuButton Label="Macro Security" ToolTip="Allow or block macros">
                         <MenuItem Header="Enable macros" IsCheckable="True" IsChecked="True" Click="MacroSecurity_Click"/>
                         <MenuItem Header="WriterForge macros are local action lists — no VBA engine or security sandbox exists yet" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Controls">
                     <UniformGrid Rows="3" Columns="3" Width="150">
@@ -646,12 +646,12 @@
                     <StackPanel>
                         <RibbonToggleButton x:Name="DesignModeToggle" Label="Design Mode" ToolTip="Show control boundaries and titles" IsChecked="False" Click="DesignMode_Click"/>
                         <RibbonButton Label="Properties" ToolTip="Edit the control at the caret" Click="CcProperties_Click"/>
-                        <RibbonMenuButton Label="Group" ToolTip="Protected groups — not supported">
+                        <local:MenuButton Label="Group" ToolTip="Protected groups — not supported">
                             <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                        </RibbonMenuButton>
-                        <RibbonMenuButton Label="Legacy Tools" ToolTip="Word 97-2003 form fields — not supported">
+                        </local:MenuButton>
+                        <local:MenuButton Label="Legacy Tools" ToolTip="Word 97-2003 form fields — not supported">
                             <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                        </RibbonMenuButton>
+                        </local:MenuButton>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Mapping">
@@ -659,9 +659,9 @@
                 </RibbonGroup>
                 <RibbonGroup Header="Protect">
                     <RibbonToggleButton x:Name="RestrictToggle" Label="Restrict Editing" ToolTip="Fill-in-forms mode: locks text, keeps fields editable" IsChecked="False" Click="RestrictEditing_Click"/>
-                    <RibbonMenuButton Label="Block Authors" ToolTip="Requires real-time co-authoring — not supported">
+                    <local:MenuButton Label="Block Authors" ToolTip="Requires real-time co-authoring — not supported">
                         <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Templates">
                     <RibbonButton Label="Document Template" ToolTip="Attach a .dotx/.dotm template" Click="DocumentTemplate_Click"/>
@@ -672,17 +672,17 @@
             <!-- ================= MATHEMATICS ================= -->
             <RibbonTab Header="Mathematics">
                 <RibbonGroup Header="Insert">
-                    <RibbonMenuButton x:Name="MathNewEqMenu" Label="New Equation" ToolTip="Insert an equation (Alt+=)">
+                    <local:MenuButton x:Name="MathNewEqMenu" Label="New Equation" ToolTip="Insert an equation (Alt+=)">
                         <MenuItem Header="Inline Equation" Click="MathNewInline_Click"/>
                         <MenuItem Header="Display Equation" Click="MathNewDisplay_Click"/>
                         <Separator/>
                         <MenuItem x:Name="MathSaveGalleryItem" Header="Save Selection to Gallery..." Click="MathSaveGallery_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Input Syntax" ToolTip="Math input syntax">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Input Syntax" ToolTip="Math input syntax">
                         <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
                         <MenuItem Header="LaTeX Mode" Click="MathSyntax_Click" Tag="latex"/>
                         <MenuItem Header="Visual Structure Only" Click="MathSyntax_Click" Tag="visual"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Ink to Math" ToolTip="Handwriting recognition — not supported" IsEnabled="False"/>
                     <RibbonButton Label="Preferences..." ToolTip="Equation preferences — not supported" IsEnabled="False"/>
                 </RibbonGroup>
@@ -701,7 +701,7 @@
                         <RibbonButton Label="∈" ToolTip="Element of" Click="MathSym_Click" Tag="∈"/>
                         <RibbonButton Label="∉" ToolTip="Not element of" Click="MathSym_Click" Tag="∉"/>
                     </StackPanel>
-                    <RibbonMenuButton Label="More Symbols" ToolTip="Full symbol gallery">
+                    <local:MenuButton Label="More Symbols" ToolTip="Full symbol gallery">
                         <MenuItem Header="Basic Math &amp; Relations"/>
                         <Separator/>
                         <MenuItem Header="± plus-minus" Click="MathSym_Click" Tag="±"/>
@@ -748,27 +748,27 @@
                         <MenuItem Header="⊥ perpendicular" Click="MathSym_Click" Tag="⊥"/>
                         <MenuItem Header="∥ parallel" Click="MathSym_Click" Tag="∥"/>
                         <MenuItem Header="° degree" Click="MathSym_Click" Tag="°"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Structures">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <RibbonMenuButton Label="Fraction" ToolTip="Fraction styles">
+                            <local:MenuButton Label="Fraction" ToolTip="Fraction styles">
                                 <MenuItem Header="Stacked" Click="MathCmd_Click" Tag="FractionStacked"/>
                                 <MenuItem Header="Skewed" Click="MathCmd_Click" Tag="FractionSkewed"/>
                                 <MenuItem Header="Linear" Click="MathCmd_Click" Tag="FractionLinear"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Script" ToolTip="Superscript / subscript">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Script" ToolTip="Superscript / subscript">
                                 <MenuItem Header="Superscript" Click="MathCmd_Click" Tag="Superscript"/>
                                 <MenuItem Header="Subscript" Click="MathCmd_Click" Tag="Subscript"/>
                                 <MenuItem Header="Sub-Superscript" Click="MathCmd_Click" Tag="SubSuperscript"/>
                                 <MenuItem Header="Under/Over" Click="MathCmd_Click" Tag="UnderOverScript"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Radical" ToolTip="Roots">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Radical" ToolTip="Roots">
                                 <MenuItem Header="Square Root" Click="MathCmd_Click" Tag="Radical"/>
                                 <MenuItem Header="n-th Root" Click="MathCmd_Click" Tag="RadicalDegree"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Delimiter" ToolTip="Brackets &amp; fences">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Delimiter" ToolTip="Brackets &amp; fences">
                                 <MenuItem Header="Parentheses" Click="MathCmd_Click" Tag="DelimiterParen"/>
                                 <MenuItem Header="Square Brackets" Click="MathCmd_Click" Tag="DelimiterBracket"/>
                                 <MenuItem Header="Curly Braces" Click="MathCmd_Click" Tag="DelimiterBrace"/>
@@ -779,10 +779,10 @@
                                 <MenuItem Header="Angle ⟨ ⟩" Click="MathCmd_Click" Tag="DelimiterAngle"/>
                                 <MenuItem Header="Left brace only" Click="MathCmd_Click" Tag="DelimiterSingleLeft"/>
                                 <MenuItem Header="Right bar only" Click="MathCmd_Click" Tag="DelimiterSingleRight"/>
-                            </RibbonMenuButton>
+                            </local:MenuButton>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <RibbonMenuButton Label="Function" ToolTip="Named functions">
+                            <local:MenuButton Label="Function" ToolTip="Named functions">
                                 <MenuItem Header="sin" Click="MathFunction_Click" Tag="sin"/>
                                 <MenuItem Header="cos" Click="MathFunction_Click" Tag="cos"/>
                                 <MenuItem Header="tan" Click="MathFunction_Click" Tag="tan"/>
@@ -792,8 +792,8 @@
                                 <MenuItem Header="lim" Click="MathFunction_Click" Tag="lim"/>
                                 <MenuItem Header="gcd" Click="MathFunction_Click" Tag="gcd"/>
                                 <MenuItem Header="det" Click="MathFunction_Click" Tag="det"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Accent" ToolTip="Accents &amp; cancellation">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Accent" ToolTip="Accents &amp; cancellation">
                                 <MenuItem Header="Hat x̂" Click="MathCmd_Click" Tag="AccentHat"/>
                                 <MenuItem Header="Vector v⃗" Click="MathCmd_Click" Tag="AccentVec"/>
                                 <MenuItem Header="Tilde x̃" Click="MathCmd_Click" Tag="AccentTilde"/>
@@ -804,72 +804,72 @@
                                 <MenuItem Header="Underbrace" Click="MathCmd_Click" Tag="BraceUnder"/>
                                 <MenuItem Header="Cancel" Click="MathCmd_Click" Tag="Cancel"/>
                                 <MenuItem Header="Back-cancel" Click="MathCmd_Click" Tag="BCancel"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Piecewise" ToolTip="Cases / systems">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Piecewise" ToolTip="Cases / systems">
                                 <MenuItem Header="2 rows" Click="MathCmd_Click" Tag="Cases2"/>
                                 <MenuItem Header="3 rows" Click="MathCmd_Click" Tag="Cases3"/>
                                 <MenuItem Header="4 rows" Click="MathCmd_Click" Tag="Cases4"/>
-                            </RibbonMenuButton>
+                            </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Calculus">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <RibbonMenuButton Label="Limit" ToolTip="Limits">
+                            <local:MenuButton Label="Limit" ToolTip="Limits">
                                 <MenuItem Header="lim x→a" Click="MathCmd_Click" Tag="Limit"/>
                                 <MenuItem Header="lim x→a⁺" Click="MathCmd_Click" Tag="LimitRight"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Derivative" ToolTip="Derivatives">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Derivative" ToolTip="Derivatives">
                                 <MenuItem Header="dy/dx" Click="MathCmd_Click" Tag="Derivative"/>
                                 <MenuItem Header="dⁿy/dxⁿ" Click="MathCmd_Click" Tag="DerivativeN"/>
                                 <MenuItem Header="∂f/∂x" Click="MathCmd_Click" Tag="Partial"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Integral" ToolTip="Integrals">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Integral" ToolTip="Integrals">
                                 <MenuItem Header="∫ f(x) dx" Click="MathCmd_Click" Tag="Integral"/>
                                 <MenuItem Header="∫ₐᵇ f(x) dx" Click="MathCmd_Click" Tag="IntegralDef"/>
                                 <MenuItem Header="∬" Click="MathCmd_Click" Tag="IntegralDouble"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Series" ToolTip="Sums &amp; products">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Series" ToolTip="Sums &amp; products">
                                 <MenuItem Header="∑ i=1..n" Click="MathCmd_Click" Tag="Sum"/>
                                 <MenuItem Header="∑ n=0..∞" Click="MathCmd_Click" Tag="SumInfinite"/>
                                 <MenuItem Header="∏ i=1..n" Click="MathCmd_Click" Tag="Product"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Vector Calc" ToolTip="Vector operators">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Vector Calc" ToolTip="Vector operators">
                                 <MenuItem Header="∇f gradient" Click="MathCmd_Click" Tag="Gradient"/>
                                 <MenuItem Header="∇·F divergence" Click="MathCmd_Click" Tag="Divergence"/>
                                 <MenuItem Header="∇×F curl" Click="MathCmd_Click" Tag="Curl"/>
                                 <MenuItem Header="∇²f Laplacian" Click="MathCmd_Click" Tag="Laplacian"/>
-                            </RibbonMenuButton>
+                            </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Matrices">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <RibbonMenuButton Label="Matrix" ToolTip="Insert matrix">
+                            <local:MenuButton Label="Matrix" ToolTip="Insert matrix">
                                 <MenuItem Header="Array (no fences)" Click="MathCmd_Click" Tag="MatrixArray"/>
                                 <MenuItem Header="( ) matrix" Click="MathCmd_Click" Tag="MatrixParen"/>
                                 <MenuItem Header="[ ] matrix" Click="MathCmd_Click" Tag="MatrixBracket"/>
                                 <MenuItem Header="| | determinant" Click="MathCmd_Click" Tag="MatrixDet"/>
                                 <MenuItem Header="‖ ‖ norm" Click="MathCmd_Click" Tag="MatrixNorm"/>
                                 <MenuItem Header="Identity Iₙ" Click="MathCmd_Click" Tag="MatrixIdentity"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Vector" ToolTip="Vector notation">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Vector" ToolTip="Vector notation">
                                 <MenuItem Header="Column vector" Click="MathCmd_Click" Tag="MatrixArray"/>
                                 <MenuItem Header="Boldface v" Click="MathTemplate_Click" Tag="\mathbf{v}"/>
                                 <MenuItem Header="Arrow v⃗" Click="MathTemplate_Click" Tag="\vec{v}"/>
                                 <MenuItem Header="Basis î" Click="MathSym_Click" Tag="î"/>
                                 <MenuItem Header="Dot product ⋅" Click="MathSym_Click" Tag="⋅"/>
                                 <MenuItem Header="Cross product ×" Click="MathSym_Click" Tag="×"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Matrix Ops" ToolTip="Matrix operations">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Matrix Ops" ToolTip="Matrix operations">
                                 <MenuItem Header="Transpose Aᵀ" Click="MathTemplate_Click" Tag="A^{T}"/>
                                 <MenuItem Header="Inverse A⁻¹" Click="MathTemplate_Click" Tag="A^{-1}"/>
                                 <MenuItem Header="det(A)" Click="MathTemplate_Click" Tag="\det(A)"/>
                                 <MenuItem Header="tr(A)" Click="MathTemplate_Click" Tag="\operatorname{tr}(A)"/>
-                            </RibbonMenuButton>
-                            <RibbonMenuButton Label="Modify Array" ToolTip="Edit the matrix at the cursor">
+                            </local:MenuButton>
+                            <local:MenuButton Label="Modify Array" ToolTip="Edit the matrix at the cursor">
                                 <MenuItem Header="Insert Row Above" Click="MathCmd_Click" Tag="ArrayInsertRowAbove"/>
                                 <MenuItem Header="Insert Row Below" Click="MathCmd_Click" Tag="ArrayInsertRowBelow"/>
                                 <MenuItem Header="Insert Column Left" Click="MathCmd_Click" Tag="ArrayInsertColLeft"/>
@@ -884,70 +884,70 @@
                                 <MenuItem Header="Align Column Left" Click="MathCmd_Click" Tag="ArrayAlignLeft"/>
                                 <MenuItem Header="Align Column Center" Click="MathCmd_Click" Tag="ArrayAlignCenter"/>
                                 <MenuItem Header="Align Column Right" Click="MathCmd_Click" Tag="ArrayAlignRight"/>
-                            </RibbonMenuButton>
+                            </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Logic">
                     <StackPanel Orientation="Horizontal">
-                        <RibbonMenuButton Label="Truth Table" ToolTip="Generate a truth table">
+                        <local:MenuButton Label="Truth Table" ToolTip="Generate a truth table">
                             <MenuItem Header="Insert truth table..." Click="TruthTable_Click"/>
-                        </RibbonMenuButton>
-                        <RibbonMenuButton Label="Connectives" ToolTip="Logical operators">
+                        </local:MenuButton>
+                        <local:MenuButton Label="Connectives" ToolTip="Logical operators">
                             <MenuItem Header="∧ AND" Click="MathCmd_Click" Tag="LogicAnd"/>
                             <MenuItem Header="∨ OR" Click="MathCmd_Click" Tag="LogicOr"/>
                             <MenuItem Header="¬ NOT" Click="MathCmd_Click" Tag="LogicNot"/>
                             <MenuItem Header="⊕ XOR" Click="MathCmd_Click" Tag="LogicXor"/>
                             <MenuItem Header="⇒ implies" Click="MathCmd_Click" Tag="LogicImplies"/>
                             <MenuItem Header="⇔ iff" Click="MathCmd_Click" Tag="LogicIff"/>
-                        </RibbonMenuButton>
-                        <RibbonMenuButton Label="Quantifiers" ToolTip="Quantifiers &amp; proof marks">
+                        </local:MenuButton>
+                        <local:MenuButton Label="Quantifiers" ToolTip="Quantifiers &amp; proof marks">
                             <MenuItem Header="∀ universal" Click="MathCmd_Click" Tag="Forall"/>
                             <MenuItem Header="∃ existential" Click="MathCmd_Click" Tag="Exists"/>
                             <MenuItem Header="∴ therefore" Click="MathCmd_Click" Tag="Therefore"/>
                             <MenuItem Header="∵ because" Click="MathCmd_Click" Tag="Because"/>
                             <MenuItem Header="■ QED" Click="MathCmd_Click" Tag="Qed"/>
-                        </RibbonMenuButton>
-                        <RibbonMenuButton Label="Sets" ToolTip="Set theory &amp; combinatorics">
+                        </local:MenuButton>
+                        <local:MenuButton Label="Sets" ToolTip="Set theory &amp; combinatorics">
                             <MenuItem Header="∅ empty set" Click="MathCmd_Click" Tag="EmptySet"/>
                             <MenuItem Header="𝒫 power set" Click="MathCmd_Click" Tag="PowerSet"/>
                             <MenuItem Header="∖ set minus" Click="MathCmd_Click" Tag="SetMinus"/>
                             <MenuItem Header="C(n,k) binomial" Click="MathCmd_Click" Tag="Binomial"/>
                             <MenuItem Header="n! factorial" Click="MathCmd_Click" Tag="Factorial"/>
                             <MenuItem Header="a≡b (mod m)" Click="MathCmd_Click" Tag="Congruent"/>
-                        </RibbonMenuButton>
+                        </local:MenuButton>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Format">
-                    <RibbonMenuButton Label="Numbering" ToolTip="Equation numbers">
+                    <local:MenuButton Label="Numbering" ToolTip="Equation numbers">
                         <MenuItem Header="Toggle number on this equation" Click="MathNumberToggle_Click"/>
                         <MenuItem Header="Renumber all equations" Click="MathRenumber_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Align" ToolTip="Derivation alignment">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Align" ToolTip="Derivation alignment">
                         <MenuItem Header="Insert line break" Click="MathCmd_Click" Tag="InsertLineBreak"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Math Font" ToolTip="Math alphabet styles">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Math Font" ToolTip="Math alphabet styles">
                         <MenuItem Header="Normal" Click="MathVariant_Click" Tag="normal"/>
                         <MenuItem Header="Bold" Click="MathVariant_Click" Tag="bold"/>
                         <MenuItem Header="Italic" Click="MathVariant_Click" Tag="italic"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                     <RibbonButton Label="Frame" ToolTip="Toggle border/shading around formula" Click="MathCmd_Click" Tag="FrameToggle"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Convert">
-                    <RibbonMenuButton Label="Display/Inline" ToolTip="Toggle equation display mode">
+                    <local:MenuButton Label="Display/Inline" ToolTip="Toggle equation display mode">
                         <MenuItem Header="Toggle display mode" Click="MathCmd_Click" Tag="DisplayToggle"/>
                         <MenuItem Header="Linear text view" Click="MathCmd_Click" Tag="LinearToggle"/>
                         <Separator/>
                         <MenuItem Header="Copy LaTeX source" Click="MathCopyLatex_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Copy As" ToolTip="Copy equation">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Copy As" ToolTip="Copy equation">
                         <MenuItem Header="LaTeX" Click="MathCopyLatex_Click"/>
                         <MenuItem Header="MathML" Click="MathCopyMathML_Click"/>
                         <MenuItem Header="PNG image" Click="MathCopyPng_Click"/>
-                    </RibbonMenuButton>
-                    <RibbonMenuButton Label="Paste Formula" ToolTip="Paste LaTeX as equation">
+                    </local:MenuButton>
+                    <local:MenuButton Label="Paste Formula" ToolTip="Paste LaTeX as equation">
                         <MenuItem Header="Paste LaTeX from clipboard" Click="MathPasteLatex_Click"/>
-                    </RibbonMenuButton>
+                    </local:MenuButton>
                 </RibbonGroup>
             </RibbonTab>
         </Ribbon>
