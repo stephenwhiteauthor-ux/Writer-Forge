@@ -1,0 +1,669 @@
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using NativeMath.Editor.Model;
+using NativeMath.Editor.Parsing;
+using NativeMath.Editor.Rendering;
+
+namespace NativeMath.Editor.Controls
+{
+    /// <summary>Input syntax mode.</summary>
+    public enum MathSyntaxMode { UnicodeMath, Latex, VisualOnly }
+
+    /// <summary>Display vs inline sizing.</summary>
+    public enum MathDisplayMode { Inline, Display }
+
+    /// <summary>Commands the ribbon dispatches into the control.</summary>
+    public enum MathCommand
+    {
+        // structures
+        FractionStacked, FractionSkewed, FractionLinear,
+        Superscript, Subscript, SubSuperscript, UnderOverScript,
+        Radical, RadicalDegree, DelimiterParen, DelimiterBracket, DelimiterBrace,
+        DelimiterAbs, DelimiterNorm, DelimiterFloor, DelimiterCeil,
+        DelimiterAngle, DelimiterSingleLeft, DelimiterSingleRight,
+        Function, AccentHat, AccentVec, AccentTilde, AccentDot, AccentBar,
+        AccentOverline, BraceOver, BraceUnder, Cancel, BCancel,
+        MatrixArray, MatrixParen, MatrixBracket, MatrixDet, MatrixNorm,
+        MatrixIdentity, Piecewise, Cases2, Cases3, Cases4,
+        // calculus / analysis templates
+        Limit, LimitRight, Derivative, DerivativeN, Partial, Integral,
+        IntegralDef, IntegralDouble, Sum, SumInfinite, Product,
+        Gradient, Divergence, Curl, Laplacian,
+        // logic / sets
+        LogicAnd, LogicOr, LogicNot, LogicXor, LogicImplies, LogicIff,
+        Forall, Exists, Therefore, Because, Qed,
+        EmptySet, PowerSet, SetMinus, Binomial, Factorial, Congruent,
+        // formatting
+        DisplayToggle, InsertLineBreak,
+    }
+
+    /// <summary>
+    /// Interactive math editor control — the public API surface the word
+    /// processor (and any host) uses. Renders a MathAtom tree, accepts linear
+    /// input, and exposes ExecuteCommand for ribbon buttons.
+    /// </summary>
+    public class MathEditorControl : Control
+    {
+        private readonly MathCanvas _canvas;
+        private MathListAtom _root = new();
+        private PlaceholderAtom? _slot;
+        private MathSyntaxMode _syntax = MathSyntaxMode.UnicodeMath;
+
+        static MathEditorControl()
+        {
+            DefaultStyleKeyProperty.OverrideMetadata(typeof(MathEditorControl),
+                new FrameworkPropertyMetadata(null));
+        }
+
+        public MathEditorControl()
+        {
+            _canvas = new MathCanvas(this);
+            var template = new ControlTemplate(typeof(MathEditorControl));
+            var factory = new FrameworkElementFactory(typeof(Border));
+            factory.SetValue(Border.PaddingProperty, new Thickness(4));
+            factory.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            factory.AppendChild(presenter);
+            template.VisualTree = factory;
+            // simpler: build visual tree manually in OnApplyTemplate via a Border added to visual children
+            AddVisualChild(_canvas);
+            AddLogicalChild(_canvas);
+            _canvas.MouseLeftButtonDown += (_, _) => FocusSlot();
+            Focusable = true;
+            Latex = @"\frac{a}{b}";
+        }
+
+        protected override int VisualChildrenCount => 1;
+        protected override Visual GetVisualChild(int index) => _canvas;
+
+        /// <summary>Keyboard input: printable chars feed the linear parser; Tab hops placeholders.</summary>
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.Key == Key.Tab)
+            {
+                if (TabToNextSlot()) { e.Handled = true; return; }
+            }
+            else if (e.Key == Key.Escape)
+            {
+                ExitEquationRequested?.Invoke(this, EventArgs.Empty);
+                e.Handled = true;
+                return;
+            }
+            else if (e.Key == Key.Right && _slot is null)
+            {
+                ExitEquationRequested?.Invoke(this, EventArgs.Empty);
+                e.Handled = true;
+                return;
+            }
+            else if (!char.IsControl(e.Key.ToString()[0]) && e.KeyboardDevice.Modifiers == ModifierKeys.None)
+            {
+                InputChar(e.Key.ToString()[0]);
+                e.Handled = true;
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        private readonly MathRenderer _renderer = new();
+
+        // ---------- bindable properties ----------
+
+        public static readonly DependencyProperty LatexProperty =
+            DependencyProperty.Register(nameof(Latex), typeof(string), typeof(MathEditorControl),
+                new FrameworkPropertyMetadata(@"", FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
+                    (d, e) => ((MathEditorControl)d).OnLatexChanged((string)e.NewValue)));
+
+        /// <summary>Two-way bindable LaTeX source of the formula.</summary>
+        public string Latex
+        {
+            get => (string)GetValue(LatexProperty);
+            set => SetValue(LatexProperty, value);
+        }
+
+        public static readonly DependencyProperty DisplayModeProperty =
+            DependencyProperty.Register(nameof(DisplayMode), typeof(MathDisplayMode), typeof(MathEditorControl),
+                new PropertyMetadata(MathDisplayMode.Inline, (d, _) => ((MathEditorControl)d).Invalidate()));
+        public MathDisplayMode DisplayMode { get => (MathDisplayMode)GetValue(DisplayModeProperty); set => SetValue(DisplayModeProperty, value); }
+
+        public static readonly DependencyProperty SyntaxModeProperty =
+            DependencyProperty.Register(nameof(SyntaxMode), typeof(MathSyntaxMode), typeof(MathEditorControl),
+                new PropertyMetadata(MathSyntaxMode.UnicodeMath));
+        public MathSyntaxMode SyntaxMode { get => (MathSyntaxMode)GetValue(SyntaxModeProperty); set => SetValue(SyntaxModeProperty, value); }
+
+        public static readonly DependencyProperty IsReadOnlyProperty =
+            DependencyProperty.Register(nameof(IsReadOnly), typeof(bool), typeof(MathEditorControl),
+                new PropertyMetadata(false));
+        public bool IsReadOnly { get => (bool)GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
+
+        public static readonly DependencyProperty MathFontFamilyProperty =
+            DependencyProperty.Register(nameof(MathFontFamily), typeof(string), typeof(MathEditorControl),
+                new PropertyMetadata("Cambria Math", (d, _) => ((MathEditorControl)d).Invalidate()));
+        public string MathFontFamily { get => (string)GetValue(MathFontFamilyProperty); set => SetValue(MathFontFamilyProperty, value); }
+
+        public static readonly DependencyProperty MathFontSizeProperty =
+            DependencyProperty.Register(nameof(MathFontSize), typeof(double), typeof(MathEditorControl),
+                new PropertyMetadata(16.0, (d, _) => ((MathEditorControl)d).Invalidate()));
+        public double MathFontSize { get => (double)GetValue(MathFontSizeProperty); set => SetValue(MathFontSizeProperty, value); }
+
+        // ---------- events ----------
+
+        /// <summary>Raised whenever the formula content changes.</summary>
+        public event EventHandler? FormulaChanged;
+        /// <summary>Raised when the cursor enters/leaves an array (matrix).</summary>
+        public event EventHandler<bool>? SelectionChanged;
+        /// <summary>Raised on Right-arrow at formula end or Escape — return to text.</summary>
+        public event EventHandler? ExitEquationRequested;
+
+        // ---------- latex sync ----------
+
+        private bool _updating;
+        private void OnLatexChanged(string value)
+        {
+            if (_updating) return;
+            try
+            {
+                _root = LatexParser.Parse(value);
+                _slot = FindFirstPlaceholder(_root) ?? _root.Branch(MathListAtom.Body).FirstOrDefault() as PlaceholderAtom;
+                Invalidate();
+                FormulaChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch { /* keep previous root on parse failure */ }
+        }
+
+        private void PushLatex()
+        {
+            _updating = true;
+            try { Latex = _root.ToLatex(); }
+            finally { _updating = false; }
+        }
+
+        // ---------- slot / placeholder navigation ----------
+
+        private static PlaceholderAtom? FindFirstPlaceholder(MathAtom root)
+        {
+            foreach (var a in root.SelfAndDescendants())
+                if (a is PlaceholderAtom p) return p;
+            return null;
+        }
+
+        private static IEnumerable<PlaceholderAtom> AllPlaceholders(MathAtom root) =>
+            root.SelfAndDescendants().OfType<PlaceholderAtom>();
+
+        private void FocusSlot()
+        {
+            if (_slot?.Parent is null) _slot = FindFirstPlaceholder(_root);
+            Invalidate();
+        }
+
+        /// <summary>Tab to next placeholder; returns false at the end.</summary>
+        public bool TabToNextSlot()
+        {
+            var slots = AllPlaceholders(_root).ToList();
+            if (slots.Count == 0) return false;
+            var idx = _slot is null ? -1 : slots.IndexOf(_slot);
+            if (idx >= slots.Count - 1) return false;
+            _slot = slots[idx + 1];
+            Invalidate();
+            return true;
+        }
+
+        // ---------- command dispatcher ----------
+
+        /// <summary>Single entry point every ribbon button calls.</summary>
+        public void ExecuteCommand(MathCommand cmd, object? param = null)
+        {
+            if (IsReadOnly) return;
+            switch (cmd)
+            {
+                // fractions
+                case MathCommand.FractionStacked: WrapSlot(new FractionAtom { Style = FractionStyle.Stacked }); break;
+                case MathCommand.FractionSkewed: WrapSlot(new FractionAtom { Style = FractionStyle.Skewed }); break;
+                case MathCommand.FractionLinear: WrapSlot(new FractionAtom { Style = FractionStyle.Linear }); break;
+                // scripts
+                case MathCommand.Superscript: WrapSlot(Scripts(MathScriptLayout.Sup)); break;
+                case MathCommand.Subscript: WrapSlot(Scripts(MathScriptLayout.Sub)); break;
+                case MathCommand.SubSuperscript: WrapSlot(Scripts(MathScriptLayout.SubSup)); break;
+                case MathCommand.UnderOverScript: WrapSlot(Scripts(MathScriptLayout.UnderOver)); break;
+                // radicals
+                case MathCommand.Radical: WrapSlot(Radical(withDegree: false)); break;
+                case MathCommand.RadicalDegree: WrapSlot(Radical(withDegree: true)); break;
+                // delimiters
+                case MathCommand.DelimiterParen: WrapSlot(Delim("(", ")")); break;
+                case MathCommand.DelimiterBracket: WrapSlot(Delim("[", "]")); break;
+                case MathCommand.DelimiterBrace: WrapSlot(Delim("{", "}")); break;
+                case MathCommand.DelimiterAbs: WrapSlot(Delim("|", "|")); break;
+                case MathCommand.DelimiterNorm: WrapSlot(Delim("‖", "‖")); break;
+                case MathCommand.DelimiterFloor: WrapSlot(Delim("⌊", "⌋")); break;
+                case MathCommand.DelimiterCeil: WrapSlot(Delim("⌈", "⌉")); break;
+                case MathCommand.DelimiterAngle: WrapSlot(Delim("⟨", "⟩")); break;
+                case MathCommand.DelimiterSingleLeft: WrapSlot(Delim("{", ".")); break;
+                case MathCommand.DelimiterSingleRight: WrapSlot(Delim(".", "|")); break;
+                // functions / accents
+                case MathCommand.Function: InsertFunction(param as string ?? "f"); break;
+                case MathCommand.AccentHat: WrapSlot(Accent("hat")); break;
+                case MathCommand.AccentVec: WrapSlot(Accent("vec")); break;
+                case MathCommand.AccentTilde: WrapSlot(Accent("tilde")); break;
+                case MathCommand.AccentDot: WrapSlot(Accent("dot")); break;
+                case MathCommand.AccentBar: WrapSlot(Accent("bar")); break;
+                case MathCommand.AccentOverline: WrapSlot(Accent("overline"), AccentAtom.BodyB); break;
+                case MathCommand.BraceOver: WrapSlot(Accent("braceOver")); break;
+                case MathCommand.BraceUnder: WrapSlot(Accent("braceUnder")); break;
+                case MathCommand.Cancel: WrapSlot(Accent("cancel")); break;
+                case MathCommand.BCancel: WrapSlot(Accent("bcancel")); break;
+                // arrays / matrices
+                case MathCommand.MatrixArray: InsertMatrix(0, 0); break;
+                case MathCommand.MatrixParen: InsertMatrix(2, 2, "(", ")"); break;
+                case MathCommand.MatrixBracket: InsertMatrix(2, 2, "[", "]"); break;
+                case MathCommand.MatrixDet: InsertMatrix(2, 2, "|", "|"); break;
+                case MathCommand.MatrixNorm: InsertMatrix(2, 2, "‖", "‖"); break;
+                case MathCommand.MatrixIdentity: InsertMatrixIdentity(); break;
+                case MathCommand.Piecewise: InsertMatrix(2, 2, "{", ".", "cases"); break;
+                case MathCommand.Cases2: InsertMatrix(2, 2, "{", ".", "cases"); break;
+                case MathCommand.Cases3: InsertMatrix(3, 2, "{", ".", "cases"); break;
+                case MathCommand.Cases4: InsertMatrix(4, 2, "{", ".", "cases"); break;
+                // calculus templates
+                case MathCommand.Limit: InsertTemplate(@"\lim_{x \to a}"); break;
+                case MathCommand.LimitRight: InsertTemplate(@"\lim_{x \to a^+}"); break;
+                case MathCommand.Derivative: InsertTemplate(@"\frac{dy}{dx}"); break;
+                case MathCommand.DerivativeN: InsertTemplate(@"\frac{d^n y}{dx^n}"); break;
+                case MathCommand.Partial: InsertTemplate(@"\frac{\partial f}{\partial x}"); break;
+                case MathCommand.Integral: InsertTemplate(@"\int f(x)\,dx"); break;
+                case MathCommand.IntegralDef: InsertTemplate(@"\int_a^b f(x)\,dx"); break;
+                case MathCommand.IntegralDouble: InsertTemplate(@"\iint f(x,y)\,dx\,dy"); break;
+                case MathCommand.Sum: InsertTemplate(@"\sum_{i=1}^{n} x_i"); break;
+                case MathCommand.SumInfinite: InsertTemplate(@"\sum_{n=0}^{\infty} a_n"); break;
+                case MathCommand.Product: InsertTemplate(@"\prod_{i=1}^{n} x_i"); break;
+                case MathCommand.Gradient: InsertTemplate(@"\nabla f"); break;
+                case MathCommand.Divergence: InsertTemplate(@"\nabla \cdot \mathbf{F}"); break;
+                case MathCommand.Curl: InsertTemplate(@"\nabla \times \mathbf{F}"); break;
+                case MathCommand.Laplacian: InsertTemplate(@"\nabla^2 f"); break;
+                // logic
+                case MathCommand.LogicAnd: InsertSymbol("∧"); break;
+                case MathCommand.LogicOr: InsertSymbol("∨"); break;
+                case MathCommand.LogicNot: InsertSymbol("¬"); break;
+                case MathCommand.LogicXor: InsertSymbol("⊕"); break;
+                case MathCommand.LogicImplies: InsertSymbol("⇒"); break;
+                case MathCommand.LogicIff: InsertSymbol("⇔"); break;
+                case MathCommand.Forall: InsertSymbol("∀"); break;
+                case MathCommand.Exists: InsertSymbol("∃"); break;
+                case MathCommand.Therefore: InsertSymbol("∴"); break;
+                case MathCommand.Because: InsertSymbol("∵"); break;
+                case MathCommand.Qed: InsertSymbol("■"); break;
+                case MathCommand.EmptySet: InsertSymbol("∅"); break;
+                case MathCommand.PowerSet: InsertSymbol("𝒫"); break;
+                case MathCommand.SetMinus: InsertSymbol("∖"); break;
+                case MathCommand.Binomial: InsertTemplate(@"\binom{n}{k}"); break;
+                case MathCommand.Factorial: InsertTemplate(@"n!"); break;
+                case MathCommand.Congruent: InsertTemplate(@"a \equiv b \pmod{m}"); break;
+                case MathCommand.DisplayToggle:
+                    DisplayMode = DisplayMode == MathDisplayMode.Display ? MathDisplayMode.Inline : MathDisplayMode.Display;
+                    break;
+                case MathCommand.InsertLineBreak: InsertLineBreak(); break;
+            }
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private enum MathScriptLayout { Sup, Sub, SubSup, UnderOver }
+
+        // ---------- command helpers ----------
+
+        /// <summary>The atom currently targeted by commands — the active placeholder's parent slot.</summary>
+        private (MathAtom? container, string branch, int index) TargetSlot()
+        {
+            if (_slot?.Parent is { } parent)
+            {
+                foreach (var (name, list) in parent.Branches)
+                {
+                    var idx = list.IndexOf(_slot);
+                    if (idx >= 0) return (parent, name, idx);
+                }
+            }
+            _slot = null;
+            // default: append to root body
+            return (_root, MathListAtom.Body, _root.Branch(MathListAtom.Body).Count);
+        }
+
+        private void ReplaceTarget(MathAtom replacement)
+        {
+            var (container, branch, index) = TargetSlot();
+            if (container is null) { _root.Add(MathListAtom.Body, replacement); return; }
+            var list = container.Branch(branch);
+            if (index < list.Count) list[index] = replacement;
+            else list.Add(replacement);
+            replacement.Parent = container;
+        }
+
+        private void WrapSlot(MathAtom wrapper, string? innerBranch = null)
+        {
+            innerBranch ??= wrapper switch
+            {
+                FractionAtom => FractionAtom.Num,
+                ScriptsAtom => ScriptsAtom.BaseB,
+                RadicalAtom => RadicalAtom.BodyB,
+                DelimiterAtom => DelimiterAtom.BodyB,
+                AccentAtom => AccentAtom.BodyB,
+                _ => "body",
+            };
+            var (container, branch, index) = TargetSlot();
+            MathAtom inner;
+            if (container is not null && branch.Length > 0)
+            {
+                var list = container.Branch(branch);
+                inner = index < list.Count ? list[index] : new PlaceholderAtom();
+                if (index < list.Count) list[index] = wrapper; else list.Add(wrapper);
+                wrapper.Parent = container;
+            }
+            else { inner = new PlaceholderAtom(); _root.Add(MathListAtom.Body, wrapper); wrapper.Parent = _root; }
+
+            // place inner into the wrapper's content branch
+            wrapper.Add(innerBranch, inner);
+            inner.Parent = wrapper;
+
+            // fill remaining required branches with placeholders
+            FillPlaceholders(wrapper);
+            _slot = FindFirstPlaceholder(wrapper);
+        }
+
+        private static void FillPlaceholders(MathAtom atom)
+        {
+            // add a placeholder to empty branches of structural atoms
+            switch (atom)
+            {
+                case FractionAtom f:
+                    if (f.Branch(FractionAtom.Num).Count == 0) f.Add(FractionAtom.Num, new PlaceholderAtom());
+                    if (f.Branch(FractionAtom.Den).Count == 0) f.Add(FractionAtom.Den, new PlaceholderAtom());
+                    break;
+                case RadicalAtom r:
+                    if (r.Branch(RadicalAtom.BodyB).Count == 0) r.Add(RadicalAtom.BodyB, new PlaceholderAtom());
+                    break;
+                case ScriptsAtom s:
+                    if (s.Branch(ScriptsAtom.BaseB).Count == 0) s.Add(ScriptsAtom.BaseB, new PlaceholderAtom());
+                    break;
+                case DelimiterAtom d:
+                    if (d.Branch(DelimiterAtom.BodyB).Count == 0) d.Add(DelimiterAtom.BodyB, new PlaceholderAtom());
+                    break;
+                case AccentAtom a:
+                    if (a.Branch(AccentAtom.BodyB).Count == 0) a.Add(AccentAtom.BodyB, new PlaceholderAtom());
+                    break;
+                case ArrayAtom arr:
+                    if (arr.Cells.Count == 0) arr.Cell(0, 0).Add(new PlaceholderAtom());
+                    break;
+            }
+            foreach (var list in atom.Branches.Values)
+                foreach (var c in list) FillPlaceholders(c);
+        }
+
+        private static ScriptsAtom Scripts(MathScriptLayout layout)
+        {
+            var s = new ScriptsAtom();
+            s.Layout = layout switch
+            {
+                MathScriptLayout.Sup => ScriptLayout.Super,
+                MathScriptLayout.Sub => ScriptLayout.Sub,
+                MathScriptLayout.SubSup => ScriptLayout.SuperSub,
+                _ => ScriptLayout.UnderOver,
+            };
+            return s;
+        }
+
+        private static RadicalAtom Radical(bool withDegree)
+        {
+            var r = new RadicalAtom();
+            if (withDegree) r.Add(RadicalAtom.DegreeB, new PlaceholderAtom());
+            return r;
+        }
+
+        private static DelimiterAtom Delim(string l, string r) => new() { Left = l, Right = r };
+
+        private static AccentAtom Accent(string kind) => new() { Kind = kind };
+
+        private void InsertFunction(string name)
+        {
+            var fn = new TextAtom(name, "upright");
+            var paren = new DelimiterAtom { Left = "(", Right = ")" };
+            paren.Add(DelimiterAtom.BodyB, new PlaceholderAtom());
+            var wrap = new MathListAtom();
+            wrap.Add(MathListAtom.Body, fn);
+            wrap.Add(MathListAtom.Body, paren);
+            ReplaceTarget(wrap);
+            _slot = FindFirstPlaceholder(wrap);
+        }
+
+        /// <summary>Insert a LaTeX fragment at the end of the formula.</summary>
+        public void InsertLatexTemplate(string latex)
+        {
+            if (IsReadOnly) return;
+            InsertTemplate(latex);
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Set the font variant on every text atom in the formula.</summary>
+        public void SetVariantAll(MathVariant variant)
+        {
+            if (IsReadOnly) return;
+            foreach (var a in _root.SelfAndDescendants())
+                if (a is TextAtom) a.Variant = variant;
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Insert a symbol/text atom at the current target slot.</summary>
+        public void InsertSymbolText(string text)
+        {
+            if (IsReadOnly || string.IsNullOrEmpty(text)) return;
+            ReplaceTarget(new TextAtom(text, "upright"));
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private void InsertSymbol(string sym) => InsertSymbolText(sym);
+
+        private void InsertTemplate(string latex)
+        {
+            var atoms = LatexParser.Parse(latex).Branch(MathListAtom.Body);
+            foreach (var a in atoms) _root.Add(MathListAtom.Body, a);
+            _slot = FindFirstPlaceholder(_root);
+        }
+
+        private void InsertMatrix(int rows, int cols, string lf = "", string rf = "", string kind = "array")
+        {
+            var arr = new ArrayAtom { Kind = kind, LeftFence = lf, RightFence = rf };
+            var r = Math.Max(rows, 1); var c = Math.Max(cols, 1);
+            for (var i = 0; i < r; i++)
+                for (var j = 0; j < c; j++)
+                    arr.Cell(i, j).Add(new PlaceholderAtom());
+            ReplaceTarget(arr);
+            _slot = FindFirstPlaceholder(arr);
+        }
+
+        private void InsertMatrixIdentity()
+        {
+            var arr = new ArrayAtom { Kind = "matrix" };
+            for (var i = 0; i < 3; i++)
+                for (var j = 0; j < 3; j++)
+                    arr.Cell(i, j).Add(new TextAtom(i == j ? "1" : "0", "upright"));
+            ReplaceTarget(arr);
+        }
+
+        private void InsertLineBreak()
+        {
+            _root.Add(MathListAtom.Body, new TextAtom("\\\\", "upright"));
+        }
+
+        // ---------- linear input ----------
+
+        /// <summary>Feed a typed character through the live input parser.</summary>
+        public void InputChar(char c)
+        {
+            if (IsReadOnly) return;
+            switch (_syntax)
+            {
+                case MathSyntaxMode.Latex:
+                    // LaTeX mode: chars accumulate in a buffer, \ + space triggers parse
+                    _latexBuffer.Append(c);
+                    if (c == ' ') FlushLatexBuffer();
+                    break;
+                default:
+                    // UnicodeMath linear: / wraps previous atom into fraction, ^ _ scripts
+                    if (c == '/') { WrapLastIntoFraction(); return; }
+                    if (c == '^') { WrapLastIntoScript(ScriptLayout.Super); return; }
+                    if (c == '_') { WrapLastIntoScript(ScriptLayout.Sub); return; }
+                    AppendChar(c);
+                    break;
+            }
+            PushLatex();
+            Invalidate();
+        }
+
+        private readonly StringBuilder _latexBuffer = new();
+
+        private void FlushLatexBuffer()
+        {
+            var text = _latexBuffer.ToString().Trim();
+            _latexBuffer.Clear();
+            if (text.StartsWith('\\') && text.Length > 1)
+            {
+                var sym = SymbolsLookup(text);
+                if (sym is not null) { InsertSymbol(sym); return; }
+            }
+            InsertSymbol(text);
+        }
+
+        private static string? SymbolsLookup(string cmd) => cmd switch
+        {
+            @"\alpha" => "α", @"\beta" => "β", @"\gamma" => "γ", @"\delta" => "δ",
+            @"\theta" => "θ", @"\lambda" => "λ", @"\mu" => "μ", @"\pi" => "π",
+            @"\sigma" => "σ", @"\phi" => "φ", @"\omega" => "ω", @"\infty" => "∞",
+            @"\pm" => "±", @"\times" => "×", @"\div" => "÷", @"\cdot" => "·",
+            @"\le" => "≤", @"\ge" => "≥", @"\ne" => "≠", @"\approx" => "≈",
+            @"\to" => "→", @"\rightarrow" => "→", @"\sum" => "∑", @"\prod" => "∏",
+            @"\int" => "∫", @"\partial" => "∂", @"\nabla" => "∇",
+            _ => null,
+        };
+
+        private void AppendChar(char c)
+        {
+            // append to active slot if it's a text placeholder, else append to root
+            var body = _root.Branch(MathListAtom.Body);
+            if (body.Count > 0 && body[^1] is TextAtom last)
+                last.Text += c;
+            else
+                _root.Add(MathListAtom.Body, new TextAtom(c.ToString()));
+        }
+
+        private void WrapLastIntoFraction()
+        {
+            var body = _root.Branch(MathListAtom.Body);
+            if (body.Count == 0) { ExecuteCommand(MathCommand.FractionStacked); return; }
+            var last = body[^1];
+            var f = new FractionAtom { Style = FractionStyle.Stacked };
+            f.Add(FractionAtom.Num, last);
+            f.Add(FractionAtom.Den, new PlaceholderAtom());
+            body[^1] = f;
+            f.Parent = _root;
+            _slot = FindFirstPlaceholder(f);
+        }
+
+        private void WrapLastIntoScript(ScriptLayout layout)
+        {
+            var body = _root.Branch(MathListAtom.Body);
+            if (body.Count == 0) { ExecuteCommand(layout == ScriptLayout.Super ? MathCommand.Superscript : MathCommand.Subscript); return; }
+            var last = body[^1];
+            var s = new ScriptsAtom { Layout = layout };
+            s.Add(ScriptsAtom.BaseB, last);
+            var branch = layout == ScriptLayout.Super ? ScriptsAtom.SupB : ScriptsAtom.SubB;
+            s.Add(branch, new PlaceholderAtom());
+            body[^1] = s;
+            s.Parent = _root;
+            _slot = FindFirstPlaceholder(s);
+        }
+
+        // ---------- export ----------
+
+        /// <summary>Current formula as LaTeX.</summary>
+        public string ToLatex() => _root.ToLatex();
+
+        /// <summary>Current formula as MathML (basic export for common atoms).</summary>
+        public string ToMathML() => MathMlExport.Export(_root);
+
+        /// <summary>Render the formula to a PNG byte array at the given DPI.</summary>
+        public byte[] RenderToPng(int dpi = 300)
+        {
+            var scale = dpi / 96.0;
+            var size = _renderer.Measure(_root);
+            var dv = new DrawingVisual();
+            using (var dc = dv.RenderOpen())
+            {
+                dc.PushTransform(new ScaleTransform(scale, scale));
+                _renderer.Draw(dc, _root, new Rect(0, 0, size.Width, size.Height));
+                dc.Pop();
+            }
+            var bmp = new RenderTargetBitmap(
+                (int)Math.Ceiling(size.Width * scale), (int)Math.Ceiling(size.Height * scale),
+                dpi, dpi, PixelFormats.Pbgra32);
+            bmp.Render(dv);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(bmp));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            return ms.ToArray();
+        }
+
+        /// <summary>Set formula from MathML — parses a minimal subset.</summary>
+        public void SetMathML(string mathml)
+        {
+            // Minimal MathML import: extract <mi>/<mn>/<mo> text and rebuild linearly.
+            // Full OMML/MathML tree import is future work.
+            var text = System.Text.RegularExpressions.Regex.Replace(mathml, "<[^>]+>", " ");
+            Latex = text.Trim();
+        }
+
+        /// <summary>Current atom tree (read-only access for hosts).</summary>
+        public MathListAtom Root => _root;
+
+        // ---------- rendering ----------
+
+        private void Invalidate()
+        {
+            _renderer.FontFamily = MathFontFamily;
+            _renderer.FontSize = MathFontSize * (DisplayMode == MathDisplayMode.Display ? 1.3 : 1.0);
+            _renderer.RootStyle = DisplayMode == MathDisplayMode.Display ? MathStyle.Display : MathStyle.Text;
+            _canvas.InvalidateVisual();
+        }
+
+        private sealed class MathCanvas : FrameworkElement
+        {
+            private readonly MathEditorControl _owner;
+            public MathCanvas(MathEditorControl owner) { _owner = owner; }
+
+            protected override Size MeasureOverride(Size availableSize)
+            {
+                var s = _owner._renderer.Measure(_owner._root);
+                return new Size(s.Width + 8, s.Height + 8);
+            }
+
+            protected override void OnRender(DrawingContext dc)
+            {
+                var size = _owner._renderer.Measure(_owner._root);
+                _owner._renderer.Draw(dc, _owner._root, new Rect(4, 4, size.Width, size.Height));
+                // highlight active placeholder
+                if (_owner._slot is not null)
+                {
+                    // simple indicator: draw a caret line at formula end
+                    dc.DrawLine(new Pen(Brushes.DodgerBlue, 1),
+                        new Point(4 + size.Width + 1, 4), new Point(4 + size.Width + 1, 4 + size.Height));
+                }
+            }
+        }
+    }
+}

@@ -17,4 +17,8 @@
     <PackageReference Include="WeCantSpell.Hunspell" Version="7.0.1" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\NativeMath.Editor\NativeMath.Editor.csproj" />
+  </ItemGroup>
+
 </Project>

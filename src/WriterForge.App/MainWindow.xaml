@@ -668,6 +668,269 @@
                     <RibbonButton Label="Add-ins" ToolTip="Word and COM add-in inventory" Click="Addins_Click"/>
                 </RibbonGroup>
             </RibbonTab>
+
+            <!-- ================= MATHEMATICS ================= -->
+            <RibbonTab Header="Mathematics">
+                <RibbonGroup Header="Insert">
+                    <RibbonMenuButton Label="New Equation" ToolTip="Insert an equation (Alt+=)">
+                        <MenuItem Header="Inline Equation" Click="MathNewInline_Click"/>
+                        <MenuItem Header="Display Equation" Click="MathNewDisplay_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Input Syntax" ToolTip="Math input syntax">
+                        <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
+                        <MenuItem Header="LaTeX Mode" Click="MathSyntax_Click" Tag="latex"/>
+                        <MenuItem Header="Visual Structure Only" Click="MathSyntax_Click" Tag="visual"/>
+                    </RibbonMenuButton>
+                    <RibbonButton Label="Ink to Math" ToolTip="Handwriting recognition — not supported" IsEnabled="False"/>
+                    <RibbonButton Label="Preferences..." ToolTip="Equation preferences — not supported" IsEnabled="False"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Symbols">
+                    <StackPanel Orientation="Horizontal">
+                        <RibbonButton Label="±" ToolTip="Plus-minus" Click="MathSym_Click" Tag="±"/>
+                        <RibbonButton Label="∞" ToolTip="Infinity" Click="MathSym_Click" Tag="∞"/>
+                        <RibbonButton Label="≠" ToolTip="Not equal" Click="MathSym_Click" Tag="≠"/>
+                        <RibbonButton Label="≤" ToolTip="Less or equal" Click="MathSym_Click" Tag="≤"/>
+                        <RibbonButton Label="≥" ToolTip="Greater or equal" Click="MathSym_Click" Tag="≥"/>
+                        <RibbonButton Label="×" ToolTip="Times" Click="MathSym_Click" Tag="×"/>
+                        <RibbonButton Label="÷" ToolTip="Divide" Click="MathSym_Click" Tag="÷"/>
+                        <RibbonButton Label="·" ToolTip="Dot" Click="MathSym_Click" Tag="·"/>
+                        <RibbonButton Label="∂" ToolTip="Partial" Click="MathSym_Click" Tag="∂"/>
+                        <RibbonButton Label="∇" ToolTip="Nabla" Click="MathSym_Click" Tag="∇"/>
+                        <RibbonButton Label="∈" ToolTip="Element of" Click="MathSym_Click" Tag="∈"/>
+                        <RibbonButton Label="∉" ToolTip="Not element of" Click="MathSym_Click" Tag="∉"/>
+                    </StackPanel>
+                    <RibbonMenuButton Label="More Symbols" ToolTip="Full symbol gallery">
+                        <MenuItem Header="Basic Math &amp; Relations"/>
+                        <Separator/>
+                        <MenuItem Header="± plus-minus" Click="MathSym_Click" Tag="±"/>
+                        <MenuItem Header="× times" Click="MathSym_Click" Tag="×"/>
+                        <MenuItem Header="÷ divide" Click="MathSym_Click" Tag="÷"/>
+                        <MenuItem Header="≈ approximately" Click="MathSym_Click" Tag="≈"/>
+                        <MenuItem Header="≡ identical to" Click="MathSym_Click" Tag="≡"/>
+                        <MenuItem Header="∝ proportional" Click="MathSym_Click" Tag="∝"/>
+                        <Separator/>
+                        <MenuItem Header="Greek: α" Click="MathSym_Click" Tag="α"/>
+                        <MenuItem Header="Greek: β" Click="MathSym_Click" Tag="β"/>
+                        <MenuItem Header="Greek: γ" Click="MathSym_Click" Tag="γ"/>
+                        <MenuItem Header="Greek: δ" Click="MathSym_Click" Tag="δ"/>
+                        <MenuItem Header="Greek: θ" Click="MathSym_Click" Tag="θ"/>
+                        <MenuItem Header="Greek: λ" Click="MathSym_Click" Tag="λ"/>
+                        <MenuItem Header="Greek: μ" Click="MathSym_Click" Tag="μ"/>
+                        <MenuItem Header="Greek: π" Click="MathSym_Click" Tag="π"/>
+                        <MenuItem Header="Greek: σ" Click="MathSym_Click" Tag="σ"/>
+                        <MenuItem Header="Greek: φ" Click="MathSym_Click" Tag="φ"/>
+                        <MenuItem Header="Greek: ω" Click="MathSym_Click" Tag="ω"/>
+                        <MenuItem Header="Greek: Δ" Click="MathSym_Click" Tag="Δ"/>
+                        <MenuItem Header="Greek: Σ" Click="MathSym_Click" Tag="Σ"/>
+                        <MenuItem Header="Greek: Ω" Click="MathSym_Click" Tag="Ω"/>
+                        <Separator/>
+                        <MenuItem Header="ℝ blackboard R" Click="MathSym_Click" Tag="ℝ"/>
+                        <MenuItem Header="ℂ blackboard C" Click="MathSym_Click" Tag="ℂ"/>
+                        <MenuItem Header="ℕ blackboard N" Click="MathSym_Click" Tag="ℕ"/>
+                        <MenuItem Header="ℤ blackboard Z" Click="MathSym_Click" Tag="ℤ"/>
+                        <MenuItem Header="ℚ blackboard Q" Click="MathSym_Click" Tag="ℚ"/>
+                        <MenuItem Header="ℏ reduced planck" Click="MathSym_Click" Tag="ℏ"/>
+                        <Separator/>
+                        <MenuItem Header="⊕ circled plus" Click="MathSym_Click" Tag="⊕"/>
+                        <MenuItem Header="⊗ circled times" Click="MathSym_Click" Tag="⊗"/>
+                        <MenuItem Header="∘ compose" Click="MathSym_Click" Tag="∘"/>
+                        <MenuItem Header="∗ asterisk" Click="MathSym_Click" Tag="∗"/>
+                        <Separator/>
+                        <MenuItem Header="→ right arrow" Click="MathSym_Click" Tag="→"/>
+                        <MenuItem Header="↦ mapsto" Click="MathSym_Click" Tag="↦"/>
+                        <MenuItem Header="⇒ double arrow" Click="MathSym_Click" Tag="⇒"/>
+                        <MenuItem Header="⇔ double iff" Click="MathSym_Click" Tag="⇔"/>
+                        <Separator/>
+                        <MenuItem Header="∠ angle" Click="MathSym_Click" Tag="∠"/>
+                        <MenuItem Header="△ triangle" Click="MathSym_Click" Tag="△"/>
+                        <MenuItem Header="⊥ perpendicular" Click="MathSym_Click" Tag="⊥"/>
+                        <MenuItem Header="∥ parallel" Click="MathSym_Click" Tag="∥"/>
+                        <MenuItem Header="° degree" Click="MathSym_Click" Tag="°"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Structures">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RibbonMenuButton Label="Fraction" ToolTip="Fraction styles">
+                                <MenuItem Header="Stacked" Click="MathCmd_Click" Tag="FractionStacked"/>
+                                <MenuItem Header="Skewed" Click="MathCmd_Click" Tag="FractionSkewed"/>
+                                <MenuItem Header="Linear" Click="MathCmd_Click" Tag="FractionLinear"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Script" ToolTip="Superscript / subscript">
+                                <MenuItem Header="Superscript" Click="MathCmd_Click" Tag="Superscript"/>
+                                <MenuItem Header="Subscript" Click="MathCmd_Click" Tag="Subscript"/>
+                                <MenuItem Header="Sub-Superscript" Click="MathCmd_Click" Tag="SubSuperscript"/>
+                                <MenuItem Header="Under/Over" Click="MathCmd_Click" Tag="UnderOverScript"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Radical" ToolTip="Roots">
+                                <MenuItem Header="Square Root" Click="MathCmd_Click" Tag="Radical"/>
+                                <MenuItem Header="n-th Root" Click="MathCmd_Click" Tag="RadicalDegree"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Delimiter" ToolTip="Brackets &amp; fences">
+                                <MenuItem Header="Parentheses" Click="MathCmd_Click" Tag="DelimiterParen"/>
+                                <MenuItem Header="Square Brackets" Click="MathCmd_Click" Tag="DelimiterBracket"/>
+                                <MenuItem Header="Curly Braces" Click="MathCmd_Click" Tag="DelimiterBrace"/>
+                                <MenuItem Header="Absolute Value" Click="MathCmd_Click" Tag="DelimiterAbs"/>
+                                <MenuItem Header="Norm" Click="MathCmd_Click" Tag="DelimiterNorm"/>
+                                <MenuItem Header="Floor" Click="MathCmd_Click" Tag="DelimiterFloor"/>
+                                <MenuItem Header="Ceiling" Click="MathCmd_Click" Tag="DelimiterCeil"/>
+                                <MenuItem Header="Angle ⟨ ⟩" Click="MathCmd_Click" Tag="DelimiterAngle"/>
+                                <MenuItem Header="Left brace only" Click="MathCmd_Click" Tag="DelimiterSingleLeft"/>
+                                <MenuItem Header="Right bar only" Click="MathCmd_Click" Tag="DelimiterSingleRight"/>
+                            </RibbonMenuButton>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RibbonMenuButton Label="Function" ToolTip="Named functions">
+                                <MenuItem Header="sin" Click="MathFunction_Click" Tag="sin"/>
+                                <MenuItem Header="cos" Click="MathFunction_Click" Tag="cos"/>
+                                <MenuItem Header="tan" Click="MathFunction_Click" Tag="tan"/>
+                                <MenuItem Header="log" Click="MathFunction_Click" Tag="log"/>
+                                <MenuItem Header="ln" Click="MathFunction_Click" Tag="ln"/>
+                                <MenuItem Header="exp" Click="MathFunction_Click" Tag="exp"/>
+                                <MenuItem Header="lim" Click="MathFunction_Click" Tag="lim"/>
+                                <MenuItem Header="gcd" Click="MathFunction_Click" Tag="gcd"/>
+                                <MenuItem Header="det" Click="MathFunction_Click" Tag="det"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Accent" ToolTip="Accents &amp; cancellation">
+                                <MenuItem Header="Hat x̂" Click="MathCmd_Click" Tag="AccentHat"/>
+                                <MenuItem Header="Vector v⃗" Click="MathCmd_Click" Tag="AccentVec"/>
+                                <MenuItem Header="Tilde x̃" Click="MathCmd_Click" Tag="AccentTilde"/>
+                                <MenuItem Header="Dot ẋ" Click="MathCmd_Click" Tag="AccentDot"/>
+                                <MenuItem Header="Bar x̄" Click="MathCmd_Click" Tag="AccentBar"/>
+                                <MenuItem Header="Overline" Click="MathCmd_Click" Tag="AccentOverline"/>
+                                <MenuItem Header="Overbrace" Click="MathCmd_Click" Tag="BraceOver"/>
+                                <MenuItem Header="Underbrace" Click="MathCmd_Click" Tag="BraceUnder"/>
+                                <MenuItem Header="Cancel" Click="MathCmd_Click" Tag="Cancel"/>
+                                <MenuItem Header="Back-cancel" Click="MathCmd_Click" Tag="BCancel"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Piecewise" ToolTip="Cases / systems">
+                                <MenuItem Header="2 rows" Click="MathCmd_Click" Tag="Cases2"/>
+                                <MenuItem Header="3 rows" Click="MathCmd_Click" Tag="Cases3"/>
+                                <MenuItem Header="4 rows" Click="MathCmd_Click" Tag="Cases4"/>
+                            </RibbonMenuButton>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+                <RibbonGroup Header="Calculus">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RibbonMenuButton Label="Limit" ToolTip="Limits">
+                                <MenuItem Header="lim x→a" Click="MathCmd_Click" Tag="Limit"/>
+                                <MenuItem Header="lim x→a⁺" Click="MathCmd_Click" Tag="LimitRight"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Derivative" ToolTip="Derivatives">
+                                <MenuItem Header="dy/dx" Click="MathCmd_Click" Tag="Derivative"/>
+                                <MenuItem Header="dⁿy/dxⁿ" Click="MathCmd_Click" Tag="DerivativeN"/>
+                                <MenuItem Header="∂f/∂x" Click="MathCmd_Click" Tag="Partial"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Integral" ToolTip="Integrals">
+                                <MenuItem Header="∫ f(x) dx" Click="MathCmd_Click" Tag="Integral"/>
+                                <MenuItem Header="∫ₐᵇ f(x) dx" Click="MathCmd_Click" Tag="IntegralDef"/>
+                                <MenuItem Header="∬" Click="MathCmd_Click" Tag="IntegralDouble"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Series" ToolTip="Sums &amp; products">
+                                <MenuItem Header="∑ i=1..n" Click="MathCmd_Click" Tag="Sum"/>
+                                <MenuItem Header="∑ n=0..∞" Click="MathCmd_Click" Tag="SumInfinite"/>
+                                <MenuItem Header="∏ i=1..n" Click="MathCmd_Click" Tag="Product"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Vector Calc" ToolTip="Vector operators">
+                                <MenuItem Header="∇f gradient" Click="MathCmd_Click" Tag="Gradient"/>
+                                <MenuItem Header="∇·F divergence" Click="MathCmd_Click" Tag="Divergence"/>
+                                <MenuItem Header="∇×F curl" Click="MathCmd_Click" Tag="Curl"/>
+                                <MenuItem Header="∇²f Laplacian" Click="MathCmd_Click" Tag="Laplacian"/>
+                            </RibbonMenuButton>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+                <RibbonGroup Header="Matrices">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RibbonMenuButton Label="Matrix" ToolTip="Insert matrix">
+                                <MenuItem Header="Array (no fences)" Click="MathCmd_Click" Tag="MatrixArray"/>
+                                <MenuItem Header="( ) matrix" Click="MathCmd_Click" Tag="MatrixParen"/>
+                                <MenuItem Header="[ ] matrix" Click="MathCmd_Click" Tag="MatrixBracket"/>
+                                <MenuItem Header="| | determinant" Click="MathCmd_Click" Tag="MatrixDet"/>
+                                <MenuItem Header="‖ ‖ norm" Click="MathCmd_Click" Tag="MatrixNorm"/>
+                                <MenuItem Header="Identity Iₙ" Click="MathCmd_Click" Tag="MatrixIdentity"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Vector" ToolTip="Vector notation">
+                                <MenuItem Header="Column vector" Click="MathCmd_Click" Tag="MatrixArray"/>
+                                <MenuItem Header="Boldface v" Click="MathTemplate_Click" Tag="\mathbf{v}"/>
+                                <MenuItem Header="Arrow v⃗" Click="MathTemplate_Click" Tag="\vec{v}"/>
+                                <MenuItem Header="Basis î" Click="MathSym_Click" Tag="î"/>
+                                <MenuItem Header="Dot product ⋅" Click="MathSym_Click" Tag="⋅"/>
+                                <MenuItem Header="Cross product ×" Click="MathSym_Click" Tag="×"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Matrix Ops" ToolTip="Matrix operations">
+                                <MenuItem Header="Transpose Aᵀ" Click="MathTemplate_Click" Tag="A^{T}"/>
+                                <MenuItem Header="Inverse A⁻¹" Click="MathTemplate_Click" Tag="A^{-1}"/>
+                                <MenuItem Header="det(A)" Click="MathTemplate_Click" Tag="\det(A)"/>
+                                <MenuItem Header="tr(A)" Click="MathTemplate_Click" Tag="\operatorname{tr}(A)"/>
+                            </RibbonMenuButton>
+                            <RibbonMenuButton Label="Modify Array" ToolTip="Row/column editing — not supported">
+                                <MenuItem Header="Not supported yet" IsEnabled="False"/>
+                            </RibbonMenuButton>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+                <RibbonGroup Header="Logic">
+                    <StackPanel Orientation="Horizontal">
+                        <RibbonMenuButton Label="Connectives" ToolTip="Logical operators">
+                            <MenuItem Header="∧ AND" Click="MathCmd_Click" Tag="LogicAnd"/>
+                            <MenuItem Header="∨ OR" Click="MathCmd_Click" Tag="LogicOr"/>
+                            <MenuItem Header="¬ NOT" Click="MathCmd_Click" Tag="LogicNot"/>
+                            <MenuItem Header="⊕ XOR" Click="MathCmd_Click" Tag="LogicXor"/>
+                            <MenuItem Header="⇒ implies" Click="MathCmd_Click" Tag="LogicImplies"/>
+                            <MenuItem Header="⇔ iff" Click="MathCmd_Click" Tag="LogicIff"/>
+                        </RibbonMenuButton>
+                        <RibbonMenuButton Label="Quantifiers" ToolTip="Quantifiers &amp; proof marks">
+                            <MenuItem Header="∀ universal" Click="MathCmd_Click" Tag="Forall"/>
+                            <MenuItem Header="∃ existential" Click="MathCmd_Click" Tag="Exists"/>
+                            <MenuItem Header="∴ therefore" Click="MathCmd_Click" Tag="Therefore"/>
+                            <MenuItem Header="∵ because" Click="MathCmd_Click" Tag="Because"/>
+                            <MenuItem Header="■ QED" Click="MathCmd_Click" Tag="Qed"/>
+                        </RibbonMenuButton>
+                        <RibbonMenuButton Label="Sets" ToolTip="Set theory &amp; combinatorics">
+                            <MenuItem Header="∅ empty set" Click="MathCmd_Click" Tag="EmptySet"/>
+                            <MenuItem Header="𝒫 power set" Click="MathCmd_Click" Tag="PowerSet"/>
+                            <MenuItem Header="∖ set minus" Click="MathCmd_Click" Tag="SetMinus"/>
+                            <MenuItem Header="C(n,k) binomial" Click="MathCmd_Click" Tag="Binomial"/>
+                            <MenuItem Header="n! factorial" Click="MathCmd_Click" Tag="Factorial"/>
+                            <MenuItem Header="a≡b (mod m)" Click="MathCmd_Click" Tag="Congruent"/>
+                        </RibbonMenuButton>
+                        <RibbonButton Label="Truth Table" ToolTip="Generate a truth table — not supported" IsEnabled="False"/>
+                    </StackPanel>
+                </RibbonGroup>
+                <RibbonGroup Header="Format">
+                    <RibbonMenuButton Label="Numbering" ToolTip="Equation numbering — not supported">
+                        <MenuItem Header="Not supported yet" IsEnabled="False"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Align" ToolTip="Derivation alignment">
+                        <MenuItem Header="Insert line break" Click="MathCmd_Click" Tag="InsertLineBreak"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Math Font" ToolTip="Math alphabet styles">
+                        <MenuItem Header="Normal" Click="MathVariant_Click" Tag="normal"/>
+                        <MenuItem Header="Bold" Click="MathVariant_Click" Tag="bold"/>
+                        <MenuItem Header="Italic" Click="MathVariant_Click" Tag="italic"/>
+                    </RibbonMenuButton>
+                    <RibbonButton Label="Frame" ToolTip="Bordered/shaded formula — not supported" IsEnabled="False"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Convert">
+                    <RibbonMenuButton Label="Display/Inline" ToolTip="Toggle equation display mode">
+                        <MenuItem Header="Toggle display mode" Click="MathCmd_Click" Tag="DisplayToggle"/>
+                        <MenuItem Header="Stacked vs linear fractions" IsEnabled="False"/>
+                        <MenuItem Header="Raw LaTeX source view" IsEnabled="False"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Copy As" ToolTip="Copy equation">
+                        <MenuItem Header="LaTeX" Click="MathCopyLatex_Click"/>
+                        <MenuItem Header="MathML" Click="MathCopyMathML_Click"/>
+                        <MenuItem Header="PNG image" Click="MathCopyPng_Click"/>
+                    </RibbonMenuButton>
+                    <RibbonMenuButton Label="Paste Formula" ToolTip="Paste LaTeX as equation">
+                        <MenuItem Header="Paste LaTeX from clipboard" Click="MathPasteLatex_Click"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+            </RibbonTab>
         </Ribbon>
 
         <editor:EditorControl Grid.Row="1" x:Name="Editor"/>

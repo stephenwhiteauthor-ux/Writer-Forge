@@ -7,11 +7,14 @@ using System.Windows.Controls.Ribbon;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using WriterForge.Editor.Controls;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
+using NativeMath.Editor.Controls;
+using NativeMath.Editor.Model;
 
 namespace WriterForge.App;
 
@@ -1730,5 +1733,103 @@ public partial class MainWindow : RibbonWindow
     private void Addins_Click(object sender, RoutedEventArgs e)
     {
         new AddinsWindow(Editor) { Owner = this }.ShowDialog();
+    }
+
+    // ---------- Mathematics tab (NativeMath engine) ----------
+
+    private void MathNewInline_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.InsertMathEquation(false).Focus();
+    }
+
+    private void MathNewDisplay_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.InsertMathEquation(true).Focus();
+    }
+
+    private void MathSyntax_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string tag }) return;
+        var mode = tag switch
+        {
+            "latex" => MathSyntaxMode.Latex,
+            "visual" => MathSyntaxMode.VisualOnly,
+            _ => MathSyntaxMode.UnicodeMath,
+        };
+        Editor.MathTarget().SyntaxMode = mode;
+    }
+
+    private void MathSym_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string sym }) return;
+        Editor.MathTarget().InsertSymbolText(sym);
+    }
+
+    private void MathCmd_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string name }) return;
+        if (!Enum.TryParse<MathCommand>(name, out var cmd)) return;
+        Editor.MathTarget().ExecuteCommand(cmd);
+    }
+
+    private void MathFunction_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string name }) return;
+        Editor.MathTarget().ExecuteCommand(MathCommand.Function, name);
+    }
+
+    private void MathTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string latex }) return;
+        Editor.MathTarget().InsertLatexTemplate(latex);
+    }
+
+    private void MathVariant_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string tag }) return;
+        var variant = tag switch
+        {
+            "bold" => MathVariant.Bold,
+            "italic" => MathVariant.Normal,
+            _ => MathVariant.Normal,
+        };
+        Editor.MathTarget().SetVariantAll(variant);
+    }
+
+    private MathEditorControl MathActive()
+    {
+        var m = Editor.ActiveMathControl() ?? Editor.MathTarget();
+        m.Focus();
+        return m;
+    }
+
+    private void MathCopyLatex_Click(object sender, RoutedEventArgs e)
+    {
+        Clipboard.SetText(MathActive().ToLatex());
+    }
+
+    private void MathCopyMathML_Click(object sender, RoutedEventArgs e)
+    {
+        Clipboard.SetText(MathActive().ToMathML());
+    }
+
+    private void MathCopyPng_Click(object sender, RoutedEventArgs e)
+    {
+        var bytes = MathActive().RenderToPng(300);
+        var bmp = new BitmapImage();
+        bmp.BeginInit();
+        bmp.StreamSource = new MemoryStream(bytes);
+        bmp.CacheOption = BitmapCacheOption.OnLoad;
+        bmp.EndInit();
+        Clipboard.SetImage(bmp);
+    }
+
+    private void MathPasteLatex_Click(object sender, RoutedEventArgs e)
+    {
+        var text = Clipboard.GetText();
+        if (string.IsNullOrWhiteSpace(text)) return;
+        var m = Editor.MathTarget();
+        m.Latex = text.Trim();
+        m.Focus();
     }
 }

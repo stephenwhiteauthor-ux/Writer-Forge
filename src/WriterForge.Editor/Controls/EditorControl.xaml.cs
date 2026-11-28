@@ -13,6 +13,7 @@ using System.Windows.Threading;
 using WriterForge.Editor.Documents;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
+using NativeMath.Editor.Controls;
 
 namespace WriterForge.Editor.Controls
 {
@@ -2805,6 +2806,37 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Flag the document as modified (metadata-only changes).</summary>
         public void MarkDirty() => SetDirty(true);
+
+        // ---------- Mathematics tab (NativeMath engine) ----------
+
+        /// <summary>The math editor at the caret's paragraph, if any.</summary>
+        public MathEditorControl? ActiveMathControl()
+        {
+            if (Document.CaretPosition.Paragraph is not Paragraph para) return null;
+            foreach (var inline in para.Inlines)
+                if (inline is InlineUIContainer c && c.Child is MathEditorControl m) return m;
+            return null;
+        }
+
+        /// <summary>Insert a native math equation at the caret and return its editor.</summary>
+        public MathEditorControl InsertMathEquation(bool display = false)
+        {
+            var m = new MathEditorControl
+            {
+                DisplayMode = display ? NativeMath.Editor.Controls.MathDisplayMode.Display : NativeMath.Editor.Controls.MathDisplayMode.Inline,
+            };
+            InsertInlineAtCaret(new InlineUIContainer(m));
+            NoteStructureChanged();
+            return m;
+        }
+
+        /// <summary>Math editor for ribbon commands: existing at caret, else a new inline one.</summary>
+        public MathEditorControl MathTarget()
+        {
+            var existing = ActiveMathControl();
+            if (existing is not null) { existing.Focus(); return existing; }
+            return InsertMathEquation();
+        }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)
         {

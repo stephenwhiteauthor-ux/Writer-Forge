@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>NativeMath.Editor</AssemblyName>
+    <RootNamespace>NativeMath.Editor</RootNamespace>
+    <PackageId>NativeMath.Editor</PackageId>
+    <Version>0.1.0</Version>
+    <Description>Native C# math typesetting engine: atom tree, parser, and WPF renderer. MIT licensed.</Description>
+    <Authors>WriterForge</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+</Project>

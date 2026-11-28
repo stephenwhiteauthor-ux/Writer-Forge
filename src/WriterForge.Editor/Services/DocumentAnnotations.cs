@@ -47,6 +47,8 @@ namespace WriterForge.Editor.Services
 
             var controls = ContentControlService.Collect(document);
             metadata.ContentControls = controls.Count > 0 ? controls : null;
+
+            metadata.MathEquations = MathEquationService.Collect(document) is { Count: > 0 } eqs ? eqs : null;
         }
 
         /// <summary>
@@ -89,6 +91,9 @@ namespace WriterForge.Editor.Services
 
             if (metadata.ContentControls is { Count: > 0 } controls)
                 ContentControlService.Apply(document, controls);
+
+            if (metadata.MathEquations is { Count: > 0 } equations)
+                MathEquationService.Apply(document, equations);
 
             return true;
         }

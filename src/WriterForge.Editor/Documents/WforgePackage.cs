@@ -132,6 +132,21 @@ namespace WriterForge.Editor.Documents
         public string? TemplatePath { get; set; }
         /// <summary>Re-apply template styles when the document opens.</summary>
         public bool UpdateStylesOnOpen { get; set; }
+
+        // ---------- Mathematics tab ----------
+        /// <summary>NativeMath equations anchored in the document (LaTeX source).</summary>
+        public List<MathEquationRecord>? MathEquations { get; set; }
+    }
+
+    /// <summary>A NativeMath equation anchored to a paragraph + offset.</summary>
+    public sealed class MathEquationRecord
+    {
+        public int ParagraphIndex { get; set; }
+        public int Offset { get; set; }
+        /// <summary>LaTeX source of the formula.</summary>
+        public string Latex { get; set; } = "";
+        /// <summary>display | inline.</summary>
+        public string Mode { get; set; } = "inline";
     }
 
     /// <summary>A content control (form field) anchored to a paragraph + offset.</summary>
