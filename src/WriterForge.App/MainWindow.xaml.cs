@@ -42,6 +42,7 @@ public partial class MainWindow : RibbonWindow
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         PopulateStyleBox();
+        PopulateSnippetMenu();
         BuildDesignMenus();
         BuildLayoutMenus();
         BuildReferencesMenus();
@@ -1946,5 +1947,139 @@ public partial class MainWindow : RibbonWindow
         if (sender is not MenuItem { Tag: string latex }) return;
         Editor.InsertMathEquation(true);
         Editor.MathTarget().InsertLatexTemplate(latex);
+    }
+
+    // ---------------- Coding tab ----------------
+
+    private void PopulateSnippetMenu()
+    {
+        if (SnippetMenuRoot is null) return;
+        SnippetMenuRoot.Items.Clear();
+        var snippets = Editor.GetSnippets();
+        if (snippets.Count == 0)
+        {
+            SnippetMenuRoot.Items.Add(new MenuItem { Header = "(no snippets)", IsEnabled = false });
+            return;
+        }
+        foreach (var s in snippets)
+        {
+            var item = new MenuItem { Header = s.Name, Tag = s.Name };
+            item.Click += SnippetInsert_Click;
+            SnippetMenuRoot.Items.Add(item);
+        }
+    }
+
+    private void SnippetInsert_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string name }) return;
+        var snippet = Editor.GetSnippets().FirstOrDefault(s => s.Name == name);
+        if (snippet is not null) Editor.InsertSnippet(snippet.Content);
+    }
+
+    private void SnippetSave_Click(object sender, RoutedEventArgs e)
+    {
+        var sel = Editor.DocumentSurface.Selection.Text;
+        if (string.IsNullOrWhiteSpace(sel)) return;
+        var firstLine = sel.Split('\n')[0].Trim();
+        var name = "Snippet: " + (firstLine.Length > 30 ? firstLine[..30] + "…" : firstLine);
+        Editor.SaveSelectionAsSnippet(name);
+        PopulateSnippetMenu();
+    }
+
+    private void CodeNewBlank_Click(object sender, RoutedEventArgs e)
+        => Editor.InsertCodeBlock(CodeBlockKind.Code);
+
+    private void CodeNewTerminal_Click(object sender, RoutedEventArgs e)
+        => Editor.InsertCodeBlock(CodeBlockKind.Terminal);
+
+    private void CodeNewDiff_Click(object sender, RoutedEventArgs e)
+        => Editor.InsertCodeBlock(CodeBlockKind.Diff);
+
+    private void CodeImportFile_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Import source file",
+            Filter = "Source files|*.cs;*.py;*.cpp;*.c;*.h;*.js;*.ts;*.rs;*.go;*.java;*.sql;*.html;*.css;*.json;*.yaml;*.yml;*.ps1;*.sh;*.xml;*.txt|All files|*.*",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        try
+        {
+            var text = File.ReadAllText(dlg.FileName);
+            var code = Editor.InsertCodeBlock(CodeBlockKind.Code, text);
+            var ext = Path.GetExtension(dlg.FileName).ToLowerInvariant();
+            code.LanguageId = ext switch
+            {
+                ".cs" => "csharp", ".py" => "python", ".cpp" or ".cc" or ".cxx" or ".hpp" => "cpp",
+                ".c" or ".h" => "c", ".js" => "javascript", ".ts" => "typescript",
+                ".rs" => "rust", ".go" => "go", ".java" => "javascript", ".sql" => "sql",
+                ".html" or ".htm" => "html", ".css" => "css", ".json" => "json",
+                ".yaml" or ".yml" => "yaml", ".ps1" => "powershell", ".sh" or ".bash" => "bash",
+                ".xml" => "xml", _ => "text",
+            };
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Could not read file:\n{ex.Message}", "Import", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void CodeLanguage_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string lang }) Editor.SetActiveCodeLanguage(lang);
+    }
+
+    private void CodeTheme_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string theme }) Editor.SetActiveCodeTheme(theme);
+    }
+
+    private void CodeSmartGuard_Click(object sender, RoutedEventArgs e)
+        => Editor.SetActiveCodeIndent(4);
+
+    private void InlineCode_Click(object sender, RoutedEventArgs e) => Editor.ToggleInlineCode();
+    private void Keycap_Click(object sender, RoutedEventArgs e) => Editor.InsertKeycaps();
+
+    private void TreeNewBlank_Click(object sender, RoutedEventArgs e)
+        => Editor.InsertCodeBlock(CodeBlockKind.Tree);
+
+    private void TreeImportFolder_Click(object sender, RoutedEventArgs e) { /* phase C */ }
+    private void TreeParseText_Click(object sender, RoutedEventArgs e) { /* phase C */ }
+
+    private void TreeStyle_Click(object sender, RoutedEventArgs e)
+    {
+        // box-drawing is the only renderer so far; vector elbows come later
+        if (Editor.ActiveCodeBlock is { } c) c.LanguageId = "text";
+    }
+
+    private void CodeHighlight_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string t } && int.TryParse(t, out var k))
+            Editor.HighlightActiveCodeLines(k);
+    }
+
+    private void CodeCallout_Click(object sender, RoutedEventArgs e) => Editor.AddCalloutToActiveCode();
+
+    private void CodeCaptionAbove_Click(object sender, RoutedEventArgs e) => Editor.InsertActiveCodeCaption(false);
+    private void CodeCaptionBelow_Click(object sender, RoutedEventArgs e) => Editor.SetActiveCodeCaptionBelow(true);
+
+    private void CodeCaptionLabel_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string label }) Editor.SetCaptionLabel(label);
+    }
+
+    private void CodeLineNumbers_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string t }) Editor.SetActiveCodeLineNumbers(t == "on");
+    }
+
+    private void CodeWrap_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string t }) Editor.SetActiveCodeWordWrap(t == "on");
+    }
+
+    private void CodeCopyAs_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string format }) Editor.CopyActiveCodeAs(format);
     }
 }

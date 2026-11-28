@@ -182,7 +182,84 @@ namespace WriterForge.Editor.Services
                         }
                     }
                     break;
+                case BlockUIContainer buc when buc.Child is Controls.CodeBlockControl code:
+                    ExportCodeBlock(code, body);
+                    break;
             }
+        }
+
+        /// <summary>Code listing → bordered single-cell table, one paragraph per line, Consolas.</summary>
+        private static void ExportCodeBlock(Controls.CodeBlockControl code, WpBody body)
+        {
+            if (code.Caption.Length > 0)
+            {
+                var cap = new WpParagraph();
+                var capRun = new WpRun();
+                capRun.Append(new WpRunProperties(
+                    new WpItalic(),
+                    new WpColor { Val = "595959" },
+                    new WpFontSize { Val = "20" }));
+                capRun.Append(new WpText(code.Caption) { Space = SpaceProcessingModeValues.Preserve });
+                cap.Append(capRun);
+                body.Append(cap);
+            }
+
+            var tbl = new DocumentFormat.OpenXml.Wordprocessing.Table();
+            var tblPr = new DocumentFormat.OpenXml.Wordprocessing.TableProperties(
+                new DocumentFormat.OpenXml.Wordprocessing.TableWidth { Width = "5000", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Pct },
+                new DocumentFormat.OpenXml.Wordprocessing.TableBorders(
+                    new DocumentFormat.OpenXml.Wordprocessing.TopBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "BBBBBB" },
+                    new DocumentFormat.OpenXml.Wordprocessing.BottomBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "BBBBBB" },
+                    new DocumentFormat.OpenXml.Wordprocessing.LeftBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "BBBBBB" },
+                    new DocumentFormat.OpenXml.Wordprocessing.RightBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "BBBBBB" },
+                    new DocumentFormat.OpenXml.Wordprocessing.InsideHorizontalBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "BBBBBB" },
+                    new DocumentFormat.OpenXml.Wordprocessing.InsideVerticalBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "BBBBBB" }),
+                new DocumentFormat.OpenXml.Wordprocessing.TableCellMargin(
+                    new DocumentFormat.OpenXml.Wordprocessing.TopMargin { Width = "60", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa },
+                    new DocumentFormat.OpenXml.Wordprocessing.BottomMargin { Width = "60", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa },
+                    new DocumentFormat.OpenXml.Wordprocessing.LeftMargin { Width = "100", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa },
+                    new DocumentFormat.OpenXml.Wordprocessing.RightMargin { Width = "100", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa }),
+                new DocumentFormat.OpenXml.Wordprocessing.Shading { Val = DocumentFormat.OpenXml.Wordprocessing.ShadingPatternValues.Clear, Fill = "F7F7F7" });
+            tbl.Append(tblPr);
+            tbl.Append(new DocumentFormat.OpenXml.Wordprocessing.TableGrid(
+                new DocumentFormat.OpenXml.Wordprocessing.GridColumn { Width = "9000" }));
+
+            var cell = new DocumentFormat.OpenXml.Wordprocessing.TableCell();
+            var cellPr = new DocumentFormat.OpenXml.Wordprocessing.TableCellProperties(
+                new DocumentFormat.OpenXml.Wordprocessing.TableCellWidth { Width = "9000", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa });
+            cell.Append(cellPr);
+
+            var lines = code.Text.Replace("\r\n", "\n").Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var p = new WpParagraph();
+                var pPr = new WpParagraphProperties(
+                    new DocumentFormat.OpenXml.Wordprocessing.SpacingBetweenLines { Line = "240", LineRule = DocumentFormat.OpenXml.Wordprocessing.LineSpacingRuleValues.Auto });
+                p.Append(pPr);
+                var run = new WpRun();
+                var rPr = new WpRunProperties(
+                    new WpRunFonts { Ascii = "Consolas", HighAnsi = "Consolas" },
+                    new WpFontSize { Val = "18" },
+                    new WpColor { Val = code.Theme == "dark" ? "D4D4D4" : "1A1A1A" });
+                run.Append(rPr);
+                var text = lines[i];
+                if (code.ShowLineNumbers)
+                {
+                    var numRun = new WpRun(new WpRunProperties(
+                        new WpRunFonts { Ascii = "Consolas", HighAnsi = "Consolas" },
+                        new WpFontSize { Val = "18" },
+                        new WpColor { Val = "888888" }),
+                        new WpText($"{i + 1,4}  ") { Space = SpaceProcessingModeValues.Preserve });
+                    p.Append(numRun);
+                }
+                run.Append(new WpText(text) { Space = SpaceProcessingModeValues.Preserve });
+                p.Append(run);
+                cell.Append(p);
+            }
+
+            var row = new DocumentFormat.OpenXml.Wordprocessing.TableRow(cell);
+            tbl.Append(row);
+            body.Append(tbl);
         }
 
         private static WpParagraph ExportParagraph(Paragraph paragraph, NumberingState state, int numId = 0, int ilvl = 0)

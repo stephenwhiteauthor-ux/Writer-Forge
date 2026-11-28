@@ -1233,6 +1233,157 @@
                     </StackPanel>
                 </RibbonGroup>
             </RibbonTab>
+
+            <!-- ================= CODING TAB ================= -->
+            <RibbonTab Header="Coding">
+                <!-- ============ GROUP 1: CODE BLOCKS ============ -->
+                <RibbonGroup Header="Code Blocks">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="New Code Block" ToolTip="Insert a code listing (Ctrl+Alt+C)">
+                                <MenuItem Header="Blank Code Block" Click="CodeNewBlank_Click" InputGestureText="Ctrl+Alt+C"/>
+                                <MenuItem Header="Terminal / Console Session" Click="CodeNewTerminal_Click"/>
+                                <MenuItem Header="Diff / Refactoring Block" Click="CodeNewDiff_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Import from Source File..." Click="CodeImportFile_Click"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Language" ToolTip="Syntax grammar for the active block">
+                                <MenuItem Header="C#" Click="CodeLanguage_Click" Tag="csharp"/>
+                                <MenuItem Header="Python" Click="CodeLanguage_Click" Tag="python"/>
+                                <MenuItem Header="C++" Click="CodeLanguage_Click" Tag="cpp"/>
+                                <MenuItem Header="C" Click="CodeLanguage_Click" Tag="c"/>
+                                <MenuItem Header="Java" Click="CodeLanguage_Click" Tag="javascript"/>
+                                <MenuItem Header="JavaScript" Click="CodeLanguage_Click" Tag="javascript"/>
+                                <MenuItem Header="TypeScript" Click="CodeLanguage_Click" Tag="typescript"/>
+                                <MenuItem Header="Rust" Click="CodeLanguage_Click" Tag="rust"/>
+                                <MenuItem Header="Go" Click="CodeLanguage_Click" Tag="go"/>
+                                <MenuItem Header="SQL" Click="CodeLanguage_Click" Tag="sql"/>
+                                <MenuItem Header="HTML" Click="CodeLanguage_Click" Tag="html"/>
+                                <MenuItem Header="CSS" Click="CodeLanguage_Click" Tag="css"/>
+                                <MenuItem Header="JSON" Click="CodeLanguage_Click" Tag="json"/>
+                                <MenuItem Header="YAML" Click="CodeLanguage_Click" Tag="yaml"/>
+                                <MenuItem Header="PowerShell" Click="CodeLanguage_Click" Tag="powershell"/>
+                                <MenuItem Header="Bash" Click="CodeLanguage_Click" Tag="bash"/>
+                                <MenuItem Header="Plain Monospace" Click="CodeLanguage_Click" Tag="text"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Syntax Theme" ToolTip="Color palette for the active block">
+                                <MenuItem Header="Print High-Contrast Light" Click="CodeTheme_Click" Tag="print-light"/>
+                                <MenuItem Header="Editorial Soft" Click="CodeTheme_Click" Tag="editorial"/>
+                                <MenuItem Header="Solarized Light" Click="CodeTheme_Click" Tag="solarized"/>
+                                <MenuItem Header="Dark Terminal" Click="CodeTheme_Click" Tag="dark"/>
+                                <MenuItem Header="Print Grayscale" Click="CodeTheme_Click" Tag="grayscale"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="Smart Guard" ToolTip="Straight quotes, tabs→spaces, no spellcheck squiggles"
+                                          Click="CodeSmartGuard_Click"/>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 2: INLINE & SNIPPETS ============ -->
+                <RibbonGroup Header="Inline &amp; Snippets">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RibbonButton Label="&lt;/&gt;" ToolTip="Inline code — wrap selection in monospace (Ctrl+Shift+K)"
+                                          Click="InlineCode_Click"/>
+                            <RibbonButton Label="Keycap" ToolTip="Keyboard keycap badges (Ctrl+S)" Click="Keycap_Click"/>
+                            <local:MenuButton Label="Snippet Library" ToolTip="Insert a saved snippet">
+                                <MenuItem x:Name="SnippetMenuRoot" Header="(loading…)" IsEnabled="False"/>
+                                <Separator/>
+                                <MenuItem Header="Save Selection to Snippet Library..." Click="SnippetSave_Click"/>
+                            </local:MenuButton>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 3: DIRECTORY & ARCHITECTURE TREES ============ -->
+                <RibbonGroup Header="Directory Trees">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="New Directory Tree" ToolTip="Insert a visual project-structure tree">
+                                <MenuItem Header="Blank Tree Structure" Click="TreeNewBlank_Click"/>
+                                <MenuItem Header="Import from Folder..." Click="TreeImportFolder_Click" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Parse from tree Text..." Click="TreeParseText_Click" IsEnabled="False" ToolTip="Coming soon"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="Indent" ToolTip="Tab — move node deeper" IsEnabled="False"/>
+                            <RibbonButton Label="Outdent" ToolTip="Shift+Tab — move node up" IsEnabled="False"/>
+                            <RibbonButton Label="+Folder" ToolTip="Add child folder" IsEnabled="False"/>
+                            <RibbonButton Label="+File" ToolTip="Add child file" IsEnabled="False"/>
+                            <RibbonButton Label="Delete" ToolTip="Remove node" IsEnabled="False"/>
+                            <RibbonButton Label="Sort" ToolTip="Folders first, then A–Z" IsEnabled="False"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Render Style" ToolTip="Tree connector style">
+                                <MenuItem Header="Box-Drawing Monospace (├── └── │)" Click="TreeStyle_Click" Tag="box"/>
+                                <MenuItem Header="Clean Vector Elbow Lines" Click="TreeStyle_Click" Tag="vector" IsEnabled="False" ToolTip="Coming soon"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="Move ↑" ToolTip="Move node up" IsEnabled="False"/>
+                            <RibbonButton Label="Move ↓" ToolTip="Move node down" IsEnabled="False"/>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 4: ANNOTATIONS & CALLOUTS ============ -->
+                <RibbonGroup Header="Annotations">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Highlight Lines" ToolTip="Shade lines in the active listing">
+                                <MenuItem Header="Focus (Yellow)" Click="CodeHighlight_Click" Tag="1"/>
+                                <MenuItem Header="Added (Green)" Click="CodeHighlight_Click" Tag="2"/>
+                                <MenuItem Header="Removed (Red)" Click="CodeHighlight_Click" Tag="3"/>
+                                <Separator/>
+                                <MenuItem Header="Clear Highlight" Click="CodeHighlight_Click" Tag="0"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="❶ Callout" ToolTip="Numbered callout badge on the caret line"
+                                          Click="CodeCallout_Click"/>
+                            <RibbonButton Label="# Comment" ToolTip="Aligned comment column in trees — coming soon" IsEnabled="False"/>
+                            <RibbonButton Label="Elide …" ToolTip="Fold lines into an omission marker — coming soon" IsEnabled="False"/>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 5: FORMATTING & NUMBERING ============ -->
+                <RibbonGroup Header="Formatting">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Caption" ToolTip="Listing caption above/below the block">
+                                <MenuItem Header="Insert / Update Caption" Click="CodeCaptionAbove_Click"/>
+                                <MenuItem Header="Caption Below" Click="CodeCaptionBelow_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Label: Listing" Click="CodeCaptionLabel_Click" Tag="Listing"/>
+                                <MenuItem Header="Label: Snippet" Click="CodeCaptionLabel_Click" Tag="Snippet"/>
+                                <MenuItem Header="Label: Directory" Click="CodeCaptionLabel_Click" Tag="Directory"/>
+                                <MenuItem Header="Label: Terminal" Click="CodeCaptionLabel_Click" Tag="Terminal"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Line Numbers" ToolTip="Gutter numbering for the active block">
+                                <MenuItem Header="On (from 1)" Click="CodeLineNumbers_Click" Tag="on"/>
+                                <MenuItem Header="Off" Click="CodeLineNumbers_Click" Tag="off"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Wrap &amp; Width" ToolTip="Line wrap and print-width options">
+                                <MenuItem Header="No Wrap" Click="CodeWrap_Click" Tag="off"/>
+                                <MenuItem Header="Soft Wrap" Click="CodeWrap_Click" Tag="on"/>
+                                <MenuItem Header="80-Column Ruler Warning" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Auto-Scale Font to Fit" IsEnabled="False" ToolTip="Coming soon"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="Keep Together" ToolTip="Don't split the block across pages — coming soon" IsEnabled="False"/>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 6: CONVERT & EXPORT ============ -->
+                <RibbonGroup Header="Convert">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Copy As" ToolTip="Copy the active listing to the clipboard">
+                                <MenuItem Header="Raw Runnable Code" Click="CodeCopyAs_Click" Tag="raw"/>
+                                <MenuItem Header="Plain Unicode Tree" Click="CodeCopyAs_Click" Tag="tree" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Fenced Markdown" Click="CodeCopyAs_Click" Tag="markdown"/>
+                                <MenuItem Header="Vector SVG" Click="CodeCopyAs_Click" Tag="svg"/>
+                                <MenuItem Header="High-DPI PNG" Click="CodeCopyAs_Click" Tag="png"/>
+                            </local:MenuButton>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+            </RibbonTab>
         </Ribbon>
 
         <editor:EditorControl Grid.Row="1" x:Name="Editor"/>

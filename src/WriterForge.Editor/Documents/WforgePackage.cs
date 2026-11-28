@@ -136,6 +136,32 @@ namespace WriterForge.Editor.Documents
         // ---------- Mathematics tab ----------
         /// <summary>NativeMath equations anchored in the document (LaTeX source).</summary>
         public List<MathEquationRecord>? MathEquations { get; set; }
+
+        // ---------- Coding tab ----------
+        /// <summary>Block-level code listings (RTF can't carry the editor control).</summary>
+        public List<CodeBlockRecord>? CodeBlocks { get; set; }
+    }
+
+    /// <summary>A code listing anchored before a paragraph (AllParagraphs index).</summary>
+    public sealed class CodeBlockRecord
+    {
+        /// <summary>Index of the paragraph the block precedes; == paragraph count means end of document.</summary>
+        public int BeforeParagraph { get; set; }
+        /// <summary>code | terminal | diff | tree.</summary>
+        public string Kind { get; set; } = "code";
+        public string LanguageId { get; set; } = "csharp";
+        public string Theme { get; set; } = "print-light";
+        /// <summary>Listing text, lines joined by \n.</summary>
+        public string Text { get; set; } = "";
+        public bool ShowLineNumbers { get; set; } = true;
+        public bool WordWrap { get; set; }
+        public int IndentSize { get; set; } = 4;
+        public string Caption { get; set; } = "";
+        public bool CaptionBelow { get; set; }
+        /// <summary>Line highlights "line:kind;…" (1 focus, 2 added, 3 removed).</summary>
+        public string LineHighlights { get; set; } = "";
+        /// <summary>Callout badges "line:number;…".</summary>
+        public string Callouts { get; set; } = "";
     }
 
     /// <summary>A NativeMath equation anchored to a paragraph + offset.</summary>

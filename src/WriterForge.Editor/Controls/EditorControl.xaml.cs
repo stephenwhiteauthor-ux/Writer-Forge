@@ -149,6 +149,8 @@ namespace WriterForge.Editor.Controls
             }
             Metadata = new DocumentMetadata();
             _bookmarks.Clear();
+            _captionCounter = 0;
+            ActiveCodeBlock = null;
             RefreshThemeStyles(markDirty: false);
             ThemeService.ApplySpacing(Document.Document, Metadata);
             SetDirty(false);
@@ -181,6 +183,8 @@ namespace WriterForge.Editor.Controls
                     _bookmarks.Clear();
                     if (metadata.Bookmarks is { } bms) _bookmarks.AddRange(bms);
                     ApplyImportedStyles();
+                    _captionCounter = metadata.CodeBlocks?.Count(r => r.Caption.Length > 0) ?? 0;
+                    ActiveCodeBlock = null;
                 }
                 else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
                 {
@@ -204,9 +208,26 @@ namespace WriterForge.Editor.Controls
             RefreshThemeStyles(markDirty: false);
             ThemeService.ApplySpacing(Document.Document, Metadata);
             RefreshCommentHighlights();
+            HookCodeBlockEvents();
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
+        }
+
+        /// <summary>Subscribe Focused on every CodeBlockControl in the document (load/paste path).</summary>
+        private void HookCodeBlockEvents()
+        {
+            void Walk(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    if (b is BlockUIContainer { Child: CodeBlockControl c })
+                        c.Focused += (_, _) => ActiveCodeBlock = c;
+                    else if (b is Section s) Walk(s.Blocks);
+                    else if (b is List l) foreach (var i in l.ListItems) Walk(i.Blocks);
+                }
+            }
+            Walk(Document.Document.Blocks);
         }
 
         public void SaveDocument(string path)
@@ -2857,6 +2878,281 @@ namespace WriterForge.Editor.Controls
             NoteStructureChanged();
             return m;
         }
+
+        // ---------------- code blocks (Coding tab) ----------------
+
+        /// <summary>The code block the user last clicked into, if any.</summary>
+        public CodeBlockControl? ActiveCodeBlock { get; private set; }
+
+        /// <summary>Insert a block-level code listing after the caret's paragraph.</summary>
+        public CodeBlockControl InsertCodeBlock(CodeBlockKind kind = CodeBlockKind.Code, string? seedText = null)
+        {
+            var code = new CodeBlockControl { Kind = kind };
+            switch (kind)
+            {
+                case CodeBlockKind.Terminal:
+                    code.LanguageId = "powershell";
+                    code.Text = "$ ";
+                    break;
+                case CodeBlockKind.Diff:
+                    code.LanguageId = "csharp";
+                    code.Text = "- var x = OldCall();\n+ var x = NewCall();";
+                    break;
+                case CodeBlockKind.Tree:
+                    code.LanguageId = "text";
+                    code.Text = "root\n├── src\n│   └── main.cs\n└── README.md";
+                    break;
+                default:
+                    if (seedText is not null) code.Text = seedText;
+                    break;
+            }
+            code.Focused += (_, _) => ActiveCodeBlock = code;
+
+            var container = new BlockUIContainer(code);
+            var caretPara = CaretParagraph();
+            if (caretPara?.Parent is Section sec)
+                sec.Blocks.InsertAfter(caretPara, container);
+            else if (caretPara?.Parent is ListItem item)
+                item.Blocks.InsertAfter(caretPara, container);
+            else if (caretPara is not null)
+                Document.Document.Blocks.InsertAfter(caretPara, container);
+            else
+                Document.Document.Blocks.Add(container);
+
+            NoteStructureChanged();
+            Dispatcher.BeginInvoke(() => code.FocusEditor());
+            return code;
+        }
+
+        private Paragraph? CaretParagraph()
+        {
+            // TextPointer.Parent chain: Run → (Hyperlink) → Paragraph
+            TextElement? el = Document.CaretPosition?.Parent as TextElement;
+            while (el is not null)
+            {
+                if (el is Paragraph para) return para;
+                el = el.Parent as TextElement;
+            }
+            return null;
+        }
+
+        // ---------------- inline code / keycaps / snippets ----------------
+
+        /// <summary>Wrap the selection (or insert prompt text) as inline monospace code.</summary>
+        public void ToggleInlineCode()
+        {
+            var sel = Document.Selection;
+            if (sel.IsEmpty) return;
+            var text = sel.Text;
+            sel.Text = "";
+            var tb = new TextBlock
+            {
+                Text = text,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = Document.FontSize * 0.92,
+                Foreground = new SolidColorBrush(Color.FromRgb(0xA3, 0x15, 0x15)),
+            };
+            var border = new Border
+            {
+                Background = new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2)),
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD)),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(2),
+                Padding = new Thickness(2, 0, 2, 0),
+                Child = tb,
+            };
+            InsertInlineAtCaret(new InlineUIContainer(border) { BaselineAlignment = BaselineAlignment.TextBottom });
+            NoteStructureChanged();
+        }
+
+        /// <summary>Format the selection as keyboard-keycap badges (split on '+').</summary>
+        public void InsertKeycaps()
+        {
+            var sel = Document.Selection;
+            if (sel.IsEmpty) return;
+            var keys = sel.Text.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (keys.Length == 0) return;
+            sel.Text = "";
+
+            var panel = new StackPanel { Orientation = Orientation.Horizontal };
+            foreach (var key in keys)
+            {
+                var tb = new TextBlock
+                {
+                    Text = key.Trim(),
+                    FontFamily = new FontFamily("Segoe UI"),
+                    FontSize = Document.FontSize * 0.85,
+                    FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33)),
+                };
+                var cap = new Border
+                {
+                    Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)),
+                    BorderBrush = new SolidColorBrush(Color.FromRgb(0x99, 0x99, 0x99)),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(3),
+                    Padding = new Thickness(5, 1, 5, 1),
+                    Margin = new Thickness(0, 0, 2, 0),
+                    Child = tb,
+                };
+                panel.Children.Add(cap);
+            }
+            InsertInlineAtCaret(new InlineUIContainer(panel) { BaselineAlignment = BaselineAlignment.TextBottom });
+            NoteStructureChanged();
+        }
+
+        // ---------------- snippet library ----------------
+
+        /// <summary>A named reusable text snippet.</summary>
+        public sealed record SnippetItem(string Name, string Content);
+
+        private static readonly (string Name, string Content)[] BuiltinSnippets =
+        {
+            ("C# file header", "// <copyright file=\"{file}\">\n// </copyright>\n\nnamespace {namespace}\n{\n}\n"),
+            ("Using directives", "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n"),
+            ("Python shebang", "#!/usr/bin/env python3\n\"\"\"Module docstring.\"\"\"\n\n"),
+            ("MIT license", "MIT License\n\nCopyright (c) {year} {author}\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n"),
+            ("TODO marker", "// TODO: describe the work\n"),
+        };
+
+        private static string SnippetStorePath =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "WriterForge", "snippets.json");
+
+        /// <summary>Built-in + user snippets.</summary>
+        public List<SnippetItem> GetSnippets()
+        {
+            var list = BuiltinSnippets.Select(s => new SnippetItem(s.Name, s.Content)).ToList();
+            try
+            {
+                if (File.Exists(SnippetStorePath))
+                {
+                    var json = File.ReadAllText(SnippetStorePath);
+                    var items = System.Text.Json.JsonSerializer.Deserialize<List<SnippetItem>>(json);
+                    if (items is not null) list.AddRange(items);
+                }
+            }
+            catch { /* corrupt store shouldn't break the menu */ }
+            return list;
+        }
+
+        /// <summary>Save the current selection as a named snippet.</summary>
+        public void SaveSelectionAsSnippet(string name)
+        {
+            var text = Document.Selection.Text;
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var store = new List<SnippetItem>();
+            try
+            {
+                if (File.Exists(SnippetStorePath))
+                {
+                    var items = System.Text.Json.JsonSerializer.Deserialize<List<SnippetItem>>(File.ReadAllText(SnippetStorePath));
+                    if (items is not null) store = items;
+                }
+            }
+            catch { }
+            store.RemoveAll(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            store.Add(new SnippetItem(name, text));
+            Directory.CreateDirectory(Path.GetDirectoryName(SnippetStorePath)!);
+            File.WriteAllText(SnippetStorePath, System.Text.Json.JsonSerializer.Serialize(store));
+        }
+
+        /// <summary>Insert snippet text at the caret.</summary>
+        public void InsertSnippet(string content)
+        {
+            Document.Selection.Text = content;
+            NoteStructureChanged();
+        }
+
+        // ---------------- code block ribbon actions ----------------
+
+        public void SetActiveCodeLanguage(string lang) { if (ActiveCodeBlock is { } c) c.LanguageId = lang; }
+        public void SetActiveCodeTheme(string theme) { if (ActiveCodeBlock is { } c) c.Theme = theme; }
+        public void SetActiveCodeLineNumbers(bool on) { if (ActiveCodeBlock is { } c) c.ShowLineNumbers = on; }
+        public void SetActiveCodeWordWrap(bool on) { if (ActiveCodeBlock is { } c) c.WordWrapEnabled = on; }
+        public void SetActiveCodeIndent(int size) { if (ActiveCodeBlock is { } c) c.IndentSize = size; }
+        public void SetActiveCodeReadOnly(bool ro) { if (ActiveCodeBlock is { } c) c.ReadOnly = ro; }
+
+        /// <summary>Highlight kind: 0 clear, 1 focus, 2 added, 3 removed — applied to the editor's selected lines (or caret line).</summary>
+        public void HighlightActiveCodeLines(int kind)
+        {
+            var c = ActiveCodeBlock;
+            if (c is null) return;
+            var (first, last) = c.SelectedLineRange();
+            c.SetLineHighlightRange(first, last, kind);
+        }
+
+        /// <summary>Add a numbered callout badge to the caret line of the active code block.</summary>
+        public void AddCalloutToActiveCode()
+        {
+            var c = ActiveCodeBlock;
+            if (c is null) return;
+            var next = c.Callouts.Values.DefaultIfEmpty(0).Max() + 1;
+            c.SetCallout(c.CaretLine, next);
+        }
+
+        /// <summary>Copy the active code block as raw / markdown / svg / png.</summary>
+        public void CopyActiveCodeAs(string format)
+        {
+            var c = ActiveCodeBlock;
+            if (c is null) return;
+            switch (format)
+            {
+                case "raw":
+                    Clipboard.SetText(c.Text);
+                    break;
+                case "markdown":
+                    Clipboard.SetText($"```{c.LanguageId}\n{c.Text}\n```");
+                    break;
+                case "svg":
+                    Clipboard.SetText(CodeBlockSvg.Export(c));
+                    break;
+                case "png":
+                    try
+                    {
+                        var scale = 2.0;
+                        c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                        c.Arrange(new Rect(c.ListingSize));
+                        var w = Math.Max(10, (int)Math.Ceiling(c.ActualWidth > 0 ? c.ActualWidth * scale : 640));
+                        var h = Math.Max(10, (int)Math.Ceiling(c.ActualHeight > 0 ? c.ActualHeight * scale : 120));
+                        var rtb = new RenderTargetBitmap(w, h, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+                        rtb.Render(c);
+                        var enc = new PngBitmapEncoder();
+                        enc.Frames.Add(BitmapFrame.Create(rtb));
+                        using var ms = new MemoryStream();
+                        enc.Save(ms);
+                        Clipboard.SetImage(rtb);
+                    }
+                    catch { Clipboard.SetText(c.Text); }
+                    break;
+            }
+        }
+
+        // ---------------- captions ----------------
+
+        private string _captionLabel = "Listing";
+        private int _captionCounter;
+
+        /// <summary>"Listing N." style auto caption for the active code block.</summary>
+        public void InsertActiveCodeCaption(bool below = false)
+        {
+            if (ActiveCodeBlock is not { } c) return;
+            c.Caption = $"{_captionLabel} {_captionCounter + 1}.";
+            c.CaptionBelow = below;
+            _captionCounter++;
+        }
+
+        /// <summary>Move the existing caption below/above the active block.</summary>
+        public void SetActiveCodeCaptionBelow(bool below)
+        {
+            if (ActiveCodeBlock is { } c)
+            {
+                c.CaptionBelow = below;
+                if (c.Caption.Length == 0) InsertActiveCodeCaption(below);
+            }
+        }
+
+        public void SetCaptionLabel(string label) => _captionLabel = label;
 
         /// <summary>The equation editor window's control, if the window is open.</summary>
         public MathEditorControl? MathWindowEditor =>

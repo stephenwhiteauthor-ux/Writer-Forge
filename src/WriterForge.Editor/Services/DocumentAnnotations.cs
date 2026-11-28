@@ -49,6 +49,8 @@ namespace WriterForge.Editor.Services
             metadata.ContentControls = controls.Count > 0 ? controls : null;
 
             metadata.MathEquations = MathEquationService.Collect(document) is { Count: > 0 } eqs ? eqs : null;
+
+            metadata.CodeBlocks = CodeBlockService.Collect(document) is { Count: > 0 } cbs ? cbs : null;
         }
 
         /// <summary>
@@ -94,6 +96,9 @@ namespace WriterForge.Editor.Services
 
             if (metadata.MathEquations is { Count: > 0 } equations)
                 MathEquationService.Apply(document, equations);
+
+            if (metadata.CodeBlocks is { Count: > 0 } codeBlocks)
+                CodeBlockService.Apply(document, codeBlocks);
 
             return true;
         }
