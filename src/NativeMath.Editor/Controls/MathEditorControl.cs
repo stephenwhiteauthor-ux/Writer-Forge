@@ -986,8 +986,43 @@ namespace NativeMath.Editor.Controls
                     _latexBuffer.Append(c);
                     if (c == ' ') FlushLatexBuffer();
                     break;
+                case MathSyntaxMode.UnicodeMath:
+                case MathSyntaxMode.AsciiMath:
+                    // live auto-convert: named functions/greek/large-ops and
+                    // symbol pairs convert in place as soon as they complete
+                    if (c == '/') { TryConvertTail(); WrapCaretAtom(() => new FractionAtom { Style = FractionStyle.Stacked }, FractionAtom.Num, FractionAtom.Den); }
+                    else if (c == '^') { TryConvertTail(); if (!TryEnterCounterpartScript(ScriptsAtom.SupB)) WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Super }, ScriptsAtom.BaseB, ScriptsAtom.SupB); }
+                    else if (c == '_') { TryConvertTail(); if (!TryEnterCounterpartScript(ScriptsAtom.SubB)) WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Sub }, ScriptsAtom.BaseB, ScriptsAtom.SubB); }
+                    else if (c is '(' or '[' or '{')
+                    {
+                        TryConvertTail();
+                        AutoOpenParen(c);
+                    }
+                    else if (c == ')')
+                    {
+                        TryConvertTail();
+                        // climb out of script/fraction branches, then close a delimiter
+                        if (ScriptTerminators.Contains(c)) TryExitStructure();
+                        if (!AutoCloseParen()) { AppendChar(c); TryConvertTail(); }
+                    }
+                    else
+                    {
+                        // terminators (space, binary ops) step out of
+                        // script/fraction branches before being inserted
+                        if (ScriptTerminators.Contains(c) && TryExitStructure())
+                        {
+                            if (c == ' ') break;
+                            AppendChar(c);
+                            TryConvertTail();
+                            break;
+                        }
+                        // a non-word char terminates any pending word — convert first
+                        if (!char.IsLetterOrDigit(c)) TryConvertTail();
+                        AppendChar(c);
+                        TryConvertTail();
+                    }
+                    break;
                 default:
-                    // UnicodeMath linear: / wraps previous atom into fraction, ^ _ scripts
                     if (c == '/') { WrapCaretAtom(() => new FractionAtom { Style = FractionStyle.Stacked }, FractionAtom.Num, FractionAtom.Den); }
                     else if (c == '^') { WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Super }, ScriptsAtom.BaseB, ScriptsAtom.SupB); }
                     else if (c == '_') { WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Sub }, ScriptsAtom.BaseB, ScriptsAtom.SubB); }
@@ -1021,6 +1056,273 @@ namespace NativeMath.Editor.Controls
             @"\int" => "∫", @"\partial" => "∂", @"\nabla" => "∇",
             _ => null,
         };
+
+        // ---------- UnicodeMath / AsciiMath live auto-convert ----------
+
+        /// <summary>word → (replacement text, fontKind). "upright" for operators.</summary>
+        private static readonly Dictionary<string, (string Text, string Font)> WordReplacements = new()
+        {
+            // greek
+            ["alpha"] = ("α", "italic"), ["beta"] = ("β", "italic"), ["gamma"] = ("γ", "italic"),
+            ["delta"] = ("δ", "italic"), ["epsilon"] = ("ε", "italic"), ["zeta"] = ("ζ", "italic"),
+            ["eta"] = ("η", "italic"), ["theta"] = ("θ", "italic"), ["iota"] = ("ι", "italic"),
+            ["kappa"] = ("κ", "italic"), ["lambda"] = ("λ", "italic"), ["mu"] = ("μ", "italic"),
+            ["nu"] = ("ν", "italic"), ["xi"] = ("ξ", "italic"), ["pi"] = ("π", "italic"),
+            ["rho"] = ("ρ", "italic"), ["sigma"] = ("σ", "italic"), ["tau"] = ("τ", "italic"),
+            ["upsilon"] = ("υ", "italic"), ["phi"] = ("φ", "italic"), ["chi"] = ("χ", "italic"),
+            ["psi"] = ("ψ", "italic"), ["omega"] = ("ω", "italic"),
+            ["Gamma"] = ("Γ", "italic"), ["Delta"] = ("Δ", "italic"), ["Theta"] = ("Θ", "italic"),
+            ["Lambda"] = ("Λ", "italic"), ["Xi"] = ("Ξ", "italic"), ["Pi"] = ("Π", "italic"),
+            ["Sigma"] = ("Σ", "italic"), ["Upsilon"] = ("Υ", "italic"), ["Phi"] = ("Φ", "italic"),
+            ["Psi"] = ("Ψ", "italic"), ["Omega"] = ("Ω", "italic"),
+            ["varepsilon"] = ("ε", "italic"), ["varphi"] = ("φ", "italic"), ["varsigma"] = ("ς", "italic"),
+            ["vartheta"] = ("ϑ", "italic"), ["varrho"] = ("ϱ", "italic"),
+            // named operators (upright)
+            ["sin"] = ("sin", "upright"), ["cos"] = ("cos", "upright"), ["tan"] = ("tan", "upright"),
+            ["sec"] = ("sec", "upright"), ["csc"] = ("csc", "upright"), ["cot"] = ("cot", "upright"),
+            ["sinh"] = ("sinh", "upright"), ["cosh"] = ("cosh", "upright"), ["tanh"] = ("tanh", "upright"),
+            ["coth"] = ("coth", "upright"), ["log"] = ("log", "upright"), ["ln"] = ("ln", "upright"),
+            ["lg"] = ("lg", "upright"), ["exp"] = ("exp", "upright"), ["det"] = ("det", "upright"),
+            ["dim"] = ("dim", "upright"), ["gcd"] = ("gcd", "upright"), ["lcm"] = ("lcm", "upright"),
+            ["lim"] = ("lim", "upright"), ["limsup"] = ("lim sup", "upright"), ["liminf"] = ("lim inf", "upright"),
+            ["max"] = ("max", "upright"), ["min"] = ("min", "upright"), ["sup"] = ("sup", "upright"),
+            ["inf"] = ("inf", "upright"), ["arg"] = ("arg", "upright"), ["deg"] = ("deg", "upright"),
+            ["ker"] = ("ker", "upright"), ["Im"] = ("Im", "upright"), ["Re"] = ("Re", "upright"),
+            ["mod"] = ("mod", "upright"),
+            // large operators / symbols
+            ["sum"] = ("∑", "upright"), ["prod"] = ("∏", "upright"), ["int"] = ("∫", "upright"),
+            ["iint"] = ("∬", "upright"), ["iiint"] = ("∭", "upright"), ["oint"] = ("∮", "upright"),
+            ["del"] = ("∇", "upright"), ["nabla"] = ("∇", "upright"), ["grad"] = ("∇", "upright"),
+            ["partial"] = ("∂", "italic"), ["infty"] = ("∞", "upright"), ["oo"] = ("∞", "upright"),
+            ["sqrt"] = ("", "italic"), // handled structurly → RadicalAtom
+        };
+
+        /// <summary>symbol tail → (replacement, fontKind, needsLetterBoundary).</summary>
+        private static readonly (string Sym, string Rep, string Font, bool Boundary)[] SymbolTails =
+        {
+            ("<->", "↔", "italic", false), ("->", "→", "italic", false), ("<-", "←", "italic", false),
+            ("=>", "⇒", "italic", false), ("=<", "⇐", "italic", false),
+            ("<=", "≤", "italic", false), (">=", "≥", "italic", false), ("!=", "≠", "italic", false),
+            ("==", "=", "italic", false), ("+-", "±", "italic", false), ("-+", "∓", "italic", false),
+            ("...", "…", "italic", false),
+            ("oo", "∞", "upright", true),
+        };
+
+        /// <summary>
+        /// If the caret sits at the end of a text run whose tail is a known
+        /// UnicodeMath/AsciiMath token (word or symbol pair), replace it in place.
+        /// "sqrt" becomes a RadicalAtom with a focused placeholder body.
+        /// </summary>
+        private void TryConvertTail()
+        {
+            if (_textTarget is not TextAtom t || t.Text.Length == 0) return;
+            if (_caretOffset != t.Text.Length) return;
+            var (owner, list, idx) = CaretPosition();
+            if (list is null || idx < 0 || !ReferenceEquals(list[idx], t)) return;
+            var text = t.Text;
+
+            // 1) symbol tails — longest first
+            foreach (var (sym, rep, font, boundary) in SymbolTails)
+            {
+                if (!text.EndsWith(sym, StringComparison.Ordinal)) continue;
+                var start = text.Length - sym.Length;
+                if (boundary && start > 0 && (char.IsLetterOrDigit(text[start - 1]))) continue;
+                ReplaceTail(list, idx, t, start, sym.Length,
+                    new List<MathAtom> { new TextAtom(rep, font) { Parent = owner } }, null);
+                return;
+            }
+
+            // 2) word tails [A-Za-z]+ optionally trailed by digits ("log2" → log + 2)
+            var m = System.Text.RegularExpressions.Regex.Match(text, @"[A-Za-z]+[0-9]*$");
+            if (!m.Success) return;
+            var word = m.Value;
+            var digits = 0;
+            while (digits < word.Length && char.IsDigit(word[word.Length - 1 - digits])) digits++;
+            var alpha = digits > 0 ? word[..^digits] : word;
+            var key = alpha;
+            var removeLen = alpha.Length;
+            if (!WordReplacements.TryGetValue(key, out var rep2)) return;
+            var startIdx = text.Length - word.Length;
+            if (key == "sqrt")
+            {
+                var rad = new RadicalAtom();
+                var ph = new PlaceholderAtom();
+                rad.Add(RadicalAtom.BodyB, ph);
+                rad.Parent = owner;
+                ReplaceTail(list, idx, t, startIdx, removeLen,
+                    new List<MathAtom> { rad }, ph);
+                return;
+            }
+            ReplaceTail(list, idx, t, startIdx, removeLen,
+                new List<MathAtom> { new TextAtom(rep2.Text, rep2.Font) { Parent = owner } }, null);
+        }
+
+        /// <summary>
+        /// Replace text[start..start+len) inside caret TextAtom <paramref name="t"/>
+        /// (which sits at list[idx]) with <paramref name="inserts"/>; trailing text
+        /// after the removed span is preserved as a new TextAtom.
+        /// </summary>
+        private void ReplaceTail(List<MathAtom> list, int idx, TextAtom t, int start, int len,
+            List<MathAtom> inserts, PlaceholderAtom? focusSlot)
+        {
+            var text = t.Text;
+            var prefix = text[..start];
+            var suffix = text[(start + len)..];
+            list.RemoveAt(idx);
+            var pos = idx;
+            TextAtom? pre = null, suf = null;
+            if (prefix.Length > 0)
+            {
+                pre = new TextAtom(prefix, t.FontKind);
+                pre.Parent = t.Parent ?? _root;
+                list.Insert(pos++, pre);
+            }
+            foreach (var a in inserts) list.Insert(pos++, a);
+            if (suffix.Length > 0)
+            {
+                suf = new TextAtom(suffix, t.FontKind);
+                suf.Parent = t.Parent ?? _root;
+                list.Insert(pos, suf);
+            }
+            if (focusSlot is not null) { _slot = focusSlot; _textTarget = null; _caretOffset = 0; }
+            else if (suf is not null) { _textTarget = suf; _caretOffset = 0; _slot = null; }
+            else if (inserts.Count > 0 && inserts[^1] is TextAtom last)
+            { _textTarget = last; _caretOffset = last.Text.Length; _slot = null; }
+            else { _textTarget = pre; _caretOffset = pre?.Text.Length ?? 0; _slot = null; }
+            Invalidate();
+        }
+
+        /// <summary>Chars that end a script/fraction branch and return to parent flow.</summary>
+        private static readonly HashSet<char> ScriptTerminators = new(
+            " +-*/=<>|!?,;:)".Where(ch => ch != '/' && ch != '_').ToArray());
+
+        /// <summary>
+        /// When the caret is directly inside a ScriptsAtom script branch or a
+        /// FractionAtom num/den branch, move it to just after that structure so
+        /// the terminator char lands at parent level. Returns true if moved.
+        /// </summary>
+        private bool TryExitStructure()
+        {
+            var (owner, list, _) = CaretPosition();
+            if (owner is null || list is null) return false;
+            var inside = owner switch
+            {
+                ScriptsAtom => ReferenceEquals(list, owner.Branch(ScriptsAtom.SubB))
+                            || ReferenceEquals(list, owner.Branch(ScriptsAtom.SupB))
+                            || ReferenceEquals(list, owner.Branch(ScriptsAtom.PreSubB))
+                            || ReferenceEquals(list, owner.Branch(ScriptsAtom.PreSupB))
+                            || ReferenceEquals(list, owner.Branch(ScriptsAtom.UnderB))
+                            || ReferenceEquals(list, owner.Branch(ScriptsAtom.OverB)),
+                FractionAtom => ReferenceEquals(list, owner.Branch(FractionAtom.Num))
+                             || ReferenceEquals(list, owner.Branch(FractionAtom.Den)),
+                _ => false,
+            };
+            if (!inside) return false;
+            MoveCaretAfter(owner);
+            return true;
+        }
+
+        /// <summary>Park the caret immediately after <paramref name="container"/> in
+        /// its parent list (or at formula end when it is the last atom).</summary>
+        private void MoveCaretAfter(MathAtom container)
+        {
+            var hit = Locate(container);
+            if (hit.list is null || hit.index < 0)
+            {
+                _caretEnd = true; _slot = null; _textTarget = null; _caretOffset = 0;
+                Invalidate();
+                RaiseSelectionChanged();
+                return;
+            }
+            var nextIdx = hit.index + 1;
+            if (nextIdx < hit.list.Count) { SetCaretAtom(hit.list[nextIdx], 0); return; }
+            // no following sibling: at the root end _caretEnd is exact; inside a
+            // nested branch (e.g. a delimiter body) park on an empty anchor atom
+            // so the caret stays in this branch instead of jumping to formula end
+            if (ReferenceEquals(hit.owner, _root))
+            {
+                _caretEnd = true; _slot = null; _textTarget = null; _caretOffset = 0;
+                Invalidate();
+                RaiseSelectionChanged();
+                return;
+            }
+            var anchor = new TextAtom("");
+            anchor.Parent = hit.owner;
+            hit.list.Add(anchor);
+            SetCaretAtom(anchor, 0);
+        }
+
+        /// <summary>Insert a matched DelimiterAtom at the caret for '(' '[' '{'.</summary>
+        private void AutoOpenParen(char open)
+        {
+            var (l, r) = open switch { '[' => ("[", "]"), '{' => ("{", "}"), _ => ("(", ")") };
+            var d = new DelimiterAtom { Left = l, Right = r };
+            var ph = new PlaceholderAtom();
+            d.Add(DelimiterAtom.BodyB, ph);
+            var (owner, list, idx) = CaretPosition();
+            var caret = _textTarget ?? (MathAtom?)_slot;
+            _textTarget = null;
+            if (list is not null)
+            {
+                if (caret is PlaceholderAtom)
+                {
+                    list[idx] = d;
+                    d.Parent = owner;
+                }
+                else
+                {
+                    var at = caret is TextAtom ? idx + 1 : idx;
+                    list.Insert(at, d);
+                    d.Parent = owner;
+                }
+            }
+            else _root.Add(MathListAtom.Body, d);
+            _slot = ph;
+            _caretOffset = 0;
+            Invalidate();
+        }
+
+        /// <summary>')' while the caret is directly inside a DelimiterAtom body —
+        /// steps out past it (the right fence is already drawn). Returns true if closed.</summary>
+        private bool AutoCloseParen()
+        {
+            var (owner, list, _) = CaretPosition();
+            if (owner is DelimiterAtom && ReferenceEquals(list, owner.Branch(DelimiterAtom.BodyB)))
+            {
+                MoveCaretAfter(owner);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// '^' while inside a subscript branch (or '_' inside superscript) moves
+        /// the caret into the counterpart branch of the SAME ScriptsAtom instead
+        /// of nesting a new one — gives x_i^2 rather than (x_i)^2 shapes.
+        /// </summary>
+        private bool TryEnterCounterpartScript(string wantBranch)
+        {
+            var (owner, list, _) = CaretPosition();
+            if (owner is not ScriptsAtom s) return false;
+            var inSub = ReferenceEquals(list, s.Branch(ScriptsAtom.SubB));
+            var inSup = ReferenceEquals(list, s.Branch(ScriptsAtom.SupB));
+            var inPreSub = ReferenceEquals(list, s.Branch(ScriptsAtom.PreSubB));
+            var inPreSup = ReferenceEquals(list, s.Branch(ScriptsAtom.PreSupB));
+            if (!(inSub || inSup || inPreSub || inPreSup)) return false;
+            var wantSub = wantBranch == ScriptsAtom.SubB;
+            if ((wantSub && inSub) || (!wantSub && inSup)) return false; // same side → let it nest
+
+            var tb = s.Branch(wantBranch);
+            if (tb.Count == 0) tb.Add(new PlaceholderAtom());
+            var first = tb[0];
+            if (first is PlaceholderAtom p) { _slot = p; _textTarget = null; _caretOffset = 0; }
+            else if (first is TextAtom tt) { _textTarget = tt; _slot = null; _caretOffset = tt.Text.Length; }
+            else { _slot = FindFirstPlaceholder(s); _textTarget = null; }
+            s.Layout = ScriptLayout.SuperSub;
+            Invalidate();
+            RaiseSelectionChanged();
+            return true;
+        }
 
         /// <summary>Wrap the caret atom (or the last root atom) in a new structural
         /// atom, placing the old atom in <paramref name="innerBranch"/>.</summary>
