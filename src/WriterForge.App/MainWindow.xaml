@@ -253,7 +253,7 @@
                 </RibbonGroup>
                 <RibbonGroup Header="Tables">
                     <RibbonButton Label="Draw Table" ToolTip="Drag to draw a table grid" Click="DrawTable_Click"/>
-                    <RibbonMenuButton Label="Table" ToolTip="Insert table">
+                    <RibbonMenuButton x:Name="InsertTableButton" Label="Table" ToolTip="Insert table">
                         <MenuItem Header="Pick rows × columns..." Click="TablePicker_Click"/>
                         <MenuItem Header="Insert Table..." Click="InsertTableDialog_Click"/>
                         <MenuItem Header="Convert Text to Table" ToolTip="Turn tab/comma-separated selected text into a table" Click="ConvertTable_Click"/>
