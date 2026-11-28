@@ -101,8 +101,10 @@ namespace NativeMath.Editor.Controls
             {
                 case Key.Tab: return TabToNextSlot();
                 case Key.Back:
+                    DeleteBackward();
+                    return true;
                 case Key.Delete:
-                    return true; // no intra-formula delete yet — don't let the document eat the equation
+                    return true; // no forward-delete yet — don't let the document eat the equation
                 case Key.Escape:
                     ExitEquationRequested?.Invoke(this, EventArgs.Empty);
                     return true;
@@ -117,22 +119,67 @@ namespace NativeMath.Editor.Controls
             }
         }
 
-        /// <summary>Keyboard input: Tab hops placeholders; text arrives via OnTextInput.</summary>
+        private DateTime _lastCharKey = DateTime.MinValue;
+
+        /// <summary>Keyboard input: Tab hops placeholders; printable keys feed the
+        /// linear parser directly (TextInput is unreliable for non-text controls).</summary>
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (HandleKey(e.Key)) { e.Handled = true; return; }
+            if (!IsReadOnly)
+            {
+                var ch = KeyToChar(e.Key, Keyboard.Modifiers);
+                if (ch is { } c)
+                {
+                    InputChar(c);
+                    _lastCharKey = DateTime.UtcNow;
+                    e.Handled = true;
+                    return;
+                }
+            }
             base.OnKeyDown(e);
         }
 
-        /// <summary>Text input delivers the actual typed characters (digits, shifted symbols).</summary>
+        /// <summary>Text input fallback (IME / composed text) — skipped when the same
+        /// keystroke was already handled via OnKeyDown.</summary>
         protected override void OnTextInput(TextCompositionEventArgs e)
         {
-            if (!IsReadOnly && e.Text.Length > 0)
+            if (!IsReadOnly && e.Text.Length > 0
+                && (DateTime.UtcNow - _lastCharKey).TotalMilliseconds > 150)
             {
                 foreach (var ch in e.Text) InputChar(ch);
                 e.Handled = true;
             }
             base.OnTextInput(e);
+        }
+
+        /// <summary>Map a Key to the character it produces (US-layout best effort).</summary>
+        private static char? KeyToChar(Key key, ModifierKeys mods)
+        {
+            if (mods.HasFlag(ModifierKeys.Control) || mods.HasFlag(ModifierKeys.Alt)
+                || mods.HasFlag(ModifierKeys.Windows)) return null;
+            var shift = mods.HasFlag(ModifierKeys.Shift);
+            char Shifted(char lo, char hi) => shift ? hi : lo;
+            return key switch
+            {
+                >= Key.D0 and <= Key.D9 => (char)('0' + (key - Key.D0)),
+                >= Key.A and <= Key.Z => (char)(shift ? 'A' + (key - Key.A) : 'a' + (key - Key.A)),
+                Key.Space => ' ',
+                Key.OemPlus or Key.Add => Shifted('=', '+'),
+                Key.OemMinus or Key.Subtract => Shifted('-', '_'),
+                Key.Multiply => '×',
+                Key.Divide => '÷',
+                Key.OemPeriod or Key.Decimal => Shifted('.', '>'),
+                Key.OemComma => Shifted(',', '<'),
+                Key.OemQuestion => Shifted('/', '?'),
+                Key.OemQuotes => Shifted('\'', '"'),
+                Key.OemOpenBrackets => Shifted('[', '{'),
+                Key.OemCloseBrackets => Shifted(']', '}'),
+                Key.OemBackslash or Key.OemPipe or Key.Oem102 => Shifted('\\', '|'),
+                Key.Oem1 or Key.OemSemicolon => Shifted(';', ':'),
+                Key.OemTilde => shift ? '~' : '`',
+                _ => null,
+            };
         }
 
         private readonly MathRenderer _renderer = new();
@@ -824,6 +871,33 @@ namespace NativeMath.Editor.Controls
             FillPlaceholders(wrapper);
             _slot = FindFirstPlaceholder(wrapper);
             _textTarget = null;
+        }
+
+        /// <summary>Backspace: shrink the active text run, or remove it when empty.</summary>
+        private void DeleteBackward()
+        {
+            if (_textTarget is TextAtom t)
+            {
+                if (t.Text.Length > 1)
+                {
+                    t.Text = t.Text[..^1];
+                }
+                else
+                {
+                    var (owner, list, idx) = CaretPosition();
+                    if (list is not null && idx >= 0)
+                    {
+                        list.RemoveAt(idx);
+                        if (owner is not null) t.Parent = null;
+                    }
+                    _textTarget = null;
+                    _slot ??= FindFirstPlaceholder(_root);
+                }
+                PushLatex();
+                Invalidate();
+                RaiseSelectionChanged();
+                FormulaChanged?.Invoke(this, EventArgs.Empty);
+            }
         }
 
         private void AppendChar(char c)
