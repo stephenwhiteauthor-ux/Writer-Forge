@@ -242,7 +242,7 @@ namespace NativeMath.Editor.Rendering
         private void DrawText(DrawingContext dc, TextAtom t, double x, double baseline, MathStyle style)
         {
             var ft = Ft(t.Text, t, style, SizeFor(style), BrushFor(t));
-            dc.DrawText(ft, new Point(x, baseline - ft.Height + ft.OverhangAfter));
+            dc.DrawText(ft, new Point(x, baseline - ft.Baseline));
         }
 
         private Brush? BrushFor(TextAtom t)
