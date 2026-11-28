@@ -68,17 +68,9 @@ namespace NativeMath.Editor.Controls
         public MathEditorControl()
         {
             _canvas = new MathCanvas(this);
-            var template = new ControlTemplate(typeof(MathEditorControl));
-            var factory = new FrameworkElementFactory(typeof(Border));
-            factory.SetValue(Border.PaddingProperty, new Thickness(4));
-            factory.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            factory.AppendChild(presenter);
-            template.VisualTree = factory;
-            // simpler: build visual tree manually in OnApplyTemplate via a Border added to visual children
             AddVisualChild(_canvas);
             AddLogicalChild(_canvas);
-            _canvas.MouseLeftButtonDown += (_, _) => FocusSlot();
+            _canvas.MouseLeftButtonDown += (_, e) => HandleCanvasClick(e.GetPosition(_canvas), _canvas.LastBounds);
             Focusable = true;
             IsTabStop = true;
             Latex = @"\placeholder{}";
@@ -800,14 +792,58 @@ namespace NativeMath.Editor.Controls
                 .Where(a => a is TextAtom or PlaceholderAtom).ToList();
 
         private bool _caretEnd;
+        private int _caretOffset;   // char offset within _textTarget (0..len)
 
-        private void SetCaretAtom(MathAtom a)
+        private void SetCaretAtom(MathAtom a, int offset = -1)
         {
             _caretEnd = false;
-            if (a is PlaceholderAtom p) { _slot = p; _textTarget = null; }
-            else { _textTarget = a as TextAtom; _slot = null; }
+            if (a is PlaceholderAtom p) { _slot = p; _textTarget = null; _caretOffset = 0; }
+            else if (a is TextAtom t)
+            {
+                _textTarget = t; _slot = null;
+                _caretOffset = offset < 0 ? t.Text.Length : Math.Clamp(offset, 0, t.Text.Length);
+            }
+            else { _slot = null; _textTarget = null; _caretOffset = 0; }
             Invalidate();
             RaiseSelectionChanged();
+        }
+
+        /// <summary>Position the caret on a specific atom — used by host hit-testing.</summary>
+        public void SetCaretTo(MathAtom atom, int charOffset = -1) => SetCaretAtom(atom, charOffset);
+
+        /// <summary>Char offset of the caret inside the active text run.</summary>
+        public int CaretCharOffset => _caretOffset;
+
+        /// <summary>Click hit-test: position the caret on the atom under the point.</summary>
+        private void HandleCanvasClick(Point pos, IDictionary<MathAtom, Rect>? bounds)
+        {
+            Focus();
+            if (bounds is null || bounds.Count == 0) { FocusSlot(); return; }
+            MathAtom? best = null;
+            Rect bestR = default;
+            var bestArea = double.MaxValue;
+            foreach (var kv in bounds)
+            {
+                if (kv.Key is not (TextAtom or PlaceholderAtom)) continue;
+                var r = kv.Value;
+                if (pos.X < r.Left - 3 || pos.X > r.Right + 3
+                    || pos.Y < r.Top - 3 || pos.Y > r.Bottom + 3) continue;
+                var area = r.Width * r.Height;
+                if (area < bestArea) { bestArea = area; best = kv.Key; bestR = r; }
+            }
+            if (best is PlaceholderAtom) { SetCaretAtom(best); return; }
+            if (best is TextAtom t)
+            {
+                // walk char prefixes until the click x is reached
+                var rel = Math.Max(0, pos.X - bestR.Left);
+                var off = 0;
+                while (off < t.Text.Length
+                    && _renderer.MeasureText(t.Text[..(off + 1)], t, _renderer.RootStyle) <= rel)
+                    off++;
+                SetCaretAtom(t, off);
+                return;
+            }
+            FocusSlot();
         }
 
         /// <summary>Move the caret across editable atoms; +1 right, -1 left.
@@ -823,6 +859,14 @@ namespace NativeMath.Editor.Controls
                 SetCaretAtom(atoms[^1]);
                 return true;
             }
+            // step through characters inside the active text run first
+            if (_textTarget is TextAtom t)
+            {
+                var len = t.Text.Length;
+                var off = Math.Clamp(_caretOffset, 0, len);
+                if (dir > 0 && off < len) { _caretOffset = off + 1; Invalidate(); return true; }
+                if (dir < 0 && off > 0) { _caretOffset = off - 1; Invalidate(); return true; }
+            }
             var cur = _textTarget ?? (MathAtom?)_slot;
             var i = cur is null ? (dir > 0 ? -1 : atoms.Count) : atoms.IndexOf(cur);
             if (i < 0) i = dir > 0 ? -1 : atoms.Count;
@@ -835,12 +879,15 @@ namespace NativeMath.Editor.Controls
                     _caretEnd = true;
                     _slot = null;
                     _textTarget = null;
+                    _caretOffset = 0;
                     Invalidate();
                     return true;
                 }
                 return false;
             }
-            SetCaretAtom(atoms[next]);
+            // crossing atoms: right lands before the next atom's first char,
+            // left lands after the previous atom's last char
+            SetCaretAtom(atoms[next], dir > 0 ? 0 : -1);
             return true;
         }
 
@@ -947,13 +994,20 @@ namespace NativeMath.Editor.Controls
             }
             if (_textTarget is TextAtom t)
             {
-                if (t.Text.Length > 1)
+                var len = t.Text.Length;
+                var off = Math.Clamp(_caretOffset, 0, len);
+                if (off > 0)
                 {
-                    t.Text = t.Text[..^1];
+                    t.Text = t.Text.Remove(off - 1, 1);
+                    _caretOffset = off - 1;
                 }
                 else
                 {
-                    RemoveCaretAtom();
+                    // at start of run → delete the previous atom instead
+                    var atoms = EditableAtoms();
+                    var i = atoms.IndexOf(t);
+                    if (i > 0) RemoveAtom(atoms[i - 1]);
+                    else RemoveCaretAtom();
                 }
             }
             else if (_slot is not null)
@@ -966,12 +1020,24 @@ namespace NativeMath.Editor.Controls
             FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>Delete key: remove the atom under the caret (slot or run).</summary>
+        /// <summary>Delete key: remove the char/atom under the caret.</summary>
         private void DeleteForward()
         {
             if (_caretEnd) return;
-            if (_slot is not null) DeleteSlot();
-            else if (_textTarget is not null) RemoveCaretAtom();
+            if (_slot is not null) { DeleteSlot(); }
+            else if (_textTarget is TextAtom t)
+            {
+                var len = t.Text.Length;
+                var off = Math.Clamp(_caretOffset, 0, len);
+                if (off < len) t.Text = t.Text.Remove(off, 1);
+                else
+                {
+                    var atoms = EditableAtoms();
+                    var i = atoms.IndexOf(t);
+                    if (i >= 0 && i + 1 < atoms.Count) RemoveAtom(atoms[i + 1]);
+                    else return;
+                }
+            }
             else return;
             PushLatex();
             Invalidate();
@@ -983,20 +1049,25 @@ namespace NativeMath.Editor.Controls
         private void RemoveCaretAtom()
         {
             var caret = _textTarget ?? (MathAtom?)_slot;
-            if (caret is null) return;
+            if (caret is not null) RemoveAtom(caret);
+        }
+
+        /// <summary>Remove any atom from the tree and re-seat the caret nearby.</summary>
+        private void RemoveAtom(MathAtom atom)
+        {
             var flat = EditableAtoms();
-            var pos = flat.IndexOf(caret);
-            var (owner, list, idx) = Locate(caret);
+            var pos = flat.IndexOf(atom);
+            var (owner, list, idx) = Locate(atom);
             if (list is null || idx < 0) return;
             list.RemoveAt(idx);
-            caret.Parent = null;
+            atom.Parent = null;
             // keep a real slot in an emptied branch — ToLatex synthesizes
             // \placeholder{} for display, but the caret needs an actual atom
             if (list.Count == 0) list.Add(new PlaceholderAtom { Parent = owner });
             var after = EditableAtoms();
             if (after.Count == 0)
             {
-                _slot = null; _textTarget = null; _caretEnd = false;
+                _slot = null; _textTarget = null; _caretEnd = false; _caretOffset = 0;
                 return;
             }
             SetCaretAtom(after[Math.Clamp(pos < 0 ? after.Count - 1 : pos, 0, after.Count - 1)]);
@@ -1046,13 +1117,28 @@ namespace NativeMath.Editor.Controls
             MathAtom? caret = _textTarget ?? (MathAtom?)_slot;
             if (list is not null)
             {
-                if (caret is TextAtom t) { t.Text += c; return; }
+                if (caret is TextAtom t)
+                {
+                    var off = Math.Clamp(_caretOffset, 0, t.Text.Length);
+                    if (off < t.Text.Length)
+                    {
+                        t.Text = t.Text.Insert(off, c.ToString());
+                        _caretOffset = off + 1;
+                    }
+                    else
+                    {
+                        t.Text += c;
+                        _caretOffset = t.Text.Length;
+                    }
+                    return;
+                }
                 var ta = new TextAtom(c.ToString());
                 if (caret is PlaceholderAtom) list[idx] = ta;
                 else list.Insert(idx + 1, ta);
                 ta.Parent = owner;
                 _slot = null;
                 _textTarget = ta;
+                _caretOffset = 1;
                 return;
             }
             // no caret: continue the trailing text run at root, else start one
@@ -1061,12 +1147,14 @@ namespace NativeMath.Editor.Controls
             {
                 last.Text += c;
                 _textTarget = last;
+                _caretOffset = last.Text.Length;
             }
             else
             {
                 var ta = new TextAtom(c.ToString());
                 _root.Add(MathListAtom.Body, ta);
                 _textTarget = ta;
+                _caretOffset = 1;
             }
             _slot = null;
         }
@@ -1157,6 +1245,9 @@ namespace NativeMath.Editor.Controls
             private readonly MathEditorControl _owner;
             public MathCanvas(MathEditorControl owner) { _owner = owner; }
 
+            /// <summary>Atom bounds from the last render — used for click hit-testing.</summary>
+            public IDictionary<MathAtom, Rect>? LastBounds { get; private set; }
+
             protected override Size MeasureOverride(Size availableSize)
             {
                 try { _owner._renderer.Dpi = VisualTreeHelper.GetDpi(this); } catch { }
@@ -1184,8 +1275,9 @@ namespace NativeMath.Editor.Controls
                     _owner._renderer.AtomBounds = bounds;
                     _owner._renderer.Draw(dc, _owner._root, new Rect(4, 4, size.Width, size.Height));
                     _owner._renderer.AtomBounds = null;
+                    LastBounds = bounds;
                     // caret visuals only while this control actually has focus —
-                    // document previews must not show a permanent blue box
+                    // document previews must not show a permanent caret
                     if (_owner.IsKeyboardFocused) DrawCaret(dc, bounds, size);
                     // equation number, flush right for display equations
                     if (_owner.DisplayMode == MathDisplayMode.Display && _owner.EquationNumber > 0)
@@ -1217,7 +1309,15 @@ namespace NativeMath.Editor.Controls
                 double bx, top, bottom;
                 if (caret is not null && bounds.TryGetValue(caret, out var r))
                 {
-                    bx = caret is PlaceholderAtom ? r.Left : r.Right - 0.5;
+                    if (caret is TextAtom t)
+                    {
+                        // bar at the exact char offset within the run
+                        var off = Math.Clamp(_owner.CaretCharOffset, 0, t.Text.Length);
+                        var prefixW = _owner._renderer.MeasureText(
+                            t.Text[..off], t, _owner._renderer.RootStyle);
+                        bx = r.Left + prefixW - 0.5;
+                    }
+                    else bx = r.Left - 0.5;   // placeholder slot → bar at its left edge
                     top = r.Y + r.Height * 0.15;
                     bottom = r.Y + r.Height * 0.85;
                 }

@@ -78,6 +78,10 @@ namespace NativeMath.Editor.Rendering
             _ => FontSize * 0.45,
         };
 
+        /// <summary>Width of a text prefix in an atom's style — for caret positioning.</summary>
+        public double MeasureText(string text, MathAtom atom, MathStyle style)
+            => Ft(text, atom, style, SizeFor(style)).Width;
+
         private Size MeasureSequence(IEnumerable<MathAtom> atoms, MathStyle style)
         {
             double w = 0, ascent = 0, descent = 0;
