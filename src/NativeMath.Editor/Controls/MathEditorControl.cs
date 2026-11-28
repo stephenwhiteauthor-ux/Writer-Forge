@@ -1299,17 +1299,48 @@ namespace NativeMath.Editor.Controls
             ["iint"] = ("∬", "upright"), ["iiint"] = ("∭", "upright"), ["oint"] = ("∮", "upright"),
             ["del"] = ("∇", "upright"), ["nabla"] = ("∇", "upright"), ["grad"] = ("∇", "upright"),
             ["partial"] = ("∂", "italic"), ["infty"] = ("∞", "upright"), ["oo"] = ("∞", "upright"),
+            // logic / set theory / relations (math autocorrect)
+            ["forall"] = ("∀", "upright"), ["exists"] = ("∃", "upright"),
+            ["nexists"] = ("∄", "upright"), ["neg"] = ("¬", "upright"),
+            ["land"] = ("∧", "upright"), ["lor"] = ("∨", "upright"),
+            ["therefore"] = ("∴", "upright"), ["because"] = ("∵", "upright"),
+            ["models"] = ("⊨", "upright"), ["vdash"] = ("⊢", "upright"), ["dashv"] = ("⊣", "upright"),
+            ["subset"] = ("⊂", "upright"), ["sub"] = ("⊂", "upright"), ["sube"] = ("⊆", "upright"),
+            ["supset"] = ("⊃", "upright"), ["supsete"] = ("⊇", "upright"), ["sups"] = ("⊃", "upright"),
+            ["cup"] = ("∪", "upright"), ["cap"] = ("∩", "upright"), ["union"] = ("∪", "upright"),
+            ["intersect"] = ("∩", "upright"), ["setminus"] = ("∖", "upright"),
+            ["in"] = ("∈", "upright"), ["notin"] = ("∉", "upright"), ["ni"] = ("∋", "upright"),
+            ["emptyset"] = ("∅", "upright"), ["aleph"] = ("ℵ", "upright"), ["wp"] = ("℘", "upright"),
+            ["ell"] = ("ℓ", "italic"), ["hbar"] = ("ℏ", "upright"), ["prime"] = ("′", "upright"),
+            ["angle"] = ("∠", "upright"), ["measuredangle"] = ("∡", "upright"),
+            ["equiv"] = ("≡", "upright"), ["sim"] = ("∼", "upright"), ["simeq"] = ("≃", "upright"),
+            ["cong"] = ("≅", "upright"), ["approx"] = ("≈", "upright"), ["propto"] = ("∝", "upright"),
+            ["prec"] = ("≺", "upright"), ["succ"] = ("≻", "upright"),
+            ["preceq"] = ("≼", "upright"), ["succeq"] = ("≽", "upright"),
+            ["ll"] = ("≪", "upright"), ["gg"] = ("≫", "upright"),
+            ["perp"] = ("⊥", "upright"), ["parallel"] = ("∥", "upright"), ["mid"] = ("∣", "upright"),
+            ["oplus"] = ("⊕", "upright"), ["otimes"] = ("⊗", "upright"), ["odot"] = ("⊙", "upright"),
+            ["circ"] = ("∘", "upright"), ["bullet"] = ("•", "upright"), ["star"] = ("⋆", "upright"),
+            ["dagger"] = ("†", "upright"), ["ddagger"] = ("‡", "upright"),
+            ["checkmark"] = ("✓", "upright"), ["degree"] = ("°", "upright"),
+            ["triangle"] = ("△", "upright"), ["square"] = ("□", "upright"), ["Diamond"] = ("◇", "upright"),
+            ["implies"] = ("⇒", "upright"), ["impliedby"] = ("⇐", "upright"), ["iff"] = ("⇔", "upright"),
+            ["triangleq"] = ("≜", "upright"),
             ["sqrt"] = ("", "italic"), // handled structurly → RadicalAtom
         };
 
         /// <summary>symbol tail → (replacement, fontKind, needsLetterBoundary).</summary>
         private static readonly (string Sym, string Rep, string Font, bool Boundary)[] SymbolTails =
         {
-            ("<->", "↔", "italic", false), ("->", "→", "italic", false), ("<-", "←", "italic", false),
+            // longest sequences first — EndsWith would otherwise match a suffix
+            ("<->", "↔", "italic", false), ("<=>", "⇔", "italic", false),
+            ("->>", "↠", "italic", false), ("|->", "↦", "italic", false),
+            ("...", "…", "italic", false), ("<<", "≪", "italic", false), (">>", "≫", "italic", false),
+            ("->", "→", "italic", false), ("<-", "←", "italic", false),
             ("=>", "⇒", "italic", false), ("=<", "⇐", "italic", false),
             ("<=", "≤", "italic", false), (">=", "≥", "italic", false), ("!=", "≠", "italic", false),
             ("==", "=", "italic", false), ("+-", "±", "italic", false), ("-+", "∓", "italic", false),
-            ("...", "…", "italic", false),
+            ("~~", "≈", "italic", false), ("**", "∗", "italic", false), ("||", "‖", "italic", false),
             ("oo", "∞", "upright", true),
         };
 
