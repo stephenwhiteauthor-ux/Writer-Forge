@@ -672,9 +672,11 @@
             <!-- ================= MATHEMATICS ================= -->
             <RibbonTab Header="Mathematics">
                 <RibbonGroup Header="Insert">
-                    <RibbonMenuButton Label="New Equation" ToolTip="Insert an equation (Alt+=)">
+                    <RibbonMenuButton x:Name="MathNewEqMenu" Label="New Equation" ToolTip="Insert an equation (Alt+=)">
                         <MenuItem Header="Inline Equation" Click="MathNewInline_Click"/>
                         <MenuItem Header="Display Equation" Click="MathNewDisplay_Click"/>
+                        <Separator/>
+                        <MenuItem x:Name="MathSaveGalleryItem" Header="Save Selection to Gallery..." Click="MathSaveGallery_Click"/>
                     </RibbonMenuButton>
                     <RibbonMenuButton Label="Input Syntax" ToolTip="Math input syntax">
                         <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
@@ -867,14 +869,30 @@
                                 <MenuItem Header="det(A)" Click="MathTemplate_Click" Tag="\det(A)"/>
                                 <MenuItem Header="tr(A)" Click="MathTemplate_Click" Tag="\operatorname{tr}(A)"/>
                             </RibbonMenuButton>
-                            <RibbonMenuButton Label="Modify Array" ToolTip="Row/column editing — not supported">
-                                <MenuItem Header="Not supported yet" IsEnabled="False"/>
+                            <RibbonMenuButton Label="Modify Array" ToolTip="Edit the matrix at the cursor">
+                                <MenuItem Header="Insert Row Above" Click="MathCmd_Click" Tag="ArrayInsertRowAbove"/>
+                                <MenuItem Header="Insert Row Below" Click="MathCmd_Click" Tag="ArrayInsertRowBelow"/>
+                                <MenuItem Header="Insert Column Left" Click="MathCmd_Click" Tag="ArrayInsertColLeft"/>
+                                <MenuItem Header="Insert Column Right" Click="MathCmd_Click" Tag="ArrayInsertColRight"/>
+                                <Separator/>
+                                <MenuItem Header="Delete Row" Click="MathCmd_Click" Tag="ArrayDeleteRow"/>
+                                <MenuItem Header="Delete Column" Click="MathCmd_Click" Tag="ArrayDeleteCol"/>
+                                <Separator/>
+                                <MenuItem Header="Toggle Vertical Divider" Click="MathCmd_Click" Tag="ArrayToggleVDivider"/>
+                                <MenuItem Header="Toggle Horizontal Divider" Click="MathCmd_Click" Tag="ArrayToggleHDivider"/>
+                                <Separator/>
+                                <MenuItem Header="Align Column Left" Click="MathCmd_Click" Tag="ArrayAlignLeft"/>
+                                <MenuItem Header="Align Column Center" Click="MathCmd_Click" Tag="ArrayAlignCenter"/>
+                                <MenuItem Header="Align Column Right" Click="MathCmd_Click" Tag="ArrayAlignRight"/>
                             </RibbonMenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Logic">
                     <StackPanel Orientation="Horizontal">
+                        <RibbonMenuButton Label="Truth Table" ToolTip="Generate a truth table">
+                            <MenuItem Header="Insert truth table..." Click="TruthTable_Click"/>
+                        </RibbonMenuButton>
                         <RibbonMenuButton Label="Connectives" ToolTip="Logical operators">
                             <MenuItem Header="∧ AND" Click="MathCmd_Click" Tag="LogicAnd"/>
                             <MenuItem Header="∨ OR" Click="MathCmd_Click" Tag="LogicOr"/>
@@ -898,12 +916,12 @@
                             <MenuItem Header="n! factorial" Click="MathCmd_Click" Tag="Factorial"/>
                             <MenuItem Header="a≡b (mod m)" Click="MathCmd_Click" Tag="Congruent"/>
                         </RibbonMenuButton>
-                        <RibbonButton Label="Truth Table" ToolTip="Generate a truth table — not supported" IsEnabled="False"/>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Format">
-                    <RibbonMenuButton Label="Numbering" ToolTip="Equation numbering — not supported">
-                        <MenuItem Header="Not supported yet" IsEnabled="False"/>
+                    <RibbonMenuButton Label="Numbering" ToolTip="Equation numbers">
+                        <MenuItem Header="Toggle number on this equation" Click="MathNumberToggle_Click"/>
+                        <MenuItem Header="Renumber all equations" Click="MathRenumber_Click"/>
                     </RibbonMenuButton>
                     <RibbonMenuButton Label="Align" ToolTip="Derivation alignment">
                         <MenuItem Header="Insert line break" Click="MathCmd_Click" Tag="InsertLineBreak"/>
@@ -913,13 +931,14 @@
                         <MenuItem Header="Bold" Click="MathVariant_Click" Tag="bold"/>
                         <MenuItem Header="Italic" Click="MathVariant_Click" Tag="italic"/>
                     </RibbonMenuButton>
-                    <RibbonButton Label="Frame" ToolTip="Bordered/shaded formula — not supported" IsEnabled="False"/>
+                    <RibbonButton Label="Frame" ToolTip="Toggle border/shading around formula" Click="MathCmd_Click" Tag="FrameToggle"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Convert">
                     <RibbonMenuButton Label="Display/Inline" ToolTip="Toggle equation display mode">
                         <MenuItem Header="Toggle display mode" Click="MathCmd_Click" Tag="DisplayToggle"/>
-                        <MenuItem Header="Stacked vs linear fractions" IsEnabled="False"/>
-                        <MenuItem Header="Raw LaTeX source view" IsEnabled="False"/>
+                        <MenuItem Header="Linear text view" Click="MathCmd_Click" Tag="LinearToggle"/>
+                        <Separator/>
+                        <MenuItem Header="Copy LaTeX source" Click="MathCopyLatex_Click"/>
                     </RibbonMenuButton>
                     <RibbonMenuButton Label="Copy As" ToolTip="Copy equation">
                         <MenuItem Header="LaTeX" Click="MathCopyLatex_Click"/>

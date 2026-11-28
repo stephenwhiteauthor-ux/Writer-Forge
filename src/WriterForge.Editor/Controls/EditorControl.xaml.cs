@@ -2819,15 +2819,84 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Insert a native math equation at the caret and return its editor.</summary>
-        public MathEditorControl InsertMathEquation(bool display = false)
+        public MathEditorControl InsertMathEquation(bool display = false, bool numbered = false)
         {
             var m = new MathEditorControl
             {
                 DisplayMode = display ? NativeMath.Editor.Controls.MathDisplayMode.Display : NativeMath.Editor.Controls.MathDisplayMode.Inline,
             };
+            if (numbered && display)
+            {
+                m.EquationNumber = NextMathEquationNumber();
+                m.NextEquationNumberHint = m.EquationNumber + 1;
+            }
             InsertInlineAtCaret(new InlineUIContainer(m));
             NoteStructureChanged();
             return m;
+        }
+
+        /// <summary>Next available equation number across the document.</summary>
+        public int NextMathEquationNumber()
+        {
+            var max = 0;
+            foreach (var m in AllMathControls())
+                if (m.DisplayMode == NativeMath.Editor.Controls.MathDisplayMode.Display && m.EquationNumber > max)
+                    max = m.EquationNumber;
+            return max + 1;
+        }
+
+        /// <summary>Renumber all numbered display equations sequentially.</summary>
+        public void RenumberMathEquations()
+        {
+            var n = 0;
+            foreach (var m in AllMathControls())
+                if (m.DisplayMode == NativeMath.Editor.Controls.MathDisplayMode.Display && m.EquationNumber > 0)
+                    m.EquationNumber = ++n;
+        }
+
+        /// <summary>Every math editor in the document, in order.</summary>
+        public IEnumerable<MathEditorControl> AllMathControls()
+        {
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+                foreach (var inline in p.Inlines)
+                    if (inline is InlineUIContainer c && c.Child is MathEditorControl m)
+                        yield return m;
+        }
+
+        /// <summary>Insert a bordered table from row data (truth tables etc.).</summary>
+        public void InsertTableData(IReadOnlyList<IReadOnlyList<string>> rows)
+        {
+            if (rows.Count == 0) return;
+            var cols = rows.Max(r => r.Count);
+            var group = new TableRowGroup();
+            foreach (var rowData in rows)
+            {
+                var row = new TableRow();
+                for (var c = 0; c < cols; c++)
+                {
+                    var text = c < rowData.Count ? rowData[c] : "";
+                    var cell = NewTableCell();
+                    cell.Blocks.Clear();
+                    var para = new Paragraph(new Run(text));
+                    para.TextAlignment = c == 0 ? TextAlignment.Center : TextAlignment.Left;
+                    cell.Blocks.Add(para);
+                    row.Cells.Add(cell);
+                }
+                group.Rows.Add(row);
+            }
+            var table = new Table
+            {
+                BorderBrush = Brushes.Gray,
+                BorderThickness = new Thickness(0.5),
+            };
+            table.RowGroups.Add(group);
+            var caretParagraph = Document.CaretPosition.Paragraph;
+            var blocks = caretParagraph is null ? null : ParentBlocksOf(caretParagraph);
+            if (blocks is null) Document.Document.Blocks.Add(table);
+            else if (caretParagraph is not null) blocks.InsertBefore(caretParagraph, table);
+            else blocks.Add(table);
+            NoteStructureChanged();
+            SyncToolbar();
         }
 
         /// <summary>Math editor for ribbon commands: existing at caret, else a new inline one.</summary>

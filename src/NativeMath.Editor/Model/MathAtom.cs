@@ -112,7 +112,14 @@ namespace NativeMath.Editor.Model
         }
 
         /// <summary>Serialize to a plain-text approximation (for clipboard fallback).</summary>
-        public virtual string ToPlainText() => ToLatex();
+        public virtual string ToPlainText()
+        {
+            var sb = new StringBuilder();
+            foreach (var list in _branches.Values)
+                foreach (var c in list)
+                    sb.Append(c.ToPlainText());
+            return sb.ToString();
+        }
     }
 
     /// <summary>A sequence container — the implicit root of every formula.</summary>
@@ -159,6 +166,7 @@ namespace NativeMath.Editor.Model
     {
         public string Hint { get; set; } = "";
         public override string ToLatex() => @"\placeholder{" + Hint + "}";
+        public override string ToPlainText() => "□";
     }
 
     /// <summary>num/den fraction (also binomial when HasBar=false).</summary>
@@ -188,6 +196,15 @@ namespace NativeMath.Editor.Model
             foreach (var a in Branch(b)) sb.Append(a.ToLatex());
             return sb.ToString();
         }
+
+        public override string ToPlainText() => $"({Plain(Num)})/({Plain(Den)})";
+        private string Plain(string b) => Branch(b).Count == 0 ? "□" : PlainConcat(b);
+        private string PlainConcat(string b)
+        {
+            var sb = new StringBuilder();
+            foreach (var a in Branch(b)) sb.Append(a.ToPlainText());
+            return sb.ToString();
+        }
     }
 
     /// <summary>√ body, with optional degree (index).</summary>
@@ -209,6 +226,14 @@ namespace NativeMath.Editor.Model
             var sb = new StringBuilder();
             foreach (var a in Branch(b)) sb.Append(a.ToLatex());
             return sb.Length == 0 ? @"\placeholder{}" : sb.ToString();
+        }
+
+        public override string ToPlainText() => "√(" + PlainConcat(BodyB) + ")";
+        private string PlainConcat(string b)
+        {
+            var sb = new StringBuilder();
+            foreach (var a in Branch(b)) sb.Append(a.ToPlainText());
+            return sb.Length == 0 ? "□" : sb.ToString();
         }
     }
 
@@ -236,6 +261,20 @@ namespace NativeMath.Editor.Model
             var sb = new StringBuilder();
             foreach (var a in Branch(b)) sb.Append(a.ToLatex());
             return sb.Length == 0 ? @"\placeholder{}" : sb.ToString();
+        }
+
+        public override string ToPlainText()
+        {
+            var sb = new StringBuilder(PlainConcat(BaseB));
+            if (Branch(SubB).Count > 0) sb.Append('_').Append(PlainConcat(SubB));
+            if (Branch(SupB).Count > 0) sb.Append('^').Append(PlainConcat(SupB));
+            return sb.ToString();
+        }
+        private string PlainConcat(string b)
+        {
+            var sb = new StringBuilder();
+            foreach (var a in Branch(b)) sb.Append(a.ToPlainText());
+            return sb.Length == 0 ? "□" : sb.ToString();
         }
     }
 
@@ -270,6 +309,15 @@ namespace NativeMath.Editor.Model
             foreach (var a in Branch(b)) sb.Append(a.ToLatex());
             return sb.Length == 0 ? @"\placeholder{}" : sb.ToString();
         }
+
+        public override string ToPlainText()
+        {
+            var sb = new StringBuilder();
+            if (!InvisibleLeft) sb.Append(Left);
+            foreach (var a in Branch(BodyB)) sb.Append(a.ToPlainText());
+            if (!InvisibleRight) sb.Append(Right);
+            return sb.ToString();
+        }
     }
 
     /// <summary>Accent/overbar/cancel over a body (\hat, \vec, \overline, \cancel…).</summary>
@@ -302,6 +350,27 @@ namespace NativeMath.Editor.Model
             var sb = new StringBuilder();
             foreach (var a in Branch(b)) sb.Append(a.ToLatex());
             return sb.Length == 0 ? @"\placeholder{}" : sb.ToString();
+        }
+
+        public override string ToPlainText() => Kind switch
+        {
+            "hat" => "^" + Plain(BodyB),
+            "vec" => "→" + Plain(BodyB),
+            "tilde" => "~" + Plain(BodyB),
+            "dot" => "˙" + Plain(BodyB),
+            "ddot" => "¨" + Plain(BodyB),
+            "bar" or "overline" => "―" + Plain(BodyB),
+            "underbar" or "underline" => Plain(BodyB) + "_",
+            "cancel" or "bcancel" or "xcancel" => "╱" + Plain(BodyB),
+            "braceOver" => "⏞" + Plain(BodyB),
+            "braceUnder" => "⏟" + Plain(BodyB),
+            _ => Plain(BodyB),
+        };
+        private string Plain(string b)
+        {
+            var sb = new StringBuilder("(");
+            foreach (var a in Branch(b)) sb.Append(a.ToPlainText());
+            return sb.Append(')').ToString();
         }
     }
 
@@ -374,6 +443,23 @@ namespace NativeMath.Editor.Model
                 sb.Append('\n');
             }
             sb.Append($@"\end{{{env}}}");
+            return sb.ToString();
+        }
+
+        public override string ToPlainText()
+        {
+            var sb = new StringBuilder();
+            if (LeftFence.Length > 0) sb.Append(LeftFence);
+            for (var r = 0; r < Rows; r++)
+            {
+                if (r > 0) sb.Append(" ; ");
+                for (var c = 0; c < Cells[r].Count; c++)
+                {
+                    if (c > 0) sb.Append(" & ");
+                    foreach (var a in Cells[r][c]) sb.Append(a.ToPlainText());
+                }
+            }
+            if (RightFence.Length > 0) sb.Append(RightFence);
             return sb.ToString();
         }
     }

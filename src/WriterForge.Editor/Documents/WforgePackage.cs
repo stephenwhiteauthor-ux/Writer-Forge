@@ -147,6 +147,12 @@ namespace WriterForge.Editor.Documents
         public string Latex { get; set; } = "";
         /// <summary>display | inline.</summary>
         public string Mode { get; set; } = "inline";
+        /// <summary>Equation number for numbered display equations (0 = unnumbered).</summary>
+        public int Number { get; set; }
+        /// <summary>Draw border/shading frame around the formula.</summary>
+        public bool Framed { get; set; }
+        /// <summary>Render as flat linear text.</summary>
+        public bool Linear { get; set; }
     }
 
     /// <summary>A content control (form field) anchored to a paragraph + offset.</summary>

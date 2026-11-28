@@ -30,6 +30,10 @@ namespace NativeMath.Editor.Controls
         AccentOverline, BraceOver, BraceUnder, Cancel, BCancel,
         MatrixArray, MatrixParen, MatrixBracket, MatrixDet, MatrixNorm,
         MatrixIdentity, Piecewise, Cases2, Cases3, Cases4,
+        ArrayInsertRowAbove, ArrayInsertRowBelow, ArrayInsertColLeft, ArrayInsertColRight,
+        ArrayDeleteRow, ArrayDeleteCol, ArrayToggleVDivider, ArrayToggleHDivider,
+        ArrayAlignLeft, ArrayAlignCenter, ArrayAlignRight,
+        NumberToggle, FrameToggle, LinearToggle,
         // calculus / analysis templates
         Limit, LimitRight, Derivative, DerivativeN, Partial, Integral,
         IntegralDef, IntegralDouble, Sum, SumInfinite, Product,
@@ -169,7 +173,9 @@ namespace NativeMath.Editor.Controls
             {
                 _root = LatexParser.Parse(value);
                 _slot = FindFirstPlaceholder(_root) ?? _root.Branch(MathListAtom.Body).FirstOrDefault() as PlaceholderAtom;
+                _lastInArray = false;
                 Invalidate();
+                RaiseSelectionChanged();
                 FormulaChanged?.Invoke(this, EventArgs.Empty);
             }
             catch { /* keep previous root on parse failure */ }
@@ -209,6 +215,7 @@ namespace NativeMath.Editor.Controls
             if (idx >= slots.Count - 1) return false;
             _slot = slots[idx + 1];
             Invalidate();
+            RaiseSelectionChanged();
             return true;
         }
 
@@ -266,6 +273,21 @@ namespace NativeMath.Editor.Controls
                 case MathCommand.Cases2: InsertMatrix(2, 2, "{", ".", "cases"); break;
                 case MathCommand.Cases3: InsertMatrix(3, 2, "{", ".", "cases"); break;
                 case MathCommand.Cases4: InsertMatrix(4, 2, "{", ".", "cases"); break;
+                // modify array (no-op unless cursor is inside an ArrayAtom)
+                case MathCommand.ArrayInsertRowAbove: ArrayEdit(ArrayOp.InsertRow, -1); break;
+                case MathCommand.ArrayInsertRowBelow: ArrayEdit(ArrayOp.InsertRow, +1); break;
+                case MathCommand.ArrayInsertColLeft: ArrayEdit(ArrayOp.InsertCol, -1); break;
+                case MathCommand.ArrayInsertColRight: ArrayEdit(ArrayOp.InsertCol, +1); break;
+                case MathCommand.ArrayDeleteRow: ArrayEdit(ArrayOp.DeleteRow, 0); break;
+                case MathCommand.ArrayDeleteCol: ArrayEdit(ArrayOp.DeleteCol, 0); break;
+                case MathCommand.ArrayToggleVDivider: ArrayEdit(ArrayOp.ToggleVDiv, 0); break;
+                case MathCommand.ArrayToggleHDivider: ArrayEdit(ArrayOp.ToggleHDiv, 0); break;
+                case MathCommand.ArrayAlignLeft: ArrayEdit(ArrayOp.Align, (int)ColumnAlign.Left); break;
+                case MathCommand.ArrayAlignCenter: ArrayEdit(ArrayOp.Align, (int)ColumnAlign.Center); break;
+                case MathCommand.ArrayAlignRight: ArrayEdit(ArrayOp.Align, (int)ColumnAlign.Right); break;
+                case MathCommand.NumberToggle: ToggleEquationNumber(); break;
+                case MathCommand.FrameToggle: FrameEnabled = !FrameEnabled; break;
+                case MathCommand.LinearToggle: LinearMode = !LinearMode; break;
                 // calculus templates
                 case MathCommand.Limit: InsertTemplate(@"\lim_{x \to a}"); break;
                 case MathCommand.LimitRight: InsertTemplate(@"\lim_{x \to a^+}"); break;
@@ -307,6 +329,7 @@ namespace NativeMath.Editor.Controls
             }
             PushLatex();
             Invalidate();
+            RaiseSelectionChanged();
             FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -495,6 +518,123 @@ namespace NativeMath.Editor.Controls
             ReplaceTarget(arr);
         }
 
+        // ---------- Modify Array ----------
+
+        private enum ArrayOp { InsertRow, InsertCol, DeleteRow, DeleteCol, ToggleVDiv, ToggleHDiv, Align }
+
+        /// <summary>Locate the (array, row, col) containing the active slot.</summary>
+        private (ArrayAtom arr, int row, int col)? ActiveCell()
+        {
+            if (_slot is null) return null;
+            foreach (var a in _root.SelfAndDescendants().OfType<ArrayAtom>())
+            {
+                for (var r = 0; r < a.Rows; r++)
+                    for (var c = 0; c < a.Cols; c++)
+                    {
+                        if (a.Cell(r, c).Any(cell =>
+                            cell == _slot || cell.SelfAndDescendants().Contains(_slot)))
+                            return (a, r, c);
+                    }
+            }
+            return null;
+        }
+
+        /// <summary>True when the cursor is inside a matrix/array (for ribbon enablement).</summary>
+        public bool InArray => ActiveCell() is not null;
+
+        private void ArrayEdit(ArrayOp op, int arg)
+        {
+            if (ActiveCell() is not { } hit) return;
+            var (arr, row, col) = hit;
+            switch (op)
+            {
+                case ArrayOp.InsertRow:
+                {
+                    var nr = arg < 0 ? row : row + 1;
+                    var newRow = new List<List<MathAtom>>();
+                    for (var c = 0; c < arr.Cols; c++) newRow.Add(new List<MathAtom> { new PlaceholderAtom() });
+                    arr.Cells.Insert(Math.Min(nr, arr.Cells.Count), newRow);
+                    break;
+                }
+                case ArrayOp.InsertCol:
+                {
+                    var nc = arg < 0 ? col : col + 1;
+                    foreach (var r in arr.Cells)
+                    {
+                        var at = Math.Min(nc, r.Count);
+                        r.Insert(at, new List<MathAtom> { new PlaceholderAtom() });
+                    }
+                    break;
+                }
+                case ArrayOp.DeleteRow:
+                    if (arr.Rows > 1) arr.Cells.RemoveAt(row);
+                    break;
+                case ArrayOp.DeleteCol:
+                    if (arr.Cols > 1)
+                        foreach (var r in arr.Cells)
+                            if (col < r.Count) r.RemoveAt(col);
+                    break;
+                case ArrayOp.ToggleVDiv:
+                {
+                    var idx = col + 1;
+                    if (!arr.VerticalDividers.Add(idx)) arr.VerticalDividers.Remove(idx);
+                    break;
+                }
+                case ArrayOp.ToggleHDiv:
+                {
+                    var idx = row + 1;
+                    if (!arr.HorizontalDividers.Add(idx)) arr.HorizontalDividers.Remove(idx);
+                    break;
+                }
+                case ArrayOp.Align:
+                    while (arr.Alignments.Count <= col) arr.Alignments.Add(ColumnAlign.Center);
+                    arr.Alignments[col] = (ColumnAlign)arg;
+                    break;
+            }
+            _slot = FindFirstPlaceholder(arr);
+            RaiseSelectionChanged();
+        }
+
+        private void ToggleEquationNumber()
+        {
+            EquationNumber = EquationNumber > 0 ? 0 : Math.Max(1, NextEquationNumberHint);
+            Invalidate();
+        }
+
+        /// <summary>Hint for the next number — hosts may override via RenumberEquations.</summary>
+        public int NextEquationNumberHint { get; set; } = 1;
+
+        // ---------- frame / linear mode / numbering ----------
+
+        public static readonly DependencyProperty EquationNumberProperty =
+            DependencyProperty.Register(nameof(EquationNumber), typeof(int), typeof(MathEditorControl),
+                new PropertyMetadata(0, (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Equation number for numbered display equations (0 = unnumbered).</summary>
+        public int EquationNumber { get => (int)GetValue(EquationNumberProperty); set => SetValue(EquationNumberProperty, value); }
+
+        public static readonly DependencyProperty FrameEnabledProperty =
+            DependencyProperty.Register(nameof(FrameEnabled), typeof(bool), typeof(MathEditorControl),
+                new PropertyMetadata(false, (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Draw a border + light shading around the formula.</summary>
+        public bool FrameEnabled { get => (bool)GetValue(FrameEnabledProperty); set => SetValue(FrameEnabledProperty, value); }
+
+        public static readonly DependencyProperty LinearModeProperty =
+            DependencyProperty.Register(nameof(LinearMode), typeof(bool), typeof(MathEditorControl),
+                new PropertyMetadata(false, (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Render the formula as flat linear text instead of the typeset tree.</summary>
+        public bool LinearMode { get => (bool)GetValue(LinearModeProperty); set => SetValue(LinearModeProperty, value); }
+
+        private bool _lastInArray;
+        private void RaiseSelectionChanged()
+        {
+            var inArray = InArray;
+            if (inArray != _lastInArray)
+            {
+                _lastInArray = inArray;
+                SelectionChanged?.Invoke(this, inArray);
+            }
+        }
+
         private void InsertLineBreak()
         {
             _root.Add(MathListAtom.Body, new TextAtom("\\\\", "upright"));
@@ -593,6 +733,22 @@ namespace NativeMath.Editor.Controls
         /// <summary>Current formula as LaTeX.</summary>
         public string ToLatex() => _root.ToLatex();
 
+        /// <summary>Replace the formula from a MathML string.</summary>
+        public void LoadMathML(string mathml)
+        {
+            if (IsReadOnly) return;
+            try
+            {
+                _root = Parsing.MathMlImport.Parse(mathml);
+                _slot = FindFirstPlaceholder(_root);
+                _lastInArray = false;
+                PushLatex();
+                Invalidate();
+                FormulaChanged?.Invoke(this, EventArgs.Empty);
+            }
+            catch { /* leave current formula on parse failure */ }
+        }
+
         /// <summary>Current formula as MathML (basic export for common atoms).</summary>
         public string ToMathML() => MathMlExport.Export(_root);
 
@@ -654,14 +810,43 @@ namespace NativeMath.Editor.Controls
 
             protected override void OnRender(DrawingContext dc)
             {
-                var size = _owner._renderer.Measure(_owner._root);
-                _owner._renderer.Draw(dc, _owner._root, new Rect(4, 4, size.Width, size.Height));
-                // highlight active placeholder
-                if (_owner._slot is not null)
+                if (_owner.LinearMode)
                 {
-                    // simple indicator: draw a caret line at formula end
-                    dc.DrawLine(new Pen(Brushes.DodgerBlue, 1),
-                        new Point(4 + size.Width + 1, 4), new Point(4 + size.Width + 1, 4 + size.Height));
+                    // flat linear rendering
+                    var text = _owner._root.ToPlainText();
+                    var ft = new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture,
+                        FlowDirection.LeftToRight,
+                        new Typeface(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+                        _owner.MathFontSize, Brushes.Black, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                    dc.DrawText(ft, new Point(4, 4));
+                }
+                else
+                {
+                    var size = _owner._renderer.Measure(_owner._root);
+                    _owner._renderer.Draw(dc, _owner._root, new Rect(4, 4, size.Width, size.Height));
+                    // equation number, flush right for display equations
+                    if (_owner.DisplayMode == MathDisplayMode.Display && _owner.EquationNumber > 0)
+                    {
+                        var num = new FormattedText($"({_owner.EquationNumber})",
+                            System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+                            new Typeface(new FontFamily(_owner.MathFontFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+                            _owner.MathFontSize * 0.85, Brushes.Black,
+                            VisualTreeHelper.GetDpi(this).PixelsPerDip);
+                        dc.DrawText(num, new Point(ActualWidth - num.Width - 8, 4 + size.Height / 2 - num.Height / 2));
+                    }
+                    // frame / highlight
+                    if (_owner.FrameEnabled)
+                    {
+                        var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x2E, 0x75, 0xB6)), 1);
+                        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x10, 0xFF, 0xE1, 0x00)), pen,
+                            new Rect(1, 1, ActualWidth - 2, ActualHeight - 2));
+                    }
+                    // active-slot caret indicator
+                    if (_owner._slot is not null)
+                    {
+                        dc.DrawLine(new Pen(Brushes.DodgerBlue, 1),
+                            new Point(4 + size.Width + 1, 4), new Point(4 + size.Width + 1, 4 + size.Height));
+                    }
                 }
             }
         }

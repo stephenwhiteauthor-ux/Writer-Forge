@@ -47,6 +47,7 @@ public partial class MainWindow : RibbonWindow
         BuildReferencesMenus();
         PopulateClipboardMenu();
         PopulateQuickPartsMenu();
+        PopulateMathGallery();
         OfficeClipboard.Changed += PopulateClipboardMenu;
         UpdateTitle();
         ApplySettings();
@@ -283,6 +284,51 @@ public partial class MainWindow : RibbonWindow
         else _settings.QuickParts.Add(new QuickPart { Name = dlg.Value, Text = text });
         _settings.Save();
         PopulateQuickPartsMenu();
+    }
+
+    private void PopulateMathGallery()
+    {
+        // Keep the first two items (Inline/Display) + separator + Save item; rebuild gallery.
+        while (MathNewEqMenu.Items.Count > 4) MathNewEqMenu.Items.RemoveAt(4);
+        if (_settings.SavedEquations.Count == 0)
+        {
+            MathNewEqMenu.Items.Insert(3, new MenuItem { Header = "(no saved equations)", IsEnabled = false });
+            return;
+        }
+        foreach (var latex in _settings.SavedEquations)
+        {
+            var mi = new MenuItem
+            {
+                Header = latex.Length > 40 ? latex[..40] + "…" : latex,
+                ToolTip = latex,
+                Tag = latex,
+            };
+            mi.Click += (_, _) =>
+            {
+                var m = Editor.MathTarget();
+                m.Latex = (string)mi.Tag!;
+                m.Focus();
+            };
+            MathNewEqMenu.Items.Insert(3, mi);
+        }
+    }
+
+    private void MathSaveGallery_Click(object sender, RoutedEventArgs e)
+    {
+        var m = Editor.ActiveMathControl();
+        if (m is null)
+        {
+            MessageBox.Show(this, "Place the cursor inside an equation first.",
+                "Save Equation", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var latex = m.ToLatex();
+        if (!_settings.SavedEquations.Contains(latex))
+        {
+            _settings.SavedEquations.Add(latex);
+            _settings.Save();
+        }
+        PopulateMathGallery();
     }
 
     private void DrawTable_Click(object sender, RoutedEventArgs e) => Editor.BeginDrawTable();
@@ -1829,7 +1875,27 @@ public partial class MainWindow : RibbonWindow
         var text = Clipboard.GetText();
         if (string.IsNullOrWhiteSpace(text)) return;
         var m = Editor.MathTarget();
-        m.Latex = text.Trim();
+        if (text.Contains("<math", StringComparison.OrdinalIgnoreCase))
+            m.LoadMathML(text);
+        else
+            m.Latex = text.Trim();
         m.Focus();
+    }
+
+    private void MathNumberToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var m = Editor.MathTarget();
+        m.NextEquationNumberHint = Editor.NextMathEquationNumber();
+        m.ExecuteCommand(MathCommand.NumberToggle);
+    }
+
+    private void MathRenumber_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.RenumberMathEquations();
+    }
+
+    private void TruthTable_Click(object sender, RoutedEventArgs e)
+    {
+        new TruthTableWindow(Editor) { Owner = this }.ShowDialog();
     }
 }

@@ -29,6 +29,9 @@ namespace WriterForge.Editor.Services
                         Offset = offset,
                         Latex = m.ToLatex(),
                         Mode = m.DisplayMode == MathDisplayMode.Display ? "display" : "inline",
+                        Number = m.EquationNumber,
+                        Framed = m.FrameEnabled,
+                        Linear = m.LinearMode,
                     });
                 }
             }
@@ -50,6 +53,9 @@ namespace WriterForge.Editor.Services
                 {
                     Latex = rec.Latex,
                     DisplayMode = rec.Mode == "display" ? MathDisplayMode.Display : MathDisplayMode.Inline,
+                    EquationNumber = rec.Number,
+                    FrameEnabled = rec.Framed,
+                    LinearMode = rec.Linear,
                 };
                 var container = new InlineUIContainer(m);
 

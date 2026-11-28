@@ -1,0 +1,35 @@
+<Window x:Class="WriterForge.Editor.Windows.TruthTableWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Truth Table Builder" Width="380" Height="240"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="Variables:" VerticalAlignment="Center" Width="80"/>
+            <ComboBox x:Name="VarCount" Width="60" SelectedIndex="0">
+                <ComboBoxItem Content="2"/>
+                <ComboBoxItem Content="3"/>
+                <ComboBoxItem Content="4"/>
+                <ComboBoxItem Content="5"/>
+            </ComboBox>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="0,0,0,10">
+            <TextBlock Text="Variable names (comma-separated, optional):" Margin="0,0,0,2" TextWrapping="Wrap"/>
+            <TextBox x:Name="NamesBox" Padding="4,2"/>
+        </StackPanel>
+        <CheckBox Grid.Row="2" x:Name="ResultCol" Content="Add blank Result column" IsChecked="True" Margin="0,0,0,10"/>
+        <TextBlock Grid.Row="3" x:Name="PreviewText" Foreground="Gray" FontSize="11" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Insert" Width="90" Margin="0,0,8,0" Click="Insert_Click" IsDefault="True"/>
+            <Button Content="Cancel" Width="90" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

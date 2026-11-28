@@ -29,6 +29,9 @@ namespace WriterForge.Editor.Services
         /// <summary>Macro Security: allow running/recording macros (Developer tab).</summary>
         public bool MacrosEnabled { get; set; } = true;
 
+        /// <summary>Saved equation gallery (LaTeX snippets), app-wide.</summary>
+        public List<string> SavedEquations { get; set; } = new();
+
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
 
