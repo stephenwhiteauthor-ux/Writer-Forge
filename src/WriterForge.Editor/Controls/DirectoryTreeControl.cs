@@ -14,17 +14,32 @@ namespace WriterForge.Editor.Controls
     public sealed class DirectoryTreeControl : UserControl
     {
         private readonly StackPanel _rows = new() { Orientation = Orientation.Vertical };
+        private readonly Canvas _connectors = new();
         private readonly ScrollViewer _scroll;
         private TreeNode _root = new() { Name = "root", IsFolder = true };
         private RowView? _selected;
+        private string _style = "box";
+
+        /// <summary>"box" = ├── └── │ glyphs; "vector" = drawn elbow connectors.</summary>
+        public string ConnectorStyle
+        {
+            get => _style;
+            set { _style = value is "vector" ? "vector" : "box"; Rebuild(); }
+        }
+
+        /// <summary>Block must not split across pages (honored by pagination).</summary>
+        public bool KeepTogether { get; set; } = true;
 
         public DirectoryTreeControl()
         {
+            var rowsHost = new Grid();
+            rowsHost.Children.Add(_connectors);
+            rowsHost.Children.Add(_rows);
             _scroll = new ScrollViewer
             {
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Content = _rows,
+                Content = rowsHost,
             };
             var border = new Border
             {
@@ -83,6 +98,20 @@ namespace WriterForge.Editor.Controls
 
         public TreeNode? SelectedNode => _selected?.Row.Node;
 
+        /// <summary>Estimated display height for pagination.</summary>
+        public double EstimatedHeight
+        {
+            get
+            {
+                var rows = DirectoryTree.Flatten(_root).Count;
+                var chrome = (_caption.Length > 0 ? 20 : 0) + 16;
+                return Math.Clamp(rows * 20.0 + chrome, 40, 440);
+            }
+        }
+
+        /// <summary>Plain-text rows for height estimates.</summary>
+        private int VisibleRowCount => DirectoryTree.Flatten(_root).Count;
+
         /// <summary>Raised when the user clicks into the tree.</summary>
         public event EventHandler? Focused;
         protected override void OnGotFocus(RoutedEventArgs e) { base.OnGotFocus(e); Focused?.Invoke(this, EventArgs.Empty); }
@@ -90,12 +119,88 @@ namespace WriterForge.Editor.Controls
         public void Rebuild()
         {
             _rows.Children.Clear();
+            _connectors.Children.Clear();
             _selected = null;
+            var vector = _style == "vector";
             // if root has a single folder child and no name of its own, show children at top level
             var showRoot = !(_root.Name == "root" && _root.Children.Count > 0 && _root.Children.All(c => c.IsFolder));
             var rows = DirectoryTree.Flatten(_root, showRoot);
             var maxName = rows.Count > 0 ? rows.Max(r => VisibleName(r.Node).Length) : 0;
-            foreach (var row in rows) _rows.Children.Add(new RowView(this, row, maxName));
+            foreach (var row in rows) _rows.Children.Add(new RowView(this, row, maxName, vector));
+            if (vector) DrawVectorConnectors(rows);
+        }
+
+        /// <summary>Focus the aligned comment column on the selected node.</summary>
+        public void EditSelectedComment() => _selected?.BeginCommentEdit();
+
+        // ---------------- vector connectors ----------------
+
+        private const double VectorRowHeight = 22.0;
+        private static readonly double CharW = MeasureCharWidth();
+
+        private static double MeasureCharWidth()
+        {
+            try
+            {
+                var ft = new FormattedText("00000000", System.Globalization.CultureInfo.InvariantCulture,
+                    FlowDirection.LeftToRight, new Typeface("Consolas"), 11, Brushes.Black, 1.0);
+                return ft.Width / 8.0;
+            }
+            catch { return 6.6; }
+        }
+
+        /// <summary>X of the vertical stroke for connector level l (l = 0-based indent level).</summary>
+        private static double LevelX(int level) => 16.0 + (level * 4 + 0.5) * CharW;
+
+        private void DrawVectorConnectors(IReadOnlyList<DirectoryTree.Row> rows)
+        {
+            if (rows.Count == 0) return;
+            var rowH = VectorRowHeight;
+            var maxLevel = rows.Max(r => r.Prefix.Length / 4 - 1);
+            _connectors.Width = LevelX(Math.Max(0, maxLevel)) + 40;
+            _connectors.Height = rows.Count * rowH;
+
+            var stroke = new SolidColorBrush(Color.FromRgb(0x77, 0x99, 0xBB));
+            for (var i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                var level = Math.Max(0, row.Prefix.Length / 4 - 1);
+                var top = i * rowH;
+                var mid = top + rowH / 2;
+                var bottom = top + rowH;
+
+                // ancestor verticals continuing through this row
+                var guides = row.Guides;
+                if (guides is not null)
+                    for (var j = 0; j < guides.Length && j < level; j++)
+                        if (guides[j])
+                            AddV(top, bottom, LevelX(j));
+
+                if (level >= 0 && row.Prefix.Length >= 4)
+                {
+                    var x = LevelX(level);
+                    var nameX = 16.0 + (level * 4 + 4) * CharW;
+                    // vertical stub: top → mid always; continues to bottom if not last
+                    AddV(top, row.IsLast ? mid : bottom, x);
+                    // horizontal tick into the name
+                    var h = new System.Windows.Shapes.Line
+                    {
+                        X1 = x, Y1 = mid, X2 = nameX - 2, Y2 = mid,
+                        Stroke = stroke, StrokeThickness = 1,
+                    };
+                    _connectors.Children.Add(h);
+                }
+            }
+
+            void AddV(double y1, double y2, double x)
+            {
+                if (y2 - y1 < 0.5) return;
+                _connectors.Children.Add(new System.Windows.Shapes.Line
+                {
+                    X1 = x, Y1 = y1, X2 = x, Y2 = y2,
+                    Stroke = stroke, StrokeThickness = 1,
+                });
+            }
         }
 
         private static string VisibleName(TreeNode n) => n.IsFolder ? n.Name + "/" : n.Name;
@@ -120,11 +225,12 @@ namespace WriterForge.Editor.Controls
             private TextBox? _commentEdit;
             private readonly int _namePad;
 
-            public RowView(DirectoryTreeControl owner, DirectoryTree.Row row, int namePad)
+            public RowView(DirectoryTreeControl owner, DirectoryTree.Row row, int namePad, bool vector = false)
             {
                 _owner = owner;
                 Row = row;
                 _namePad = namePad;
+                if (vector) Height = VectorRowHeight;
 
                 var panel = new StackPanel { Orientation = Orientation.Horizontal };
 
@@ -143,7 +249,8 @@ namespace WriterForge.Editor.Controls
 
                 var prefixTb = new TextBlock
                 {
-                    Text = row.Prefix,
+                    // vector mode keeps the same advance width as spaces so names stay aligned
+                    Text = vector ? new string(' ', row.Prefix.Length) : row.Prefix,
                     FontFamily = new FontFamily("Consolas"),
                     FontSize = 11,
                     Foreground = new SolidColorBrush(Color.FromRgb(0x55, 0x77, 0x99)),
@@ -256,7 +363,7 @@ namespace WriterForge.Editor.Controls
                 _nameEdit = null;
             }
 
-            private void BeginCommentEdit()
+            public void BeginCommentEdit()
             {
                 var panel = (StackPanel)Child;
                 var idx = panel.Children.IndexOf(_commentTb);

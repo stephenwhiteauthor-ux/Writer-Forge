@@ -42,13 +42,23 @@ namespace WriterForge.Editor.Services
             }
             if (current is not null) groups.Add((top, current, start, end));
 
-            // Merge paragraph groups and table placements in vertical order.
+            // Merge paragraph groups, table placements, and UI blocks in vertical order.
             var gi = 0;
             var ti = 0;
-            while (gi < groups.Count || ti < page.Tables.Count)
+            var ui = 0;
+            while (gi < groups.Count || ti < page.Tables.Count || ui < page.UiBlocks.Count)
             {
-                if (ti < page.Tables.Count &&
-                    (gi >= groups.Count || page.Tables[ti].Top <= groups[gi].Top))
+                var nextGroupTop = gi < groups.Count ? groups[gi].Top : double.MaxValue;
+                var nextTableTop = ti < page.Tables.Count ? page.Tables[ti].Top : double.MaxValue;
+                var nextUiTop = ui < page.UiBlocks.Count ? page.UiBlocks[ui].Top : double.MaxValue;
+                var min = Math.Min(nextGroupTop, Math.Min(nextTableTop, nextUiTop));
+
+                if (nextUiTop == min)
+                {
+                    var ub = page.UiBlocks[ui++];
+                    doc.Blocks.Add(CloneUiContainer(ub.Container));
+                }
+                else if (nextTableTop == min)
                 {
                     var placement = page.Tables[ti++];
                     var tableCopy = DocumentCopier.Copy(placement.Table);
@@ -70,6 +80,39 @@ namespace WriterForge.Editor.Services
                 }
             }
             return doc;
+        }
+
+        /// <summary>Clone a BlockUIContainer's control for a page slice (fresh instance, same content).</summary>
+        private static BlockUIContainer CloneUiContainer(BlockUIContainer source)
+        {
+            switch (source.Child)
+            {
+                case Controls.CodeBlockControl c:
+                    var clone = new Controls.CodeBlockControl
+                    {
+                        Kind = c.Kind,
+                        LanguageId = c.LanguageId,
+                        Theme = c.Theme,
+                        Text = c.Text,
+                        ShowLineNumbers = c.ShowLineNumbers,
+                        WordWrapEnabled = c.WordWrapEnabled,
+                        IndentSize = c.IndentSize,
+                        Caption = c.Caption,
+                        CaptionBelow = c.CaptionBelow,
+                        ReadOnly = true,
+                    };
+                    clone.RestoreAnnotations(c.LineHighlights, c.Callouts);
+                    return new BlockUIContainer(clone);
+                case Controls.DirectoryTreeControl t:
+                    // share the TreeNode forest — preview slices are read-only snapshots
+                    return new BlockUIContainer(new Controls.DirectoryTreeControl
+                    {
+                        Root = t.Root,
+                        Caption = t.Caption,
+                    });
+                default:
+                    return source;
+            }
         }
 
         /// <summary>Document containing this page's footnote paragraphs, in marker order.</summary>

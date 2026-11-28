@@ -61,6 +61,7 @@ namespace WriterForge.Editor.Services
                 {
                     case Paragraph:
                     case Table:
+                    case BlockUIContainer:
                         yield return block;
                         break;
                     case Section section:

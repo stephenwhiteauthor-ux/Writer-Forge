@@ -16,6 +16,9 @@ namespace WriterForge.Editor.Services
         public List<FootnotePlacement> Footnotes { get; } = new();
         /// <summary>Tables placed on this page (atomic — never split across pages).</summary>
         public List<TablePlacement> Tables { get; } = new();
+
+        /// <summary>Atomic UI blocks (code listings, trees) placed on this page.</summary>
+        public List<UiBlockPlacement> UiBlocks { get; } = new();
         /// <summary>Reserved height at the bottom for footnotes (0 when none).</summary>
         public double FootnoteAreaHeight { get; set; }
         /// <summary>Running header/footer text (resolved later with page numbers).</summary>
@@ -64,6 +67,15 @@ namespace WriterForge.Editor.Services
     internal sealed class TablePlacement
     {
         public required Table Table { get; init; }
+        /// <summary>Y position relative to the page's padding box.</summary>
+        public required double Top { get; init; }
+        public required double Height { get; init; }
+    }
+
+    /// <summary>A block-level UI element (code listing, directory tree) placed atomically.</summary>
+    internal sealed class UiBlockPlacement
+    {
+        public required BlockUIContainer Container { get; init; }
         /// <summary>Y position relative to the page's padding box.</summary>
         public required double Top { get; init; }
         public required double Height { get; init; }

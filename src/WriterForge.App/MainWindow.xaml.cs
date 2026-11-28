@@ -2068,9 +2068,17 @@ public partial class MainWindow : RibbonWindow
 
     private void TreeStyle_Click(object sender, RoutedEventArgs e)
     {
-        // box-drawing is the only renderer so far; vector elbows come later
-        if (Editor.ActiveCodeBlock is { } c) c.LanguageId = "text";
+        if (sender is MenuItem { Tag: string style }) Editor.SetTreeStyle(style);
     }
+
+    private void TreeComment_Click(object sender, RoutedEventArgs e) => Editor.EditActiveTreeComment();
+    private void CodeElide_Click(object sender, RoutedEventArgs e) => Editor.ElideActiveCodeLines();
+    private void KeepTogether_Click(object sender, RoutedEventArgs e) => Editor.ToggleActiveBlockKeepTogether();
+
+    private void CodeGuide80_Click(object sender, RoutedEventArgs e)
+        => Editor.SetActiveCodeGuide(80, true);
+
+    private void CodeAutoFit_Click(object sender, RoutedEventArgs e) => Editor.ToggleActiveCodeAutoFit();
 
     private void CodeHighlight_Click(object sender, RoutedEventArgs e)
     {

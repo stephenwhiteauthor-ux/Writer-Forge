@@ -33,7 +33,9 @@ namespace WriterForge.Editor.Services
         // ---------------- flatten for box-drawing render ----------------
 
         /// <summary>A visible row: node + computed connector prefix.</summary>
-        public sealed record Row(TreeNode Node, string Prefix, bool IsLast, int Depth);
+        /// <param name="Guides">Per-level flags: Guides[k] = a vertical connector
+        /// continues through this row at level k (ancestor at that level is not last).</param>
+        public sealed record Row(TreeNode Node, string Prefix, bool IsLast, int Depth, bool[]? Guides = null);
 
         /// <summary>Visible rows respecting IsCollapsed. Prefix uses ├── └── │.</summary>
         public static List<Row> Flatten(TreeNode root, bool showRoot = true)
@@ -41,28 +43,31 @@ namespace WriterForge.Editor.Services
             var rows = new List<Row>();
             if (showRoot)
             {
-                rows.Add(new Row(root, "", true, 0));
-                if (!root.IsCollapsed) EmitChildren(root, "", rows);
+                rows.Add(new Row(root, "", true, 0, Array.Empty<bool>()));
+                if (!root.IsCollapsed) EmitChildren(root, "", rows, Array.Empty<bool>());
             }
             else
             {
-                EmitChildren(root, "", rows);
+                EmitChildren(root, "", rows, Array.Empty<bool>());
             }
             return rows;
         }
 
-        private static void EmitChildren(TreeNode parent, string indent, List<Row> rows)
+        private static void EmitChildren(TreeNode parent, string indent, List<Row> rows, bool[] guides)
         {
             for (var i = 0; i < parent.Children.Count; i++)
             {
                 var child = parent.Children[i];
                 var isLast = i == parent.Children.Count - 1;
                 var connector = isLast ? "└── " : "├── ";
-                rows.Add(new Row(child, indent + connector, isLast, DepthOf(child)));
+                rows.Add(new Row(child, indent + connector, isLast, DepthOf(child), guides));
                 if (child.IsFolder && !child.IsCollapsed)
                 {
                     var childIndent = indent + (isLast ? "    " : "│   ");
-                    EmitChildren(child, childIndent, rows);
+                    var childGuides = new bool[guides.Length + 1];
+                    Array.Copy(guides, childGuides, guides.Length);
+                    childGuides[guides.Length] = !isLast;
+                    EmitChildren(child, childIndent, rows, childGuides);
                 }
             }
         }

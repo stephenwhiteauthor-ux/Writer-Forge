@@ -3103,10 +3103,10 @@ namespace WriterForge.Editor.Controls
             switch (format)
             {
                 case "raw":
-                    Clipboard.SetText(c.Text);
+                    Clipboard.SetText(c.FullText);
                     break;
                 case "markdown":
-                    Clipboard.SetText($"```{c.LanguageId}\n{c.Text}\n```");
+                    Clipboard.SetText($"```{c.LanguageId}\n{c.FullText}\n```");
                     break;
                 case "svg":
                     Clipboard.SetText(CodeBlockSvg.Export(c));
@@ -3157,6 +3157,31 @@ namespace WriterForge.Editor.Controls
         }
 
         public void SetCaptionLabel(string label) => _captionLabel = label;
+
+        /// <summary>Fold the selected lines of the active code block into an omission marker.</summary>
+        public void ElideActiveCodeLines() => ActiveCodeBlock?.ElideSelectedLines();
+
+        /// <summary>Toggle keep-together on whichever embedded block is active.</summary>
+        public void ToggleActiveBlockKeepTogether()
+        {
+            if (ActiveCodeBlock is { } c) c.KeepTogether = !c.KeepTogether;
+            else if (ActiveTree is { } t) t.KeepTogether = !t.KeepTogether;
+        }
+
+        /// <summary>Set/clear the print-width guide on the active code block.</summary>
+        public void SetActiveCodeGuide(int column, bool warn)
+        {
+            if (ActiveCodeBlock is { } c) { c.GuideColumn = column; c.GuideWarn = warn; }
+        }
+
+        /// <summary>Toggle auto-scale-font-to-fit on the active code block.</summary>
+        public void ToggleActiveCodeAutoFit() { if (ActiveCodeBlock is { } c) c.AutoFitFont = !c.AutoFitFont; }
+
+        /// <summary>Set connector style ("box"/"vector") on the active tree.</summary>
+        public void SetTreeStyle(string style) { if (ActiveTree is { } t) t.ConnectorStyle = style; }
+
+        /// <summary>Focus the aligned comment column on the active tree's selected node.</summary>
+        public void EditActiveTreeComment() => ActiveTree?.EditSelectedComment();
 
         /// <summary>The directory tree the user last clicked into, if any.</summary>
         public DirectoryTreeControl? ActiveTree { get; private set; }

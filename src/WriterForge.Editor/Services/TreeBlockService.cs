@@ -39,6 +39,8 @@ namespace WriterForge.Editor.Services
                                 BeforeParagraph = seen,
                                 NodesJson = DirectoryTree.ToJson(tree.Root),
                                 Caption = tree.Caption,
+                                Style = tree.ConnectorStyle,
+                                KeepTogether = tree.KeepTogether,
                             });
                             break;
                     }
@@ -60,7 +62,7 @@ namespace WriterForge.Editor.Services
                 TreeNode root;
                 try { root = DirectoryTree.FromJson(rec.NodesJson); }
                 catch { root = new TreeNode { Name = "root", IsFolder = true }; }
-                var tree = new DirectoryTreeControl { Root = root, Caption = rec.Caption };
+                var tree = new DirectoryTreeControl { Root = root, Caption = rec.Caption, ConnectorStyle = rec.Style, KeepTogether = rec.KeepTogether };
                 var container = new BlockUIContainer(tree);
                 if (rec.BeforeParagraph < paragraphs.Count)
                 {

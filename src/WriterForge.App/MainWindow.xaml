@@ -1314,7 +1314,7 @@
                         <StackPanel Orientation="Horizontal">
                             <local:MenuButton Label="Render Style" ToolTip="Tree connector style">
                                 <MenuItem Header="Box-Drawing Monospace (├── └── │)" Click="TreeStyle_Click" Tag="box"/>
-                                <MenuItem Header="Clean Vector Elbow Lines" Click="TreeStyle_Click" Tag="vector" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Clean Vector Elbow Lines" Click="TreeStyle_Click" Tag="vector"/>
                             </local:MenuButton>
                             <RibbonButton Label="Move ↑" ToolTip="Move node up" Click="TreeMoveUp_Click"/>
                             <RibbonButton Label="Move ↓" ToolTip="Move node down" Click="TreeMoveDown_Click"/>
@@ -1335,8 +1335,8 @@
                             </local:MenuButton>
                             <RibbonButton Label="❶ Callout" ToolTip="Numbered callout badge on the caret line"
                                           Click="CodeCallout_Click"/>
-                            <RibbonButton Label="# Comment" ToolTip="Aligned comment column in trees — coming soon" IsEnabled="False"/>
-                            <RibbonButton Label="Elide …" ToolTip="Fold lines into an omission marker — coming soon" IsEnabled="False"/>
+                            <RibbonButton Label="# Comment" ToolTip="Aligned comment column in trees" Click="TreeComment_Click"/>
+                            <RibbonButton Label="Elide …" ToolTip="Fold lines into an omission marker" Click="CodeElide_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
@@ -1361,10 +1361,10 @@
                             <local:MenuButton Label="Wrap &amp; Width" ToolTip="Line wrap and print-width options">
                                 <MenuItem Header="No Wrap" Click="CodeWrap_Click" Tag="off"/>
                                 <MenuItem Header="Soft Wrap" Click="CodeWrap_Click" Tag="on"/>
-                                <MenuItem Header="80-Column Ruler Warning" IsEnabled="False" ToolTip="Coming soon"/>
-                                <MenuItem Header="Auto-Scale Font to Fit" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="80-Column Ruler Warning" Click="CodeGuide80_Click"/>
+                                <MenuItem Header="Auto-Scale Font to Fit" Click="CodeAutoFit_Click"/>
                             </local:MenuButton>
-                            <RibbonButton Label="Keep Together" ToolTip="Don't split the block across pages — coming soon" IsEnabled="False"/>
+                            <RibbonButton Label="Keep Together" ToolTip="Don't split the block across pages" Click="KeepTogether_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>

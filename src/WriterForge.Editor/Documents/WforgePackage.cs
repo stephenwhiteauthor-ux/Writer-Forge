@@ -151,6 +151,10 @@ namespace WriterForge.Editor.Documents
         /// <summary>TreeNode forest serialized as JSON.</summary>
         public string NodesJson { get; set; } = "";
         public string Caption { get; set; } = "";
+        /// <summary>box | vector connector style.</summary>
+        public string Style { get; set; } = "box";
+        /// <summary>Block must not split across pages.</summary>
+        public bool KeepTogether { get; set; } = true;
     }
 
     /// <summary>A code listing anchored before a paragraph (AllParagraphs index).</summary>
@@ -173,6 +177,14 @@ namespace WriterForge.Editor.Documents
         public string LineHighlights { get; set; } = "";
         /// <summary>Callout badges "line:number;…".</summary>
         public string Callouts { get; set; } = "";
+        /// <summary>Elided (folded) line content, JSON [{line,text(base64)}].</summary>
+        public string ElisionsJson { get; set; } = "";
+        /// <summary>Block must not split across pages.</summary>
+        public bool KeepTogether { get; set; } = true;
+        /// <summary>Vertical guide column (0 = off).</summary>
+        public int GuideColumn { get; set; }
+        /// <summary>Tint text beyond GuideColumn.</summary>
+        public bool GuideWarn { get; set; }
     }
 
     /// <summary>A NativeMath equation anchored to a paragraph + offset.</summary>

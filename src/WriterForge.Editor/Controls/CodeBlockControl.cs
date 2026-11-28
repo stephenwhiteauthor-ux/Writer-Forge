@@ -22,6 +22,9 @@ namespace WriterForge.Editor.Controls
         private readonly TextEditor _editor;
         private readonly Border _border;
         private readonly LineAnnotator _annotator;
+        private readonly ColumnRuler _ruler;
+        private readonly LineColorizer _lineColorizer;
+        private readonly TmColorizer _tm;
 
         public CodeBlockControl()
         {
@@ -40,8 +43,15 @@ namespace WriterForge.Editor.Controls
                 },
             };
             _annotator = new LineAnnotator(this);
+            _ruler = new ColumnRuler(this);
+            _lineColorizer = new LineColorizer(this);
+            _tm = new TmColorizer(this);
             _editor.TextArea.TextView.BackgroundRenderers.Add(_annotator);
-            _editor.TextChanged += (_, _) => TextChanged?.Invoke(this, EventArgs.Empty);
+            _editor.TextArea.TextView.BackgroundRenderers.Add(_ruler);
+            _editor.TextArea.TextView.LineTransformers.Add(_lineColorizer);
+            _editor.TextArea.TextView.LineTransformers.Add(_tm);
+            _editor.TextChanged += (_, _) => { TextChanged?.Invoke(this, EventArgs.Empty); _tm.Invalidate(); if (_autoFit) ApplyAutoFit(); };
+            _editor.TextArea.TextView.SizeChanged += (_, _) => { if (_autoFit) ApplyAutoFit(); };
             _editor.GotFocus += (_, _) => Focused?.Invoke(this, EventArgs.Empty);
 
             _border = new Border
@@ -101,7 +111,7 @@ namespace WriterForge.Editor.Controls
         public string LanguageId
         {
             get => _language;
-            set { _language = value; ApplyLanguage(value); }
+            set { _language = value; ApplyLanguage(value); _tm?.Invalidate(); }
         }
         private string _language = "csharp";
 
@@ -128,7 +138,7 @@ namespace WriterForge.Editor.Controls
         public string Theme
         {
             get => _theme;
-            set { _theme = value; ApplyTheme(value); }
+            set { _theme = value; ApplyTheme(value); _tm?.Invalidate(); }
         }
         private string _theme = "print-light";
 
@@ -181,6 +191,17 @@ namespace WriterForge.Editor.Controls
             return (first, last);
         }
 
+        /// <summary>Estimated display height for pagination (content-clamped).</summary>
+        public double EstimatedHeight
+        {
+            get
+            {
+                var lineH = _editor.FontSize * 1.35;
+                var chrome = (_caption.Length > 0 ? 20 : 0) + 14;
+                return Math.Clamp(_editor.LineCount * lineH + chrome, 44, 460);
+            }
+        }
+
         /// <summary>Estimated height for layout/export (width is unconstrained).</summary>
         public Size ListingSize
         {
@@ -190,6 +211,29 @@ namespace WriterForge.Editor.Controls
                 var h = Math.Clamp(_editor.LineCount * lineH + 12, 44, 460);
                 return new Size(640, h);
             }
+        }
+
+        private void ApplyAutoFit()
+        {
+            var doc = _editor.Document;
+            var avail = _editor.TextArea.TextView.ActualWidth - (_editor.ShowLineNumbers ? 46 : 8);
+            if (doc is null || avail < 60) return;
+            _baseFontSize = 12;
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            var typeface = new Typeface("Consolas");
+            double maxW = 0;
+            for (var i = 1; i <= doc.LineCount; i++)
+            {
+                var line = doc.GetLineByNumber(i);
+                var t = line is null ? null : doc.GetText(line.Offset, line.Length);
+                if (string.IsNullOrEmpty(t)) continue;
+                var ft = new FormattedText(t, culture, FlowDirection.LeftToRight, typeface, _baseFontSize, Brushes.Black, 1.0);
+                if (ft.Width > maxW) maxW = ft.Width;
+                if (maxW > avail * 4) break; // already tiny; don't scan forever
+            }
+            if (maxW <= 0) { _editor.FontSize = _baseFontSize; return; }
+            var scale = Math.Min(1.0, avail / maxW);
+            _editor.FontSize = Math.Clamp(_baseFontSize * scale, 6, _baseFontSize);
         }
 
         public event EventHandler? TextChanged;
@@ -220,8 +264,29 @@ namespace WriterForge.Editor.Controls
 
         public void FocusEditor() => _editor.Focus();
 
-        /// <summary>Kind: code | terminal | diff | tree (affects default seed + annotations).</summary>
-        public CodeBlockKind Kind { get; set; } = CodeBlockKind.Code;
+        /// <summary>Kind: code | terminal | diff | tree (affects coloring + annotations).</summary>
+        public CodeBlockKind Kind
+        {
+            get => _kind;
+            set { _kind = value; _lineColorizer.Invalidate(); _editor.TextArea.TextView.InvalidateVisual(); }
+        }
+        private CodeBlockKind _kind = CodeBlockKind.Code;
+
+        /// <summary>Show a vertical guide at this column (0 = off).</summary>
+        public int GuideColumn { get; set; }
+        /// <summary>Tint characters beyond GuideColumn (print-width warning).</summary>
+        public bool GuideWarn { get; set; }
+        /// <summary>Block must not split across pages (honored by pagination).</summary>
+        public bool KeepTogether { get; set; } = true;
+
+        /// <summary>Shrink the editor font so the widest line fits the viewport.</summary>
+        public bool AutoFitFont
+        {
+            get => _autoFit;
+            set { _autoFit = value; if (value) ApplyAutoFit(); else _editor.FontSize = _baseFontSize; }
+        }
+        private bool _autoFit;
+        private double _baseFontSize = 12;
 
         /// <summary>Caption text shown above/below the listing (e.g. "Listing 1.1: …"). Empty = none.</summary>
         public string Caption
@@ -294,6 +359,99 @@ namespace WriterForge.Editor.Controls
             _annotator.Invalidate();
         }
 
+        // ---------------- elide / fold lines ----------------
+
+        private sealed record Elision(int MarkerLine, string Text);
+        private readonly List<Elision> _elisions = new();
+
+        /// <summary>
+        /// Collapse the selected lines into a "// ⋯ (N lines omitted)" marker.
+        /// Original text is preserved in _elisions and serialized with the block.
+        /// </summary>
+        public bool ElideSelectedLines()
+        {
+            var (first, last) = SelectedLineRange();
+            var doc = _editor.Document;
+            if (doc is null) return false;
+            var lineCount = doc.LineCount;
+            if (first < 0 || last >= lineCount || first == last && lineCount <= 1) return false;
+            if (first == 0 && last == lineCount - 1) return false; // can't elide everything
+
+            var sb = new System.Text.StringBuilder();
+            for (var i = first; i <= last; i++)
+            {
+                var line = doc.GetLineByNumber(i + 1);
+                sb.Append(line is null ? "" : doc.GetText(line.Offset, line.Length));
+                if (i < last) sb.Append('\n');
+            }
+            var hidden = sb.ToString();
+            var count = last - first + 1;
+            var marker = Kind == CodeBlockKind.Terminal ? $"… ({count} lines omitted)" : $"// ⋯ ({count} lines omitted)";
+
+            var startOffset = doc.GetLineByNumber(first + 1)?.Offset ?? 0;
+            var endLine = doc.GetLineByNumber(last + 1);
+            var endOffset = endLine is null ? doc.TextLength : endLine.Offset + endLine.TotalLength;
+            // include the newline after the last elided line so the marker takes its place
+            if (endOffset < doc.TextLength && doc.Text[endOffset] == '\r') endOffset++;
+            if (endOffset < doc.TextLength && doc.Text[endOffset] == '\n') endOffset++;
+
+            _editor.Text = _editor.Text.Remove(startOffset, endOffset - startOffset).Insert(startOffset, marker + "\n");
+            var markerLine = doc.GetLineByOffset(startOffset).LineNumber - 1;
+            _elisions.Add(new Elision(markerLine, hidden));
+            _elisions.Sort((a, b) => a.MarkerLine.CompareTo(b.MarkerLine));
+            return true;
+        }
+
+        /// <summary>Full text with elided content restored (for raw copy/export).</summary>
+        public string FullText
+        {
+            get
+            {
+                if (_elisions.Count == 0) return Text;
+                var lines = Text.Replace("\r\n", "\n").Split('\n').ToList();
+                // rebuild by walking markers: elision text replaces its marker line
+                var result = new System.Text.StringBuilder();
+                var elisionsByLine = _elisions.ToDictionary(e => e.MarkerLine);
+                for (var i = 0; i < lines.Count; i++)
+                {
+                    if (elisionsByLine.TryGetValue(i, out var e))
+                        result.Append(e.Text);
+                    else
+                        result.Append(lines[i]);
+                    result.Append('\n');
+                }
+                return result.ToString().TrimEnd('\n');
+            }
+        }
+
+        /// <summary>Serialized elisions "line|base64text;…".</summary>
+        public string ElisionsJson
+        {
+            get
+            {
+                if (_elisions.Count == 0) return "";
+                var arr = _elisions.Select(e => new { line = e.MarkerLine, text = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(e.Text)) });
+                return System.Text.Json.JsonSerializer.Serialize(arr);
+            }
+        }
+
+        public void RestoreElisions(string? json)
+        {
+            _elisions.Clear();
+            if (string.IsNullOrEmpty(json)) return;
+            try
+            {
+                var arr = System.Text.Json.JsonSerializer.Deserialize<List<ElisionDto>>(json);
+                if (arr is null) return;
+                foreach (var d in arr)
+                    _elisions.Add(new Elision(d.Line, System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(d.Text))));
+                _elisions.Sort((a, b) => a.MarkerLine.CompareTo(b.MarkerLine));
+            }
+            catch { }
+        }
+
+        private sealed class ElisionDto { public int Line { get; set; } public string Text { get; set; } = ""; }
+
         // ---------------- background renderer ----------------
 
         private sealed class LineAnnotator : IBackgroundRenderer
@@ -345,6 +503,198 @@ namespace WriterForge.Editor.Controls
             }
 
             public void Invalidate() => _owner._editor.TextArea.TextView.InvalidateVisual();
+        }
+
+        /// <summary>Vertical guide at GuideColumn; optionally tints text past it.</summary>
+        private sealed class ColumnRuler : IBackgroundRenderer
+        {
+            private readonly CodeBlockControl _owner;
+            public ColumnRuler(CodeBlockControl owner) => _owner = owner;
+
+            public KnownLayer Layer => KnownLayer.Background;
+
+            public void Draw(TextView textView, DrawingContext dc)
+            {
+                if (_owner.GuideColumn <= 0 || textView.VisualLines.Count == 0) return;
+                var col = _owner.GuideColumn;
+                // find x of the guide column via the first visual line long enough
+                double? x = null;
+                foreach (var vl in textView.VisualLines)
+                {
+                    if (vl.VisualLength <= col) continue;
+                    var rects = BackgroundGeometryBuilder.GetRectsFromVisualSegment(textView, vl,
+                        col, Math.Min(col + 1, vl.VisualLength)).ToList();
+                    if (rects.Count == 0) continue;
+                    x = rects[0].Left;
+                    break;
+                }
+                if (x is null)
+                {
+                    // estimate from the per-character advance of the first usable visual line
+                    foreach (var vl in textView.VisualLines)
+                    {
+                        if (vl.VisualLength < 2) continue;
+                        var r0 = BackgroundGeometryBuilder.GetRectsFromVisualSegment(textView, vl, 0, 1).ToList();
+                        var r1 = BackgroundGeometryBuilder.GetRectsFromVisualSegment(textView, vl, 1, 2).ToList();
+                        if (r0.Count > 0 && r1.Count > 0 && r1[0].Left > r0[0].Left)
+                        {
+                            x = r0[0].Left + (r1[0].Left - r0[0].Left) * col;
+                            break;
+                        }
+                    }
+                }
+                if (x is null) return;
+                var pen = new Pen(new SolidColorBrush(Color.FromArgb(0x66, 0x88, 0x88, 0x88)), 1)
+                { DashStyle = DashStyles.Dash };
+                dc.DrawLine(pen, new Point(x.Value, 0), new Point(x.Value, textView.ActualHeight));
+
+                if (_owner.GuideWarn)
+                {
+                    var warnBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xE0, 0x20, 0x20));
+                    foreach (var vl in textView.VisualLines)
+                    {
+                        if (vl.VisualLength <= col) continue;
+                        var rects = BackgroundGeometryBuilder.GetRectsFromVisualSegment(textView, vl,
+                            col, vl.VisualLength).ToList();
+                        foreach (var r in rects) dc.DrawRectangle(warnBrush, null, r);
+                    }
+                }
+            }
+
+            public void Invalidate() => _owner._editor.TextArea.TextView.InvalidateVisual();
+        }
+
+        /// <summary>
+        /// TextMateSharp grammar colorizer for plain code blocks. Tokenizes the
+        /// whole document (threading state across lines) and caches per-line
+        /// colored spans; diff/terminal kinds keep the custom LineColorizer.
+        /// </summary>
+        private sealed class TmColorizer : DocumentColorizingTransformer
+        {
+            private readonly CodeBlockControl _owner;
+            private bool _dirty = true;
+            private Dictionary<int, List<(int Start, int Len, Brush Brush)>>? _spans;
+            private TextMateSharp.Grammars.IGrammar? _grammar;
+            private TextMateSharp.Themes.Theme? _theme;
+            private string _lang = "";
+            private string _themeKey = "";
+            private static readonly Dictionary<string, Brush?> BrushCache = new(StringComparer.OrdinalIgnoreCase);
+
+            public TmColorizer(CodeBlockControl owner) => _owner = owner;
+            public void Invalidate() => _dirty = true;
+
+            protected override void ColorizeLine(DocumentLine line)
+            {
+                if (_owner.Kind != CodeBlockKind.Code) return;
+                EnsureTokenized();
+                if (_spans is null || !_spans.TryGetValue(line.LineNumber, out var spans)) return;
+                foreach (var s in spans)
+                {
+                    var st = s.Start; var len = s.Len; var brush = s.Brush;
+                    ChangeLinePart(line.Offset + st, len, el => el.TextRunProperties.SetForegroundBrush(brush));
+                }
+            }
+
+            private void EnsureTokenized()
+            {
+                if (!_dirty) return;
+                _dirty = false;
+                _spans = null;
+                var doc = _owner._editor.Document;
+                if (doc is null || doc.LineCount > 5000) return;
+                var lang = _owner.LanguageId;
+                var themeKey = _owner.Theme;
+                if (lang != _lang || themeKey != _themeKey)
+                {
+                    _lang = lang; _themeKey = themeKey;
+                    _grammar = null; _theme = null;
+                }
+                _grammar ??= Services.TextMateHighlighting.GetGrammar(lang);
+                _theme ??= Services.TextMateHighlighting.GetTheme(themeKey);
+                if (_grammar is null || _theme is null) return;
+
+                var lines = new List<string>(doc.LineCount);
+                for (var i = 1; i <= doc.LineCount; i++)
+                {
+                    var l = doc.GetLineByNumber(i);
+                    lines.Add(l is null ? "" : doc.GetText(l.Offset, l.Length));
+                }
+                var raw = Services.TextMateHighlighting.Tokenize(_grammar, _theme, lines);
+                if (raw is null) return;
+                _spans = new Dictionary<int, List<(int, int, Brush)>>(raw.Count);
+                for (var i = 0; i < raw.Count; i++)
+                {
+                    var list = new List<(int, int, Brush)>();
+                    foreach (var (st, len, color) in raw[i])
+                    {
+                        var brush = BrushFor(color);
+                        if (brush is not null) list.Add((st, len, brush));
+                    }
+                    _spans[i + 1] = list;
+                }
+            }
+
+            private static Brush? BrushFor(string color)
+            {
+                if (BrushCache.TryGetValue(color, out var cached)) return cached;
+                Brush? b = null;
+                try { b = (Brush)new BrushConverter().ConvertFromString(color); }
+                catch { }
+                BrushCache[color] = b;
+                return b;
+            }
+        }
+
+        /// <summary>
+        /// Line colorizer for diff (+/-/@@) and terminal (prompt) styles.
+        /// Colors whole diff lines; colors only the prompt prefix on terminal lines.
+        /// </summary>
+        private sealed class LineColorizer : DocumentColorizingTransformer
+        {
+            private readonly CodeBlockControl _owner;
+
+            public LineColorizer(CodeBlockControl owner) => _owner = owner;
+            public void Invalidate() { }
+
+            protected override void ColorizeLine(DocumentLine line)
+            {
+                if (_owner.Kind is not (CodeBlockKind.Diff or CodeBlockKind.Terminal)) return;
+                var doc = _owner._editor.Document;
+                var text = doc?.GetText(line.Offset, line.Length) ?? "";
+                if (string.IsNullOrEmpty(text)) return;
+
+                if (_owner.Kind == CodeBlockKind.Diff)
+                {
+                    var c = text[0] switch
+                    {
+                        '+' when text.StartsWith("+++") => Color.FromRgb(0x88, 0x88, 0x88),
+                        '+' => Color.FromRgb(0x00, 0x96, 0x00),
+                        '-' when text.StartsWith("---") => Color.FromRgb(0x88, 0x88, 0x88),
+                        '-' => Color.FromRgb(0xD0, 0x00, 0x00),
+                        '@' => Color.FromRgb(0x20, 0x60, 0xC0),
+                        _ => Color.FromRgb(0x60, 0x60, 0x60),
+                    };
+                    ChangeLinePart(line.Offset, line.Length, el =>
+                        el.TextRunProperties.SetForegroundBrush(new SolidColorBrush(c)));
+                }
+                else // terminal: color the prompt prefix
+                {
+                    var promptLen = PromptLength(text);
+                    if (promptLen == 0) return;
+                    ChangeLinePart(line.Offset, promptLen, el =>
+                        el.TextRunProperties.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(0x1E, 0x8E, 0x3E))));
+                }
+            }
+
+            private static int PromptLength(string s)
+            {
+                if (s.StartsWith(">>> ")) return 4;
+                if (s.StartsWith("$ ")) return 2;
+                // PS C:\path> or PS C:\> style
+                var idx = s.IndexOf('>');
+                if (idx > 0 && s.StartsWith("PS ", StringComparison.Ordinal)) return idx + 1;
+                return 0;
+            }
         }
     }
 }

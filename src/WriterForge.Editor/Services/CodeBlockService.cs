@@ -62,6 +62,10 @@ namespace WriterForge.Editor.Services
                 CaptionBelow = c.CaptionBelow,
                 LineHighlights = Flat(c.LineHighlights),
                 Callouts = Flat(c.Callouts),
+                ElisionsJson = c.ElisionsJson,
+                KeepTogether = c.KeepTogether,
+                GuideColumn = c.GuideColumn,
+                GuideWarn = c.GuideWarn,
             };
         }
 
@@ -87,6 +91,10 @@ namespace WriterForge.Editor.Services
                     CaptionBelow = rec.CaptionBelow,
                 };
                 code.RestoreAnnotations(ParseFlat(rec.LineHighlights), ParseFlat(rec.Callouts));
+                code.KeepTogether = rec.KeepTogether;
+                code.GuideColumn = rec.GuideColumn;
+                code.GuideWarn = rec.GuideWarn;
+                code.RestoreElisions(rec.ElisionsJson);
 
                 var container = new BlockUIContainer(code);
                 if (rec.BeforeParagraph < paragraphs.Count)

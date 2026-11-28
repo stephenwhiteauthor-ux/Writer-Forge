@@ -207,7 +207,7 @@ namespace WriterForge.Editor.Services
             }
 
             bool PageHasContent(PageModel? p) =>
-                p is not null && (p.Lines.Count > 0 || p.Tables.Count > 0);
+                p is not null && (p.Lines.Count > 0 || p.Tables.Count > 0 || p.UiBlocks.Count > 0);
 
             foreach (var block in BlockTree.FlowBlocks(document))
             {
@@ -243,6 +243,30 @@ namespace WriterForge.Editor.Services
 
                 // Tables are atomic: they move whole to the next page/column
                 // rather than split (a table taller than a page overflows — rare).
+                // Atomic UI blocks (code listings, directory trees): never split,
+                // which also satisfies keep-together — they move whole to the
+                // next page/column like tables.
+                if (block is BlockUIContainer buc)
+                {
+                    var height = buc.Child switch
+                    {
+                        Controls.CodeBlockControl c => c.EstimatedHeight,
+                        Controls.DirectoryTreeControl t => t.EstimatedHeight,
+                        _ => 120.0,
+                    };
+                    height = Math.Min(height, spec.Height > 0 ? spec.Height * 0.9 : height);
+                    if (PageHasContent(page) &&
+                        y + height > page!.ContentHeight - reservedHeight(page.Index))
+                    {
+                        page = null;
+                        y = 0;
+                    }
+                    page ??= NewPage();
+                    page.UiBlocks.Add(new UiBlockPlacement { Container = buc, Top = y, Height = height });
+                    y += height + 6;
+                    continue;
+                }
+
                 if (block is Table table)
                 {
                     var tm = measureFor(spec.MeasureWidth).ByTable.TryGetValue(table, out var t)
