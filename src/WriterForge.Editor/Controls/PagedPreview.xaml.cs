@@ -67,6 +67,25 @@ namespace WriterForge.Editor.Controls
         /// <summary>Print/PDF mode: no screen affordances (shadow, gray border, page gaps).</summary>
         public bool PrintMode { get; set; }
 
+        /// <summary>Side-to-side page movement: sheets flow horizontally, wheel scrolls sideways.</summary>
+        public bool SidewaysPaging
+        {
+            get => _sideways;
+            set
+            {
+                _sideways = value;
+                PagesPanel.Orientation = value ? Orientation.Horizontal : Orientation.Vertical;
+            }
+        }
+        private bool _sideways;
+
+        private void PageScroll_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (!_sideways) return;
+            PageScroll.ScrollToHorizontalOffset(PageScroll.HorizontalOffset + e.Delta);
+            e.Handled = true;
+        }
+
         /// <summary>The rendered sheet visuals, in page order (for print/PDF export).</summary>
         internal IEnumerable<UIElement> SheetElements => PagesPanel.Children.Cast<UIElement>();
 

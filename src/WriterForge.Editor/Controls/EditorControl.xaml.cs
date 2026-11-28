@@ -367,6 +367,63 @@ namespace WriterForge.Editor.Controls
 
         public bool IsOutlineView => _outlineView;
 
+        private bool _webView;
+
+        /// <summary>
+        /// Web layout: continuous text at a modest inset, no page chrome —
+        /// an approximation of how the document would flow in a browser.
+        /// </summary>
+        public void SetWebLayout(bool on)
+        {
+            if (_webView == on) return;
+            _webView = on;
+            Document.Padding = on ? new Thickness(24) : new Thickness(48, 24, 48, 24);
+            if (on)
+            {
+                SetOutlineView(false);
+                SetPageView(false);
+            }
+            else if (!_pageView && !_outlineView)
+            {
+                Document.Visibility = Visibility.Visible;
+            }
+        }
+
+        public bool IsWebLayout => _webView;
+
+        /// <summary>Focus mode: hide the editor's own status bar.</summary>
+        public void SetFocusMode(bool on) =>
+            EditorStatusBar.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+
+        /// <summary>Side-to-side page movement in Print Layout.</summary>
+        public void SetSidewaysPaging(bool on)
+        {
+            PagePreview.SidewaysPaging = on;
+            if (_pageView) PagePreview.InvalidateVisual();
+        }
+
+        /// <summary>Zoom to fit a named region of the page (or percentage).</summary>
+        public void ZoomToFit(string mode)
+        {
+            var docW = Document.Document.PageWidth > 0 ? Document.Document.PageWidth : 816;
+            var docH = Document.Document.PageHeight > 0 ? Document.Document.PageHeight : 1056;
+            var pad = Document.Document.PagePadding;
+            var availW = EditorHost.ActualWidth;
+            var availH = EditorHost.ActualHeight;
+            if (availW <= 0 || availH <= 0) return;
+
+            var z = mode switch
+            {
+                "pageWidth" => availW / docW,
+                "textWidth" => availW / Math.Max(1, docW - pad.Left - pad.Right),
+                "wholePage" => Math.Min(availW / docW, availH / docH),
+                "onePage" => availH / docH,
+                "twoPages" => availW / (docW * 2 + 28),
+                _ => 1.0,
+            };
+            SetZoom(z);
+        }
+
         // ---------- Formatting marks (show/hide ¶) ----------
 
         /// <summary>True when formatting marks (¶ · →) are overlaid on the draft view.</summary>
@@ -1591,7 +1648,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Set editing-view zoom (0.5–3.0). Text reflows at the new width.</summary>
         public void SetZoom(double zoom)
         {
-            _zoom = Math.Clamp(zoom, 0.5, 3.0);
+            _zoom = Math.Clamp(zoom, 0.1, 5.0);
             ApplyZoom();
         }
 

@@ -5,9 +5,10 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="800">
-    <ScrollViewer HorizontalScrollBarVisibility="Auto"
+    <ScrollViewer x:Name="PageScroll" HorizontalScrollBarVisibility="Auto"
                   VerticalScrollBarVisibility="Auto"
-                  Background="#FF5A5A5A">
+                  Background="#FF5A5A5A"
+                  PreviewMouseWheel="PageScroll_PreviewMouseWheel">
         <StackPanel x:Name="PagesPanel" Margin="24"/>
     </ScrollViewer>
 </UserControl>

@@ -58,6 +58,9 @@ public partial class MainWindow : RibbonWindow
             MainRibbon.SelectedItem = HomeTab;
             _backstageArmed = true;
         };
+        PreviewKeyDown += Window_PreviewKeyDown;
+        PreviewMouseMove += Window_PreviewMouseMove;
+        Activated += (_, _) => PopulateSwitchWindows();
 
         _autosaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _autosaveTimer.Tick += Autosave_Tick;
@@ -1137,17 +1140,11 @@ public partial class MainWindow : RibbonWindow
         PrintLayoutToggle.IsChecked = false;
         ReadModeToggle.IsChecked = false;
         OutlineToggle.IsChecked = false;
+        WebLayoutToggle.IsChecked = false;
         MainRibbon.Visibility = Visibility.Visible;
         Editor.SetPageView(false);
         Editor.SetOutlineView(false);
-    }
-
-    private void ZoomBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_syncingRibbon || Editor is null) return;
-        if (ZoomBox.SelectedItem is ComboBoxItem { Tag: string tag } &&
-            double.TryParse(tag, NumberStyles.Float, CultureInfo.InvariantCulture, out var z))
-            Editor.SetZoom(z);
+        Editor.SetWebLayout(false);
     }
 
     private void PrintLayoutToggle_Click(object sender, RoutedEventArgs e)
@@ -1157,7 +1154,9 @@ public partial class MainWindow : RibbonWindow
         {
             DraftToggle.IsChecked = false;
             OutlineToggle.IsChecked = false;
+            WebLayoutToggle.IsChecked = false;
             Editor.SetOutlineView(false);
+            Editor.SetWebLayout(false);
         }
         Editor.SetPageView(on);
         if (!on && ReadModeToggle.IsChecked == true)
@@ -1175,7 +1174,9 @@ public partial class MainWindow : RibbonWindow
         {
             DraftToggle.IsChecked = false;
             OutlineToggle.IsChecked = false;
+            WebLayoutToggle.IsChecked = false;
             Editor.SetOutlineView(false);
+            Editor.SetWebLayout(false);
         }
         Editor.SetPageView(on);
         PrintLayoutToggle.IsChecked = on;
@@ -1189,8 +1190,10 @@ public partial class MainWindow : RibbonWindow
             DraftToggle.IsChecked = false;
             PrintLayoutToggle.IsChecked = false;
             ReadModeToggle.IsChecked = false;
+            WebLayoutToggle.IsChecked = false;
             MainRibbon.Visibility = Visibility.Visible;
             Editor.SetPageView(false);
+            Editor.SetWebLayout(false);
         }
         Editor.SetOutlineView(on);
     }
@@ -1203,6 +1206,166 @@ public partial class MainWindow : RibbonWindow
 
     private void GridlinesToggle_Click(object sender, RoutedEventArgs e) =>
         Editor.SetGridlines(GridCheck.IsChecked == true);
+
+    // ---------- View tab: web layout, immersive, page movement, zoom, window ----------
+
+    private void WebLayoutToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var on = WebLayoutToggle.IsChecked == true;
+        if (on)
+        {
+            DraftToggle.IsChecked = false;
+            PrintLayoutToggle.IsChecked = false;
+            ReadModeToggle.IsChecked = false;
+            OutlineToggle.IsChecked = false;
+            Editor.SetPageView(false);
+            Editor.SetOutlineView(false);
+        }
+        Editor.SetWebLayout(on);
+    }
+
+    private void ImmersiveReader_Click(object sender, RoutedEventArgs e)
+    {
+        if (Editor.DocumentSurface.Document is { } doc)
+            new ImmersiveReaderWindow(doc) { Owner = this }.Show();
+    }
+
+    private void VerticalToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (VerticalToggle.IsChecked == true) SideToggle.IsChecked = false;
+        Editor.SetSidewaysPaging(false);
+    }
+
+    private void SideToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var on = SideToggle.IsChecked == true;
+        if (on) VerticalToggle.IsChecked = false;
+        Editor.SetSidewaysPaging(on);
+    }
+
+    private void ZoomPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string tag } &&
+            double.TryParse(tag, System.Globalization.NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var z))
+            Editor.SetZoom(z);
+    }
+
+    private void ZoomFit_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string mode }) Editor.ZoomToFit(mode);
+    }
+
+    private void ZoomCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new ZoomWindow(Editor.Zoom) { Owner = this };
+        if (dlg.ShowDialog() == true)
+        {
+            if (dlg.FitMode is { } mode) Editor.ZoomToFit(mode);
+            else Editor.SetZoom(dlg.Percent);
+        }
+    }
+
+    private void Zoom100_Click(object sender, RoutedEventArgs e) => Editor.SetZoom(1.0);
+    private void OnePage_Click(object sender, RoutedEventArgs e) => Editor.ZoomToFit("onePage");
+    private void TwoPages_Click(object sender, RoutedEventArgs e) => Editor.ZoomToFit("twoPages");
+    private void PageWidth_Click(object sender, RoutedEventArgs e) => Editor.ZoomToFit("pageWidth");
+
+    // ---------- Focus mode ----------
+
+    private bool _focusMode;
+    private DispatcherTimer? _focusPeekTimer;
+
+    private void FocusToggle_Click(object sender, RoutedEventArgs e) =>
+        SetFocusMode(FocusToggle.IsChecked == true);
+
+    private void SetFocusMode(bool on)
+    {
+        _focusMode = on;
+        FocusToggle.IsChecked = on;
+        MainRibbon.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        Editor.SetFocusMode(on);
+        Background = on
+            ? new SolidColorBrush(Color.FromRgb(0x2B, 0x2B, 0x2B))
+            : SystemColors.WindowBrush;
+    }
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && _focusMode)
+        {
+            SetFocusMode(false);
+            e.Handled = true;
+        }
+    }
+
+    private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_focusMode) return;
+        if (e.GetPosition(this).Y < 6)
+        {
+            // Peek: reveal the ribbon briefly while the pointer hugs the top edge.
+            MainRibbon.Visibility = Visibility.Visible;
+            _focusPeekTimer?.Stop();
+            _focusPeekTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+            _focusPeekTimer.Tick -= FocusPeekTimer_Tick;
+            _focusPeekTimer.Tick += FocusPeekTimer_Tick;
+            _focusPeekTimer.Start();
+        }
+    }
+
+    private void FocusPeekTimer_Tick(object? sender, EventArgs e)
+    {
+        _focusPeekTimer?.Stop();
+        if (_focusMode) MainRibbon.Visibility = Visibility.Collapsed;
+    }
+
+    // ---------- Window group ----------
+
+    public void LoadInitialDocument(string? path)
+    {
+        _filePath = path;
+        if (path is not null && File.Exists(path)) Editor.LoadDocument(path);
+        UpdateTitle();
+    }
+
+    private void NewWindow_Click(object sender, RoutedEventArgs e)
+    {
+        var w = new MainWindow();
+        w.LoadInitialDocument(_filePath);
+        w.Show();
+    }
+
+    private void ArrangeAll_Click(object sender, RoutedEventArgs e)
+    {
+        var windows = Application.Current.Windows.OfType<MainWindow>().ToList();
+        var offset = 0;
+        foreach (var w in windows)
+        {
+            w.WindowStartupLocation = WindowStartupLocation.Manual;
+            w.Left = 40 + offset;
+            w.Top = 40 + offset;
+            w.Width = Math.Max(640, (SystemParameters.WorkArea.Width - 120) / Math.Max(1, windows.Count) - offset);
+            w.Height = SystemParameters.WorkArea.Height - 120;
+            offset += 28;
+        }
+    }
+
+    private void PopulateSwitchWindows()
+    {
+        SwitchWindowsMenu.Items.Clear();
+        var windows = Application.Current.Windows.OfType<MainWindow>().ToList();
+        foreach (var w in windows)
+        {
+            var item = new MenuItem
+            {
+                Header = $"{w.Title.Replace(" — WriterForge", "")}   {(ReferenceEquals(w, this) ? "✓" : "")}",
+                Tag = w,
+            };
+            item.Click += (_, _) => { w.Activate(); };
+            SwitchWindowsMenu.Items.Add(item);
+        }
+    }
 
     private void InsertFootnote_Click(object sender, RoutedEventArgs e) => Editor.InsertFootnote();
     private void InsertEndnote_Click(object sender, RoutedEventArgs e) => Editor.InsertFootnote(endnote: true);

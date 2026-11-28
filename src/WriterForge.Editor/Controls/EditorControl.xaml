@@ -182,7 +182,7 @@
                    IsHitTestVisible="False"/>
 
         <!-- Status bar -->
-        <StatusBar Grid.Row="1">
+        <StatusBar x:Name="EditorStatusBar" Grid.Row="1">
             <StatusBarItem>
                 <TextBlock x:Name="StatusText" Text="Words: 0"/>
             </StatusBarItem>
