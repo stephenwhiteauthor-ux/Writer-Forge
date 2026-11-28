@@ -49,6 +49,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -709,7 +710,7 @@
                                           Click="MathPasteFormula_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <local:MenuButton Label="Formula Bar" ToolTip="Docked fx bar — coming soon" IsEnabled="False"/>
+                            <local:MenuButton x:Name="FxBarToggle" Label="Formula Bar" ToolTip="Show/hide the docked fx formula bar" IsChecked="True" Click="FxBarToggle_Click"/>
                             <local:MenuButton Label="Input Syntax" ToolTip="Math input syntax">
                                 <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
                                 <MenuItem Header="AsciiMath (Zero-Backslash)" Click="MathSyntax_Click" Tag="ascii"/>
@@ -1386,7 +1387,22 @@
             </RibbonTab>
         </Ribbon>
 
-        <editor:EditorControl Grid.Row="1" x:Name="Editor"/>
+        <!-- fx formula bar: live LaTeX view/edit of the active inline equation -->
+        <Border Grid.Row="1" x:Name="FormulaBar" Background="#FFF7F7F7"
+                BorderBrush="#FFD0D0D0" BorderThickness="0,0,0,1" Padding="8,3">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="fx" FontStyle="Italic" FontWeight="SemiBold"
+                           Foreground="#FF555555" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="FxInput" MinWidth="120" VerticalAlignment="Center"
+                         ToolTip="LaTeX source of the selected equation — press Enter to apply"
+                         TextChanged="FxInput_TextChanged" KeyDown="FxInput_KeyDown"
+                         LostFocus="FxInput_LostFocus"/>
+                <TextBlock x:Name="FxHint" Text="  click an equation to edit its LaTeX"
+                           Foreground="#FF999999" VerticalAlignment="Center" FontSize="11"/>
+            </StackPanel>
+        </Border>
+
+        <editor:EditorControl Grid.Row="2" x:Name="Editor"/>
 
         <!-- Word-style backstage: covers ribbon + editor when File tab is chosen -->
         <Border x:Name="BackstagePanel" Grid.Row="0" Grid.RowSpan="2"

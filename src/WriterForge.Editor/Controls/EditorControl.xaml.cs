@@ -3420,12 +3420,27 @@ namespace WriterForge.Editor.Controls
 
         private MathEditorControl? _activeMath;
 
+        /// <summary>The inline equation the user last clicked, if any.</summary>
+        public MathEditorControl? ActiveMath => _activeMath;
+
+        /// <summary>Raised when the active inline equation changes (null when focus leaves math).</summary>
+        public event EventHandler<MathEditorControl?>? ActiveMathChanged;
+
+        private void SetActiveMath(MathEditorControl? m)
+        {
+            if (ReferenceEquals(_activeMath, m)) return;
+            if (_activeMath is not null) _activeMath.ExitEquationRequested -= OnMathExitRequested;
+            _activeMath = m;
+            if (m is not null) m.ExitEquationRequested += OnMathExitRequested;
+            ActiveMathChanged?.Invoke(this, m);
+        }
+
         private void EditorControl_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             var m = MathControlAt(e.OriginalSource);
             if (m is null)
             {
-                _activeMath = null;
+                SetActiveMath(null);
                 return;
             }
             if (ReferenceEquals(m, _mathSkipTarget)) _mathSkipTarget = null;
@@ -3434,12 +3449,7 @@ namespace WriterForge.Editor.Controls
                 EditMathEquation(m);
                 return;
             }
-            if (_activeMath != m)
-            {
-                if (_activeMath is not null) _activeMath.ExitEquationRequested -= OnMathExitRequested;
-                _activeMath = m;
-                m.ExitEquationRequested += OnMathExitRequested;
-            }
+            SetActiveMath(m);
             m.Activate();
         }
 
@@ -3448,7 +3458,7 @@ namespace WriterForge.Editor.Controls
             if (sender is MathEditorControl m)
             {
                 m.ExitEquationRequested -= OnMathExitRequested;
-                if (_activeMath == m) _activeMath = null;
+                if (_activeMath == m) SetActiveMath(null);
             }
         }
 
