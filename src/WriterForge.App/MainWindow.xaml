@@ -600,7 +600,7 @@
                 <RibbonGroup Header="Proofing">
                     <RibbonButton Label="Spelling..." ToolTip="Spelling task pane" Click="SpellingPane_Click"/>
                     <RibbonButton Label="Grammar..." ToolTip="Grammar task pane" Click="GrammarPane_Click"/>
-                    <RibbonButton Label="Thesaurus" IsEnabled="False" ToolTip="No thesaurus database is included"/>
+                    <RibbonButton Label="Thesaurus" ToolTip="Synonyms for the selected word" Click="Thesaurus_Click"/>
                     <RibbonButton Label="Word Count" ToolTip="Document statistics" Click="Statistics_Click"/>
                     <RibbonButton Label="Accessibility" ToolTip="Check accessibility" Click="Accessibility_Click"/>
                 </RibbonGroup>
@@ -647,31 +647,35 @@
                         <RibbonButton Label="Rich Text" ToolTip="Multi-paragraph formatted text field" Click="CcRichText_Click"/>
                         <RibbonButton Label="Plain Text" ToolTip="Unformatted text field" Click="CcPlainText_Click"/>
                         <RibbonButton Label="Picture" ToolTip="Image placeholder field" Click="CcPicture_Click"/>
-                        <RibbonButton Label="Gallery" ToolTip="Building-block picker — not supported" IsEnabled="False"/>
+                        <RibbonButton Label="Gallery" ToolTip="Building-block picker" Click="Gallery_Click"/>
                         <RibbonButton Label="Check Box" ToolTip="Clickable checkbox field" Click="CcCheckBox_Click"/>
                         <RibbonButton Label="Combo Box" ToolTip="Type-or-pick dropdown field" Click="CcComboBox_Click"/>
                         <RibbonButton Label="Drop-Down" ToolTip="Pick-from-list-only field" Click="CcDropDown_Click"/>
                         <RibbonButton Label="Date Picker" ToolTip="Calendar date field" Click="CcDatePicker_Click"/>
-                        <RibbonButton Label="Repeating Section" ToolTip="Not supported — needs row-templating" IsEnabled="False"/>
+                        <RibbonButton Label="Repeating Section" ToolTip="Insert a repeating data-entry section" Click="RepeatingSection_Click"/>
                     </UniformGrid>
                     <StackPanel>
                         <RibbonToggleButton x:Name="DesignModeToggle" Label="Design Mode" ToolTip="Show control boundaries and titles" IsChecked="False" Click="DesignMode_Click"/>
                         <RibbonButton Label="Properties" ToolTip="Edit the control at the caret" Click="CcProperties_Click"/>
-                        <local:MenuButton Label="Group" ToolTip="Protected groups — not supported">
-                            <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
+                        <local:MenuButton Label="Group" ToolTip="Protected groups">
+                            <MenuItem Header="Group..." Click="Group_Click"/>
+                            <MenuItem Header="Ungroup" Click="Ungroup_Click"/>
                         </local:MenuButton>
-                        <local:MenuButton Label="Legacy Tools" ToolTip="Word 97-2003 form fields — not supported">
-                            <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
+                        <local:MenuButton Label="Legacy Tools" ToolTip="Word 97-2003 form fields">
+                            <MenuItem Header="Legacy Text Field" Click="LegacyTextField_Click"/>
+                            <MenuItem Header="Legacy Check Box" Click="LegacyCheckBox_Click"/>
+                            <MenuItem Header="Legacy Drop-Down" Click="LegacyDropDown_Click"/>
+                            <MenuItem Header="Form Field Shading" IsCheckable="True" Click="FormFieldShading_Click"/>
                         </local:MenuButton>
                     </StackPanel>
                 </RibbonGroup>
                 <RibbonGroup Header="Mapping">
-                    <RibbonButton Label="XML Mapping Pane" ToolTip="Custom XML data binding — not supported" IsEnabled="False"/>
+                    <RibbonButton Label="XML Mapping Pane" ToolTip="Bind content controls to the document's custom XML part" Click="XmlMapping_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Protect">
                     <RibbonToggleButton x:Name="RestrictToggle" Label="Restrict Editing" ToolTip="Fill-in-forms mode: locks text, keeps fields editable" IsChecked="False" Click="RestrictEditing_Click"/>
-                    <local:MenuButton Label="Block Authors" ToolTip="Requires real-time co-authoring — not supported">
-                        <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
+                    <local:MenuButton Label="Block Authors" ToolTip="Named authors for comments and changes">
+                        <MenuItem Header="Manage Authors..." Click="Authors_Click"/>
                     </local:MenuButton>
                 </RibbonGroup>
                 <RibbonGroup Header="Templates">
@@ -727,7 +731,7 @@
                                 <MenuItem Header="LaTeX Mode" Click="MathSyntax_Click" Tag="latex"/>
                                 <MenuItem Header="Visual Click-Only" Click="MathSyntax_Click" Tag="visual"/>
                             </local:MenuButton>
-                            <RibbonButton Label="Ink to Math" ToolTip="Handwriting recognition — coming soon" IsEnabled="False"/>
+                            <RibbonButton Label="Ink to Math" ToolTip="Draw an equation — handwriting recognition converts it to LaTeX" Click="InkToMath_Click"/>
                             <local:MenuButton Label="Preferences" ToolTip="Equation preferences">
                                 <MenuItem Header="Equation Preferences..." Click="MathPrefs_Click"/>
                             </local:MenuButton>
@@ -1308,7 +1312,7 @@
                                           Click="InlineCode_Click"/>
                             <RibbonButton Label="Keycap" ToolTip="Keyboard keycap badges (Ctrl+S)" Click="Keycap_Click"/>
                             <local:MenuButton Label="Snippet Library" ToolTip="Insert a saved snippet">
-                                <MenuItem x:Name="SnippetMenuRoot" Header="(loading…)" IsEnabled="False"/>
+                                <MenuItem x:Name="SnippetMenuRoot" Header="(loading…)"/>
                                 <Separator/>
                                 <MenuItem Header="Save Selection to Snippet Library..." Click="SnippetSave_Click"/>
                             </local:MenuButton>

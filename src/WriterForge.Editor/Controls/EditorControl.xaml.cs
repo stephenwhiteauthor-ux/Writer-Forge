@@ -2805,6 +2805,78 @@ namespace WriterForge.Editor.Controls
             InsertInlineAtCaret(new InlineUIContainer(el));
         }
 
+        /// <summary>Assign the caret's content control to a protected group.</summary>
+        public bool GroupCaretControl(string groupName)
+        {
+            var root = ContentControlAtCaret();
+            var props = root is null ? null : ControlProps.Get(root);
+            if (props is null) return false;
+            props.Group = groupName.Trim();
+            MarkDirty();
+            return true;
+        }
+
+        /// <summary>Remove the caret's content control from its group.</summary>
+        public bool UngroupCaretControl()
+        {
+            var root = ContentControlAtCaret();
+            var props = root is null ? null : ControlProps.Get(root);
+            if (props is null || props.Group.Length == 0) return false;
+            props.Group = "";
+            MarkDirty();
+            return true;
+        }
+
+        /// <summary>Insert a repeating-section block at the caret.</summary>
+        public RepeatingSectionControl InsertRepeatingSection(IReadOnlyList<string> fields, int rows = 3)
+        {
+            var rs = new RepeatingSectionControl();
+            var data = new List<string?[]>();
+            for (var i = 0; i < Math.Max(1, rows); i++) data.Add(new string?[fields.Count]);
+            rs.SetData(fields, data);
+            InsertBlocksAtCaret(new List<Block> { new BlockUIContainer(rs) });
+            return rs;
+        }
+
+        /// <summary>The document's custom XML part (Developer → XML Mapping).</summary>
+        public string CustomXml
+        {
+            get => CustomXmlPart.GetXml(Document.Document);
+            set => CustomXmlPart.SetXml(Document.Document, value ?? "");
+        }
+
+        /// <summary>Enumerate content controls with live values for the mapping pane.</summary>
+        public List<(FrameworkElement Root, ControlProps Props, string? Value)> EnumerateContentControls()
+        {
+            var list = new List<(FrameworkElement, ControlProps, string?)>();
+            void WalkBlocks(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    if (b is Paragraph p)
+                    {
+                        foreach (Inline inline in p.Inlines)
+                        {
+                            if (inline is not InlineUIContainer c) continue;
+                            for (var d = c.Child as DependencyObject; d is not null;
+                                 d = System.Windows.Media.VisualTreeHelper.GetParent(d))
+                            {
+                                if (d is FrameworkElement fe && ControlProps.Get(fe) is { } props)
+                                {
+                                    list.Add((fe, props, ContentControlService.ReadValue(fe)));
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    else if (b is Section s) WalkBlocks(s.Blocks);
+                    else if (b is List l) foreach (var item in l.ListItems) WalkBlocks(item.Blocks);
+                }
+            }
+            WalkBlocks(Document.Document.Blocks);
+            return list;
+        }
+
         /// <summary>Design Mode: show control boundaries and titles.</summary>
         public bool DesignMode => ContentControlService.DesignMode;
         public void SetDesignMode(bool on) => ContentControlService.SetDesignMode(on);
@@ -3093,6 +3165,16 @@ namespace WriterForge.Editor.Controls
         {
             Document.Selection.Text = content;
             NoteStructureChanged();
+        }
+
+        /// <summary>Replace the current selection with text. False when nothing is selected.</summary>
+        public bool ReplaceSelectionText(string text)
+        {
+            var sel = Document.Selection;
+            if (sel.IsEmpty) return false;
+            sel.Text = text;
+            NoteStructureChanged();
+            return true;
         }
 
         // ---------------- code block ribbon actions ----------------

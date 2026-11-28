@@ -1,0 +1,33 @@
+<Window x:Class="WriterForge.Editor.Windows.XmlMappingWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="XML Mapping Pane" Width="640" Height="500"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="140"/>
+        </Grid.RowDefinitions>
+        <TextBlock Grid.Row="0" TextWrapping="Wrap" Margin="0,0,0,8"
+                   Text="Map each content control's Tag to an XPath in the document's custom XML part (e.g. /data/name). Fill pushes XML values into controls; Write pushes control values into the XML."/>
+        <DataGrid x:Name="MapGrid" Grid.Row="1" AutoGenerateColumns="False"
+                  CanUserAddRows="False" SelectionMode="Single" CellEditEnding="MapGrid_CellEditEnding">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Control" Binding="{Binding Title}" IsReadOnly="True" Width="140"/>
+                <DataGridTextColumn Header="Kind" Binding="{Binding Kind}" IsReadOnly="True" Width="90"/>
+                <DataGridTextColumn Header="XPath (Tag)" Binding="{Binding Tag, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+                <DataGridTextColumn Header="Value" Binding="{Binding Value}" IsReadOnly="True" Width="120"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,8">
+            <Button Content="Fill Controls from XML" Padding="10,3" Margin="0,0,6,0" Click="Fill_Click"/>
+            <Button Content="Write Controls to XML" Padding="10,3" Margin="0,0,6,0" Click="Write_Click"/>
+            <Button Content="Load XML…" Padding="10,3" Margin="0,0,6,0" Click="LoadXml_Click"/>
+            <Button Content="Save XML…" Padding="10,3" Click="SaveXml_Click"/>
+        </StackPanel>
+        <TextBox x:Name="XmlBox" Grid.Row="3" AcceptsReturn="True" FontFamily="Consolas"
+                 VerticalScrollBarVisibility="Auto" TextChanged="XmlBox_TextChanged"/>
+    </Grid>
+</Window>

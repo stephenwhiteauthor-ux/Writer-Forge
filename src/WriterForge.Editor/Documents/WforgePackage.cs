@@ -145,6 +145,21 @@ namespace WriterForge.Editor.Documents
         public List<CodeBlockRecord>? CodeBlocks { get; set; }
         /// <summary>Directory/architecture tree blocks.</summary>
         public List<DirectoryTreeRecord>? DirectoryTrees { get; set; }
+        /// <summary>Repeating-section blocks (Developer tab).</summary>
+        public List<RepeatingSectionRecord>? RepeatingSections { get; set; }
+        /// <summary>Custom XML part bound via the XML Mapping pane.</summary>
+        public string? CustomXml { get; set; }
+    }
+
+    /// <summary>A repeating-section block anchored before a paragraph.</summary>
+    public sealed class RepeatingSectionRecord
+    {
+        public int BeforeParagraph { get; set; }
+        public string Title { get; set; } = "Repeating Section";
+        /// <summary>Column headers, '|'-separated.</summary>
+        public string Fields { get; set; } = "";
+        /// <summary>Rows as JSON string[][].</summary>
+        public string RowsJson { get; set; } = "[]";
     }
 
     /// <summary>A directory tree block anchored before a paragraph.</summary>
@@ -222,6 +237,8 @@ namespace WriterForge.Editor.Documents
         public string? Tag { get; set; }
         /// <summary>List items for combo/drop-down, '|'-separated.</summary>
         public string? Items { get; set; }
+        /// <summary>Group name for protected groups (Developer tab).</summary>
+        public string? Group { get; set; }
     }
 
     /// <summary>Layout settings in effect after a section break marker.</summary>

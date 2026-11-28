@@ -53,6 +53,11 @@ namespace WriterForge.Editor.Services
             metadata.CodeBlocks = CodeBlockService.Collect(document) is { Count: > 0 } cbs ? cbs : null;
 
             metadata.DirectoryTrees = TreeBlockService.Collect(document) is { Count: > 0 } trees ? trees : null;
+
+            metadata.RepeatingSections = RepeatingSectionService.Collect(document) is { Count: > 0 } rss ? rss : null;
+
+            var xml = CustomXmlPart.GetXml(document);
+            metadata.CustomXml = xml.Length > 0 ? xml : null;
         }
 
         /// <summary>
@@ -104,6 +109,12 @@ namespace WriterForge.Editor.Services
 
             if (metadata.DirectoryTrees is { Count: > 0 } dirTrees)
                 TreeBlockService.Apply(document, dirTrees);
+
+            if (metadata.RepeatingSections is { Count: > 0 } repSections)
+                RepeatingSectionService.Apply(document, repSections);
+
+            if (metadata.CustomXml is { Length: > 0 } xml)
+                CustomXmlPart.SetXml(document, xml);
 
             return true;
         }

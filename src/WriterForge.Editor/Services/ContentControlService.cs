@@ -28,6 +28,8 @@ namespace WriterForge.Editor.Services
         public string Title { get; set; } = "";
         public string Tag { get; set; } = "";
         public string Items { get; set; } = "";   // '|'-separated list items
+        /// <summary>Protected-group name; empty = ungrouped.</summary>
+        public string Group { get; set; } = "";
         public bool Touched { get; set; }          // user typed/chose a value
 
         public static readonly DependencyProperty PropsProperty =
@@ -46,6 +48,23 @@ namespace WriterForge.Editor.Services
     public static class ContentControlService
     {
         public static bool DesignMode { get; private set; }
+
+        /// <summary>Legacy Tools: shade form fields like Word 97-2003.</summary>
+        public static bool FormFieldShading
+        {
+            get => _formFieldShading;
+            set
+            {
+                _formFieldShading = value;
+                var brush = value
+                    ? new SolidColorBrush(Color.FromRgb(0xFF, 0xF2, 0xCC))
+                    : Brushes.Transparent;
+                Live.RemoveAll(el => PresentationSource.FromVisual(el) is null);
+                foreach (var el in Live)
+                    if (el is Border b) b.Background = brush;
+            }
+        }
+        private static bool _formFieldShading;
 
         private static readonly List<FrameworkElement> Live = new();
 
@@ -109,6 +128,9 @@ namespace WriterForge.Editor.Services
                 Padding = new Thickness(3, 1, 3, 1),
                 Margin = new Thickness(1, 0, 1, 0),
                 VerticalAlignment = VerticalAlignment.Center,
+                Background = FormFieldShading
+                    ? new SolidColorBrush(Color.FromRgb(0xFF, 0xF2, 0xCC))
+                    : Brushes.Transparent,
                 Child = inner,
             };
             ControlProps.Set(border, props);
@@ -122,6 +144,7 @@ namespace WriterForge.Editor.Services
         {
             var el = Build(Enum.TryParse<ControlKind>(rec.Kind, true, out var k) ? k : ControlKind.PlainText,
                 rec.Title ?? "", rec.Tag ?? "", rec.Items ?? "");
+            if (ControlProps.Get(el) is { } p) p.Group = rec.Group ?? "";
             RestoreValue(el, rec.Value);
             return el;
         }
@@ -365,6 +388,7 @@ namespace WriterForge.Editor.Services
                         Title = props.Title,
                         Tag = props.Tag,
                         Items = props.Items,
+                        Group = props.Group,
                     });
                 }
             }

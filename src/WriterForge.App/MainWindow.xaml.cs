@@ -43,6 +43,7 @@ public partial class MainWindow : RibbonWindow
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         Editor.ActiveMathChanged += OnActiveMathChanged;
         EditorControl.ApplyMathPreferences(_settings);
+        ContentControlService.FormFieldShading = _settings.FormFieldShading;
         _syncScrolling = _settings.SyncScrolling;
         WireSyncScroll();
         PopulateStyleBox();
@@ -363,7 +364,8 @@ public partial class MainWindow : RibbonWindow
     {
         var dlg = new TextInputWindow("New Comment", "Comment:", "") { Owner = this };
         if (dlg.ShowDialog() == true && dlg.Value.Length > 0)
-            Editor.AddComment(dlg.Value);
+            Editor.AddComment(dlg.Value,
+                _settings.DefaultAuthor.Length > 0 ? _settings.DefaultAuthor : null);
     }
 
     private void DeleteComment_Click(object sender, RoutedEventArgs e) => Editor.RemoveCommentAtCaret();
@@ -2001,6 +2003,35 @@ public partial class MainWindow : RibbonWindow
         }
     }
 
+    private void InkToMath_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.InkMathWindow(
+            (latex, display) => { Editor.InsertMathLatex(latex, display); return true; })
+        {
+            Owner = this,
+        };
+        win.ShowDialog();
+        Editor.Focus();
+    }
+
+    private void Thesaurus_Click(object sender, RoutedEventArgs e)
+    {
+        var sel = Editor.GetSelectionPlainText().Trim();
+        var word = sel.Length > 0 ? sel : Editor.WordAtCaret() ?? "";
+        if (word.Length == 0)
+        {
+            MessageBox.Show("Place the caret on a word or select text first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var win = new WriterForge.Editor.Windows.ThesaurusWindow(word, Editor.ReplaceSelectionText)
+        {
+            Owner = this,
+        };
+        win.ShowDialog();
+        Editor.Focus();
+    }
+
     private void Effect_Click(object sender, RoutedEventArgs e)
     {
         var tag = (sender as MenuItem)?.Tag as string ?? "none";
@@ -2050,6 +2081,85 @@ public partial class MainWindow : RibbonWindow
         }
         var preview = EditorControl.HyphenatePreview(word);
         MessageBox.Show($"{word}\n\n{preview}", "Hyphenation points", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    // ---------- Developer tab: gallery, repeating section, groups, legacy, XML, authors ----------
+
+    private void Gallery_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.GalleryPickerWindow(payload =>
+        {
+            if (payload.StartsWith("control:") &&
+                Enum.TryParse<ControlKind>(payload[8..], true, out var kind))
+            {
+                Editor.InsertContentControl(kind);
+                return true;
+            }
+            if (payload == "section")
+            {
+                RepeatingSection_Click(sender, e);
+                return false; // keep open? no — section prompts; treat as handled
+            }
+            if (payload.StartsWith("snippet:"))
+            {
+                var name = payload[8..];
+                var snippet = Editor.GetSnippets().FirstOrDefault(s => s.Name == name);
+                if (snippet is not null) { Editor.InsertSnippet(snippet.Content); return true; }
+            }
+            return false;
+        }, Editor.GetSnippets()) { Owner = this };
+        win.ShowDialog();
+        Editor.Focus();
+    }
+
+    private void RepeatingSection_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("Repeating Section",
+            "Column names, separated by commas:", "Name, Role, Notes") { Owner = this };
+        if (dlg.ShowDialog() != true || dlg.Value.Trim().Length == 0) return;
+        var fields = dlg.Value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Editor.InsertRepeatingSection(fields, rows: 3);
+    }
+
+    private void Group_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("Group Content Control",
+            "Group name (controls sharing a name are protected together):", "") { Owner = this };
+        if (dlg.ShowDialog() != true || dlg.Value.Trim().Length == 0) return;
+        if (!Editor.GroupCaretControl(dlg.Value))
+            MessageBox.Show("Place the caret inside a content control first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void Ungroup_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Editor.UngroupCaretControl())
+            MessageBox.Show("The content control at the caret is not in a group.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void LegacyTextField_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.PlainText);
+    private void LegacyCheckBox_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.CheckBox);
+    private void LegacyDropDown_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.DropDown);
+
+    private void FormFieldShading_Click(object sender, RoutedEventArgs e)
+    {
+        var on = (sender as MenuItem)?.IsChecked == true;
+        ContentControlService.FormFieldShading = on;
+        _settings.FormFieldShading = on;
+        _settings.Save();
+    }
+
+    private void XmlMapping_Click(object sender, RoutedEventArgs e)
+    {
+        new WriterForge.Editor.Windows.XmlMappingWindow(Editor) { Owner = this }.ShowDialog();
+        Editor.MarkDirty();
+    }
+
+    private void Authors_Click(object sender, RoutedEventArgs e)
+    {
+        var authors = Editor.Comments.Select(c => c.Author).ToList();
+        new WriterForge.Editor.Windows.AuthorsWindow(_settings, authors) { Owner = this }.ShowDialog();
     }
 
     private void MacroSettings_Click(object sender, RoutedEventArgs e)

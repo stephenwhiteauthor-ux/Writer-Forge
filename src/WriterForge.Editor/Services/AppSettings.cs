@@ -45,6 +45,13 @@ namespace WriterForge.Editor.Services
         /// <summary>Keep all open windows scrolled to the same paragraph.</summary>
         public bool SyncScrolling { get; set; }
 
+        /// <summary>Named block authors (Developer > Block Authors).</summary>
+        public List<string> Authors { get; set; } = new();
+        /// <summary>Author stamped on new comments/tracked changes.</summary>
+        public string DefaultAuthor { get; set; } = "";
+        /// <summary>Developer > Legacy Tools: shaded form fields.</summary>
+        public bool FormFieldShading { get; set; }
+
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
 

@@ -1,0 +1,22 @@
+<Window x:Class="WriterForge.Editor.Windows.ThesaurusWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Thesaurus" Width="340" Height="480"
+        WindowStartupLocation="CenterOwner" ResizeMode="CanResize">
+    <DockPanel Margin="8">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="Word:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <TextBox x:Name="WordBox" Width="180" KeyDown="WordBox_KeyDown"/>
+            <Button Content="Look Up" Margin="8,0,0,0" Padding="10,2" Click="LookUp_Click"/>
+        </StackPanel>
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" Foreground="Gray"
+                   Margin="0,6,0,0" TextWrapping="Wrap"/>
+        <ListBox x:Name="SynList" MouseDoubleClick="SynList_Activate" KeyDown="SynList_KeyDown">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" Padding="4,2"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</Window>
