@@ -2948,9 +2948,14 @@ namespace WriterForge.Editor.Controls
 
         private static MathEditorControl? MathControlAt(object? source)
         {
-            for (var d = source as DependencyObject; d is not null;
-                 d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+            for (var d = source as DependencyObject; d is not null;)
+            {
                 if (d is MathEditorControl m) return m;
+                // VisualTreeHelper throws on non-visuals (Paragraph, Run, etc.)
+                var next = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
+                next ??= LogicalTreeHelper.GetParent(d);
+                d = next;
+            }
             return null;
         }
 
