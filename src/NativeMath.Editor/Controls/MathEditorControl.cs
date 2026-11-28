@@ -1138,8 +1138,10 @@ namespace NativeMath.Editor.Controls
                 {
                     if (caret is PlaceholderAtom)
                     {
-                        dc.DrawRectangle(
-                            new SolidColorBrush(Color.FromArgb(70, 0x1E, 0x5A, 0x96)), pen, r);
+                        // subtle blue frame around the slot + caret bar at its left
+                        dc.DrawRectangle(null, pen, r);
+                        dc.DrawLine(pen, new Point(r.Left, r.Y + r.Height * 0.1),
+                            new Point(r.Left, r.Y + r.Height * 0.9));
                     }
                     else
                     {
