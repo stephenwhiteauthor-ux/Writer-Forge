@@ -2,6 +2,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -60,7 +61,7 @@ namespace NativeMath.Editor.Controls
         private MathListAtom _root = new();
         private PlaceholderAtom? _slot;
         private TextAtom? _textTarget;
-        private MathSyntaxMode _syntax = MathSyntaxMode.UnicodeMath;
+        private MathSyntaxMode _syntax => SyntaxMode;
 
         static MathEditorControl()
         {
@@ -92,6 +93,18 @@ namespace NativeMath.Editor.Controls
         /// </summary>
         public bool HandleKey(Key key)
         {
+            // autocomplete popup owns navigation keys while open
+            if (_acPopup?.IsOpen == true)
+            {
+                switch (key)
+                {
+                    case Key.Down: MoveAutocomplete(1); return true;
+                    case Key.Up: MoveAutocomplete(-1); return true;
+                    case Key.Enter:
+                    case Key.Tab: AcceptAutocomplete(); return true;
+                    case Key.Escape: CloseAutocomplete(); return true;
+                }
+            }
             switch (key)
             {
                 case Key.Tab: return TabToNextSlot();
@@ -984,7 +997,8 @@ namespace NativeMath.Editor.Controls
                 case MathSyntaxMode.Latex:
                     // LaTeX mode: chars accumulate in a buffer, \ + space triggers parse
                     _latexBuffer.Append(c);
-                    if (c == ' ') FlushLatexBuffer();
+                    if (c == ' ') { FlushLatexBuffer(); CloseAutocomplete(); }
+                    else UpdateAutocomplete();
                     break;
                 case MathSyntaxMode.UnicodeMath:
                 case MathSyntaxMode.AsciiMath:
@@ -1043,6 +1057,197 @@ namespace NativeMath.Editor.Controls
                 if (sym is not null) { InsertSymbol(sym); return; }
             }
             InsertSymbol(text);
+        }
+
+        // ---------- LaTeX autocomplete ----------
+
+        private Popup? _acPopup;
+        private ListBox? _acList;
+        private List<(string Cmd, string Desc)> _acMatches = new();
+        private int _acSelected;
+
+        private static readonly (string Cmd, string Desc)[] AcCommands =
+        {
+            // structures
+            ("frac", "fraction"), ("dfrac", "display fraction"), ("tfrac", "text fraction"),
+            ("cfrac", "continued fraction"), ("binom", "binomial"), ("dbinom", "display binomial"),
+            ("sqrt", "square root"), ("root", "nth root"), ("boxed", "box"),
+            ("left", "left delimiter"), ("right", "right delimiter"), ("big", "big delimiter"),
+            ("Big", "Big delimiter"), ("bigg", "bigg delimiter"), ("Bigg", "Bigg delimiter"),
+            ("bigl", "big left"), ("bigr", "big right"), ("Bigl", "Big left"), ("Bigr", "Big right"),
+            ("biggl", "bigg left"), ("biggr", "bigg right"), ("Biggl", "Bigg left"), ("Biggr", "Bigg right"),
+            // scripts & accents
+            ("hat", "hat accent"), ("bar", "overline"), ("overline", "overline"),
+            ("underline", "underline"), ("vec", "vector arrow"), ("dot", "dot accent"),
+            ("ddot", "double dot"), ("tilde", "tilde accent"), ("widetilde", "wide tilde"),
+            ("widehat", "wide hat"), ("overrightarrow", "right arrow over"),
+            ("overleftarrow", "left arrow over"), ("overleftrightarrow", "both arrows over"),
+            ("overbrace", "over brace"), ("underbrace", "under brace"), ("overarc", "arc over"),
+            ("overset", "overset"), ("underset", "underset"), ("stackrel", "stackrel"),
+            // cancel / strike
+            ("cancel", "cancel"), ("bcancel", "backward cancel"), ("xcancel", "cross cancel"),
+            ("cancelto", "cancel to"),
+            // large operators
+            ("sum", "summation"), ("prod", "product"), ("int", "integral"),
+            ("iint", "double integral"), ("iiint", "triple integral"), ("oint", "contour integral"),
+            ("bigcap", "big cap"), ("bigcup", "big cup"), ("bigoplus", "big oplus"),
+            ("bigotimes", "big otimes"), ("biguplus", "big uplus"), ("bigsqcup", "big sqcup"),
+            ("coprod", "coproduct"), ("lim", "limit"), ("limsup", "limit superior"),
+            ("liminf", "limit inferior"), ("injlim", "direct limit"), ("projlim", "inverse limit"),
+            ("varinjlim", "varinjlim"), ("varprojlim", "varprojlim"), ("sup", "supremum"),
+            ("inf", "infimum"), ("max", "maximum"), ("min", "minimum"), ("arg", "argument"),
+            ("det", "determinant"), ("dim", "dimension"), ("deg", "degree"),
+            ("gcd", "gcd"), ("hom", "homomorphism"), ("ker", "kernel"), ("Pr", "probability"),
+            ("exp", "exponential"),
+            // functions
+            ("sin", "sine"), ("cos", "cosine"), ("tan", "tangent"), ("sec", "secant"),
+            ("csc", "cosecant"), ("cot", "cotangent"), ("sinh", "hyperbolic sine"),
+            ("cosh", "hyperbolic cosine"), ("tanh", "hyperbolic tangent"),
+            ("log", "logarithm"), ("ln", "natural log"), ("lg", "log base 10"),
+            ("arcsin", "arcsine"), ("arccos", "arccosine"), ("arctan", "arctangent"),
+            ("sinh", "sinh"), ("operatorname", "named operator"), ("pmod", "mod parenthesized"),
+            ("mod", "mod"), ("bmod", "mod binary"),
+            // greek (lower)
+            ("alpha", "α"), ("beta", "β"), ("gamma", "γ"), ("delta", "δ"), ("epsilon", "ε"),
+            ("varepsilon", "ε variant"), ("zeta", "ζ"), ("eta", "η"), ("theta", "θ"),
+            ("vartheta", "ϑ"), ("iota", "ι"), ("kappa", "κ"), ("lambda", "λ"), ("mu", "μ"),
+            ("nu", "ν"), ("xi", "ξ"), ("pi", "π"), ("rho", "ρ"), ("varrho", "ϱ"),
+            ("sigma", "σ"), ("varsigma", "ς"), ("tau", "τ"), ("upsilon", "υ"),
+            ("phi", "φ"), ("varphi", "φ variant"), ("chi", "χ"), ("psi", "ψ"), ("omega", "ω"),
+            // greek (upper)
+            ("Gamma", "Γ"), ("Delta", "Δ"), ("Theta", "Θ"), ("Lambda", "Λ"), ("Xi", "Ξ"),
+            ("Pi", "Π"), ("Sigma", "Σ"), ("Upsilon", "Υ"), ("Phi", "Φ"), ("Psi", "Ψ"), ("Omega", "Ω"),
+            // symbols & relations
+            ("times", "×"), ("div", "÷"), ("cdot", "·"), ("pm", "±"), ("mp", "∓"),
+            ("le", "≤"), ("leq", "≤"), ("ge", "≥"), ("geq", "≥"), ("ne", "≠"), ("neq", "≠"),
+            ("approx", "≈"), ("equiv", "≡"), ("sim", "∼"), ("simeq", "≃"), ("cong", "≅"),
+            ("propto", "∝"), ("perp", "⊥"), ("parallel", "∥"), ("mid", "∣"),
+            ("to", "→"), ("rightarrow", "→"), ("leftarrow", "←"), ("leftrightarrow", "↔"),
+            ("Rightarrow", "⇒"), ("Leftarrow", "⇐"), ("Leftrightarrow", "⇔"),
+            ("mapsto", "↦"), ("hookrightarrow", "↪"), ("hookleftarrow", "↩"),
+            ("longrightarrow", "⟶"), ("longleftarrow", "⟵"), ("Longrightarrow", "⟹"),
+            ("ldots", "…"), ("cdots", "⋯"), ("vdots", "⋮"), ("ddots", "⋱"),
+            ("infty", "∞"), ("partial", "∂"), ("nabla", "∇"), ("ell", "ℓ"), ("hbar", "ℏ"),
+            ("imath", "ı"), ("jmath", "ȷ"), ("Re", "ℜ"), ("Im", "ℑ"), ("aleph", "ℵ"),
+            ("wp", "℘"), ("prime", "′"), ("emptyset", "∅"), ("forall", "∀"), ("exists", "∃"),
+            ("nexists", "∄"), ("neg", "¬"), ("land", "∧"), ("lor", "∨"), ("therefore", "∴"),
+            ("because", "∵"), ("subset", "⊂"), ("supset", "⊃"), ("subseteq", "⊆"),
+            ("supseteq", "⊇"), ("cup", "∪"), ("cap", "∩"), ("setminus", "∖"), ("in", "∈"),
+            ("notin", "∉"), ("ni", "∋"), ("vdash", "⊢"), ("dashv", "⊣"), ("models", "⊨"),
+            ("prec", "≺"), ("succ", "≻"), ("preceq", "≼"), ("succeq", "≽"),
+            ("ll", "≪"), ("gg", "≫"), ("triangleq", "≜"), ("oplus", "⊕"), ("otimes", "⊗"),
+            ("odot", "⊙"), ("circ", "∘"), ("bullet", "•"), ("star", "⋆"), ("dagger", "†"),
+            ("ddagger", "‡"), ("S", "§"), ("P", "¶"), ("angle", "∠"), ("measuredangle", "∡"),
+            ("triangle", "△"), ("square", "□"), ("Box", "□"), ("Diamond", "◇"),
+            ("checkmark", "✓"), ("degree", "°"),
+            // fonts & styles
+            ("mathbb", "blackboard bold"), ("mathbf", "bold"), ("mathcal", "calligraphic"),
+            ("mathfrak", "fraktur"), ("mathit", "italic"), ("mathrm", "roman/upright"),
+            ("mathsf", "sans-serif"), ("mathtt", "typewriter"), ("mathnormal", "normal"),
+            ("boldsymbol", "bold symbol"), ("bm", "bold math"),
+            // spacing & style
+            ("quad", "space"), ("qquad", "double space"), (",", "thin space"), (";", "thick space"),
+            ("!", "negative thin space"), (" ", "control space"), ("displaystyle", "display style"),
+            ("textstyle", "text style"), ("scriptstyle", "script style"), ("scriptscriptstyle", "scriptscript"),
+            ("limits", "limits above/below"), ("nolimits", "limits to side"),
+            // delimiters & fences
+            ("langle", "⟨"), ("rangle", "⟩"), ("lceil", "⌈"), ("rceil", "⌉"),
+            ("lfloor", "⌊"), ("rfloor", "⌋"), ("lVert", "‖"), ("rVert", "‖"),
+            ("lbrace", "{"), ("rbrace", "}"), ("lbrack", "["), ("rbrack", "]"),
+            ("vert", "|"), ("lvert", "|"), ("rvert", "|"),
+            // environments / specials
+            ("begin", "environment begin"), ("end", "environment end"), ("cases", "cases"),
+            ("array", "array"), ("matrix", "matrix"), ("pmatrix", "paren matrix"),
+            ("bmatrix", "bracket matrix"), ("vmatrix", "det matrix"), ("Vmatrix", "norm matrix"),
+            ("substack", "substack"), ("stackrel", "stackrel"), ("underset", "underset"),
+            ("overset", "overset"), ("xrightarrow", "arrow with label"), ("xleftarrow", "left arrow with label"),
+            ("xmapsto", "mapsto with label"), ("not", "negated relation"), ("mathop", "math operator"),
+            ("operatorname", "operator name"), ("mathrlap", "rlap"), ("mathclap", "clap"),
+            ("phantom", "phantom"), ("hphantom", "hphantom"), ("vphantom", "vphantom"),
+            ("smash", "smash"), ("color", "color"), ("textcolor", "text color"),
+            ("colorbox", "color box"), ("fcolorbox", "frame color box"),
+            // logic diagrams
+            ("logic", "logic gate diagram"), ("logicdiagram", "logic gate diagram (style)"),
+            ("bra", "bra"), ("ket", "ket"), ("braket", "braket"),
+            ("fbox", "frame box"), ("shadowbox", "shadow box"),
+            ("tag", "equation tag"), ("label", "label"), ("eqref", "eq ref"), ("ref", "ref"),
+            ("cite", "cite"), ("footnote", "footnote"),
+        };
+
+        private void EnsureAutocomplete()
+        {
+            if (_acPopup is not null) return;
+            _acList = new ListBox
+            {
+                MaxHeight = 190,
+                MinWidth = 210,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 12,
+                Background = Brushes.Transparent,
+            };
+            _acList.PreviewMouseLeftButtonUp += (_, _) => AcceptAutocomplete();
+            var border = new Border
+            {
+                Child = _acList,
+                Background = Brushes.White,
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x99, 0x99, 0x99)),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(3),
+            };
+            _acPopup = new Popup
+            {
+                Child = border,
+                PlacementTarget = _canvas,
+                Placement = PlacementMode.Bottom,
+                StaysOpen = true,
+            };
+            AddLogicalChild(_acPopup);
+        }
+
+        private void UpdateAutocomplete()
+        {
+            EnsureAutocomplete();
+            var buf = _latexBuffer.ToString();
+            if (!buf.StartsWith('\\') || buf.Length < 2)
+            {
+                if (buf.Length == 0 || buf[0] != '\\') CloseAutocomplete();
+                return;
+            }
+            var q = buf[1..];
+            var m = System.Text.RegularExpressions.Regex.Match(q, @"^[a-zA-Z]+");
+            var prefix = m.Success ? m.Value : "";
+            _acMatches = AcCommands
+                .Where(c => c.Cmd.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                .Take(14).ToList();
+            if (_acMatches.Count == 0) { CloseAutocomplete(); return; }
+            _acList!.ItemsSource = _acMatches.Select(c => $"\\{c.Cmd,-16} {c.Desc}").ToList();
+            _acSelected = 0;
+            _acList.SelectedIndex = 0;
+            _acPopup!.HorizontalOffset = Math.Max(0, _canvas.ActualWidth - 230);
+            _acPopup.VerticalOffset = 0;
+            _acPopup.IsOpen = true;
+        }
+
+        private void MoveAutocomplete(int dir)
+        {
+            if (_acList is null || _acMatches.Count == 0) return;
+            _acSelected = (_acSelected + dir + _acMatches.Count) % _acMatches.Count;
+            _acList.SelectedIndex = _acSelected;
+            _acList.ScrollIntoView(_acList.SelectedItem);
+        }
+
+        private void AcceptAutocomplete()
+        {
+            if (_acMatches.Count == 0) { CloseAutocomplete(); return; }
+            var cmd = _acMatches[Math.Clamp(_acSelected, 0, _acMatches.Count - 1)].Cmd;
+            CloseAutocomplete();
+            _latexBuffer.Clear();
+            InsertLatexTemplate("\\" + cmd);
+        }
+
+        private void CloseAutocomplete()
+        {
+            if (_acPopup is not null) _acPopup.IsOpen = false;
         }
 
         private static string? SymbolsLookup(string cmd) => cmd switch
