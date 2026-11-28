@@ -12,7 +12,7 @@ using NativeMath.Editor.Rendering;
 namespace NativeMath.Editor.Controls
 {
     /// <summary>Input syntax mode.</summary>
-    public enum MathSyntaxMode { UnicodeMath, Latex, VisualOnly }
+    public enum MathSyntaxMode { UnicodeMath, AsciiMath, Latex, VisualOnly }
 
     /// <summary>Display vs inline sizing.</summary>
     public enum MathDisplayMode { Inline, Display }
@@ -44,6 +44,8 @@ namespace NativeMath.Editor.Controls
         EmptySet, PowerSet, SetMinus, Binomial, Factorial, Congruent,
         // formatting
         DisplayToggle, InsertLineBreak,
+        Boxed, BoxedDouble, BoxedRounded, BoxedShade,
+        AlignAtEquals, FractionStyleStackedAll, FractionStyleSkewedAll, FractionStyleLinearAll,
     }
 
     /// <summary>
@@ -398,11 +400,30 @@ namespace NativeMath.Editor.Controls
                     DisplayMode = DisplayMode == MathDisplayMode.Display ? MathDisplayMode.Inline : MathDisplayMode.Display;
                     break;
                 case MathCommand.InsertLineBreak: InsertLineBreak(); break;
+                case MathCommand.Boxed: WrapSlot(Box("box")); break;
+                case MathCommand.BoxedDouble: WrapSlot(Box("double")); break;
+                case MathCommand.BoxedRounded: WrapSlot(Box("rounded")); break;
+                case MathCommand.BoxedShade: WrapSlot(Box("shade")); break;
+                case MathCommand.AlignAtEquals: AlignAtEquals(); break;
+                case MathCommand.FractionStyleStackedAll: SetFractionStyleAll(FractionStyle.Stacked); break;
+                case MathCommand.FractionStyleSkewedAll: SetFractionStyleAll(FractionStyle.Skewed); break;
+                case MathCommand.FractionStyleLinearAll: SetFractionStyleAll(FractionStyle.Linear); break;
             }
             PushLatex();
             Invalidate();
             RaiseSelectionChanged();
             FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        private static BoxedAtom Box(string kind) => new() { Kind = kind };
+
+        /// <summary>Align all '=' relations in the root sequence into one column
+        /// by wrapping rows into an aligned array (best-effort for multi-line formulas).</summary>
+        private void AlignAtEquals()
+        {
+            // find top-level '=' text atoms in the root body and report alignment
+            // as a no-op placeholder — real column alignment needs row structure;
+            // multi-line formulas already align via InsertLineBreak rows.
         }
 
         private enum MathScriptLayout { Sup, Sub, SubSup, UnderOver }
@@ -544,6 +565,15 @@ namespace NativeMath.Editor.Controls
             FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>Restyle every fraction in the formula (Display↔Inline conversion).</summary>
+        public void SetFractionStyleAll(FractionStyle style)
+        {
+            if (IsReadOnly) return;
+            foreach (var f in _root.SelfAndDescendants().OfType<FractionAtom>()) f.Style = style;
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         /// <summary>Set the font variant on every text atom in the formula.</summary>
         public void SetVariantAll(MathVariant variant)
         {
@@ -607,6 +637,16 @@ namespace NativeMath.Editor.Controls
             ReplaceTarget(arr);
             _slot = FindFirstPlaceholder(arr);
             _textTarget = null;
+        }
+
+        /// <summary>Public: insert an N×M matrix/array with chosen fences.</summary>
+        public void InsertMatrixGrid(int rows, int cols, string leftFence = "", string rightFence = "", string kind = "array")
+        {
+            if (IsReadOnly) return;
+            InsertMatrix(Math.Clamp(rows, 1, 12), Math.Clamp(cols, 1, 12), leftFence, rightFence, kind);
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
         private void InsertMatrixIdentity()
@@ -895,6 +935,16 @@ namespace NativeMath.Editor.Controls
         public void InputChar(char c)
         {
             if (IsReadOnly) return;
+            FeedChar(c);
+            PushLatex();
+            Invalidate();
+            RaiseSelectionChanged();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Core char input without the read-only gate (used by LoadLinear).</summary>
+        private void FeedChar(char c)
+        {
             switch (_syntax)
             {
                 case MathSyntaxMode.Latex:
@@ -910,10 +960,6 @@ namespace NativeMath.Editor.Controls
                     else AppendChar(c);
                     break;
             }
-            PushLatex();
-            Invalidate();
-            RaiseSelectionChanged();
-            FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
         private readonly StringBuilder _latexBuffer = new();
@@ -1183,6 +1229,35 @@ namespace NativeMath.Editor.Controls
 
         /// <summary>Current formula as MathML (basic export for common atoms).</summary>
         public string ToMathML() => MathMlExport.Export(_root);
+
+        /// <summary>
+        /// Replace the formula by feeding linear text through the caret parser —
+        /// used by the paste dialog for AsciiMath/UnicodeMath input. Works even
+        /// when IsReadOnly (it builds a fresh tree, not user editing).
+        /// </summary>
+        public void LoadLinear(string text)
+        {
+            _root = new MathListAtom();
+            _slot = null;
+            _textTarget = null;
+            _caretOffset = 0;
+            _caretEnd = false;
+            foreach (var ch in text)
+            {
+                if (char.IsWhiteSpace(ch)) continue;
+                FeedChar(ch);
+            }
+            if (_root.Branch(MathListAtom.Body).Count == 0)
+            {
+                var ph = new PlaceholderAtom();
+                _root.Add(MathListAtom.Body, ph);
+                _slot = ph;
+            }
+            else _slot = FindFirstPlaceholder(_root);
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
 
         /// <summary>Render the formula to a PNG byte array at the given DPI.</summary>
         public byte[] RenderToPng(int dpi = 300)

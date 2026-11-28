@@ -1794,6 +1794,7 @@ public partial class MainWindow : RibbonWindow
         var mode = tag switch
         {
             "latex" => MathSyntaxMode.Latex,
+            "ascii" => MathSyntaxMode.AsciiMath,
             "visual" => MathSyntaxMode.VisualOnly,
             _ => MathSyntaxMode.UnicodeMath,
         };
@@ -1830,7 +1831,13 @@ public partial class MainWindow : RibbonWindow
         if (sender is not MenuItem { Tag: string tag }) return;
         var variant = tag switch
         {
+            "upright" => MathVariant.Upright,
             "bold" => MathVariant.Bold,
+            "blackboard" => MathVariant.Blackboard,
+            "caligraphic" => MathVariant.Caligraphic,
+            "fraktur" => MathVariant.Fraktur,
+            "sans" => MathVariant.Sans,
+            "mono" => MathVariant.Mono,
             "italic" => MathVariant.Normal,
             _ => MathVariant.Normal,
         };
@@ -1852,6 +1859,11 @@ public partial class MainWindow : RibbonWindow
     private void MathCopyMathML_Click(object sender, RoutedEventArgs e)
     {
         Clipboard.SetText(MathActive().ToMathML());
+    }
+
+    private void MathCopyPlain_Click(object sender, RoutedEventArgs e)
+    {
+        Clipboard.SetText(MathActive().Root.ToPlainText());
     }
 
     private void MathCopyPng_Click(object sender, RoutedEventArgs e)
@@ -1892,5 +1904,40 @@ public partial class MainWindow : RibbonWindow
     private void TruthTable_Click(object sender, RoutedEventArgs e)
     {
         new TruthTableWindow(Editor) { Owner = this }.ShowDialog();
+    }
+
+    // ---------- spec ribbon additions ----------
+
+    private void MathSymbolPicker_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.MathSymbolWindow(
+            sym => MathActive().InsertSymbolText(sym))
+        { Owner = this };
+        win.Show();
+    }
+
+    private void MathMatrixGrid_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.MathMatrixWindow(
+            (r, c, lf, rf, kind) => MathActive().InsertMatrixGrid(r, c, lf, rf, kind))
+        { Owner = this };
+        win.ShowDialog();
+    }
+
+    private void MathPasteFormula_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.MathPasteWindow { Owner = this };
+        if (win.ShowDialog() != true || win.ResultLatex is null) return;
+        var m = Editor.MathTarget();
+        m.Latex = win.ResultLatex;
+        if (win.DisplayMode) m.ExecuteCommand(MathCommand.DisplayToggle);
+        m.Focus();
+    }
+
+    private void MathNewTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string latex }) return;
+        Editor.InsertMathEquation(true);
+        Editor.MathTarget().InsertLatexTemplate(latex);
     }
 }

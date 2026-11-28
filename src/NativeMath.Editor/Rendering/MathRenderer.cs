@@ -23,10 +23,21 @@ namespace NativeMath.Editor.Rendering
 
         private Typeface GetTypeface(MathAtom a, MathStyle style)
         {
-            var italic = a is TextAtom t && t.FontKind is "italic" or "" ;
-            var weight = a.Variant == MathVariant.Bold ? FontWeights.Bold : FontWeights.Normal;
+            var kind = a is TextAtom t ? t.FontKind : "";
+            var upright = kind is "upright" or "bb" or "cal" or "frak" or "sans" or "mono";
+            var italic = !upright && kind is "italic" or "";
+            var weight = kind == "bold" || a.Variant == MathVariant.Bold ? FontWeights.Bold : FontWeights.Normal;
             var fontStyle = italic && style <= MathStyle.Text ? FontStyles.Italic : FontStyles.Normal;
-            return new Typeface(new FontFamily(FontFamily), fontStyle, weight, FontStretches.Normal);
+            var family = kind switch
+            {
+                "mono" => "Consolas",
+                "sans" => "Segoe UI",
+                "bb" => "Georgia",
+                "cal" => "Brush Script MT",
+                "frak" => "Segoe UI",
+                _ => FontFamily,
+            };
+            return new Typeface(new FontFamily(family), fontStyle, weight, FontStretches.Normal);
         }
 
         private FormattedText Ft(string text, MathAtom a, MathStyle style, double size, Brush? brush = null)
@@ -65,6 +76,10 @@ namespace NativeMath.Editor.Rendering
                     return MeasureAccent(ac, style);
                 case ArrayAtom arr:
                     return MeasureArray(arr, style);
+                case BoxedAtom b:
+                    var bb = MeasureSequence(b.Branch(BoxedAtom.BodyB), style);
+                    var pad = FontSize * 0.18;
+                    return new Size(bb.Width + pad * 2 + 2, bb.Height + pad * 2 + 2);
                 default:
                     return MeasureSequence(atom.Branches.Values.SelectMany(b => b), style);
             }
@@ -153,7 +168,16 @@ namespace NativeMath.Editor.Rendering
         private Size MeasureAccent(AccentAtom a, MathStyle style)
         {
             var body = MeasureSequence(a.Branch(AccentAtom.BodyB), style);
-            return new Size(body.Width, body.Height + FontSize * 0.35);
+            var h = body.Height + FontSize * 0.35;
+            // xrightarrow/xleftarrow carry a label above the arrow
+            if (a.Kind is "xrightarrow" or "xleftarrow" && a.Branch(AccentAtom.LabelB).Count > 0)
+            {
+                var lab = MeasureSequence(a.Branch(AccentAtom.LabelB), NextScript(style));
+                h += lab.Height + FontSize * 0.1;
+            }
+            if (a.Kind == "cancelto" && a.Branch(AccentAtom.LabelB).Count > 0)
+                h += FontSize * 0.3;
+            return new Size(Math.Max(body.Width, FontSize * 1.6), h);
         }
 
         private static bool VisibleFence(string f) => f.Length > 0 && f != ".";
@@ -227,6 +251,9 @@ namespace NativeMath.Editor.Rendering
                     break;
                 case ArrayAtom arr:
                     DrawArray(dc, arr, x, y, style);
+                    break;
+                case BoxedAtom b:
+                    DrawBoxed(dc, b, x, y, style);
                     break;
                 default:
                     DrawSequence(dc, atom.Branches.Values.SelectMany(b => b), x, y, style);
@@ -394,8 +421,18 @@ namespace NativeMath.Editor.Rendering
             var accentY = y;
             switch (a.Kind)
             {
-                case "hat": DrawAccentChar(dc, "^", x + body.Width / 2, accentY, body.Width, style); break;
-                case "vec": DrawAccentChar(dc, "→", x, accentY, body.Width, style); break;
+                case "hat": case "widehat":
+                    DrawAccentChar(dc, "^", x + body.Width / 2, accentY, body.Width, style); break;
+                case "vec": case "overrightarrow":
+                    DrawArrow(dc, x, accentY + 6, Math.Max(body.Width, FontSize), 1, false, style); break;
+                case "overleftarrow":
+                    DrawArrow(dc, x, accentY + 6, Math.Max(body.Width, FontSize), -1, false, style); break;
+                case "overleftrightarrow":
+                    DrawArrow(dc, x, accentY + 6, Math.Max(body.Width, FontSize), 0, false, style); break;
+                case "widetilde":
+                    DrawAccentChar(dc, "~", x + body.Width / 2, accentY, body.Width, style); break;
+                case "overarc":
+                    DrawAccentChar(dc, "⌒", x + body.Width / 2, accentY, body.Width, style); break;
                 case "tilde": DrawAccentChar(dc, "~", x + body.Width / 2, accentY, body.Width, style); break;
                 case "dot": DrawAccentChar(dc, "˙", x + body.Width / 2, accentY, body.Width, style); break;
                 case "ddot": DrawAccentChar(dc, "¨", x + body.Width / 2, accentY, body.Width, style); break;
@@ -419,16 +456,83 @@ namespace NativeMath.Editor.Rendering
                     var y2 = a.Kind == "cancel" ? y + FontSize * 0.3 + body.Height : y;
                     dc.DrawLine(new Pen(Brushes.Black, 0.8), new Point(x, y1), new Point(x + body.Width, y2));
                     break;
+                case "cancelto":
+                    dc.DrawLine(new Pen(Brushes.Black, 0.8),
+                        new Point(x, y + FontSize * 0.3 + body.Height * 0.7),
+                        new Point(x + body.Width, y + FontSize * 0.15));
+                    break;
+                case "xrightarrow":
+                case "xleftarrow":
+                    var dir = a.Kind == "xrightarrow" ? 1 : -1;
+                    var aw = Math.Max(body.Width, FontSize * 1.6);
+                    DrawArrow(dc, x + (aw - body.Width) / 2, y + FontSize * 0.32, aw, dir, true, style);
+                    break;
             }
-            // brace labels
-            if (a.Kind is "braceOver" or "braceUnder" && a.Branch(AccentAtom.LabelB).Count > 0)
+            // labels above/below arrows & braces & cancel-to
+            if (a.Branch(AccentAtom.LabelB).Count > 0
+                && a.Kind is "braceOver" or "braceUnder" or "xrightarrow" or "xleftarrow" or "cancelto")
             {
                 var label = MeasureSequence(a.Branch(AccentAtom.LabelB), NextScript(style));
-                DrawSequence(dc, a.Branch(AccentAtom.LabelB),
-                    x + (body.Width - label.Width) / 2,
-                    a.Kind == "braceOver" ? accentY - label.Height : y + FontSize * 0.3 + body.Height + 6,
-                    NextScript(style));
+                var lx = x + (Measure(a, style).Width - label.Width) / 2;
+                var ly = a.Kind switch
+                {
+                    "braceOver" => accentY - label.Height - 2,
+                    "braceUnder" => y + FontSize * 0.3 + body.Height + 8,
+                    "cancelto" => y + FontSize * 0.3 + body.Height + 2,
+                    _ => y - label.Height - 2,   // above the arrow
+                };
+                DrawSequence(dc, a.Branch(AccentAtom.LabelB), lx, ly, NextScript(style));
             }
+        }
+
+        /// <summary>Draw a horizontal arrow: dir +1 head-right, -1 head-left, 0 both.</summary>
+        private void DrawArrow(DrawingContext dc, double x, double y, double w, int dir, bool stem, MathStyle style)
+        {
+            var pen = new Pen(Brushes.Black, 0.9);
+            var hasLeft = dir <= 0;
+            var hasRight = dir >= 0;
+            var lx = hasLeft ? x + (stem ? 0 : 4) : x;
+            var rx = hasRight ? x + w - (stem ? 0 : 4) : x + w;
+            dc.DrawLine(pen, new Point(lx, y), new Point(rx, y));
+            var hs = Math.Min(5, w * 0.25);
+            if (hasRight)
+            {
+                dc.DrawLine(pen, new Point(rx - hs, y - hs * 0.7), new Point(rx, y));
+                dc.DrawLine(pen, new Point(rx - hs, y + hs * 0.7), new Point(rx, y));
+            }
+            if (hasLeft)
+            {
+                dc.DrawLine(pen, new Point(lx + hs, y - hs * 0.7), new Point(lx, y));
+                dc.DrawLine(pen, new Point(lx + hs, y + hs * 0.7), new Point(lx, y));
+            }
+        }
+
+        private void DrawBoxed(DrawingContext dc, BoxedAtom b, double x, double y, MathStyle style)
+        {
+            var body = MeasureSequence(b.Branch(BoxedAtom.BodyB), style);
+            var pad = FontSize * 0.18;
+            var rect = new Rect(x, y, body.Width + pad * 2 + 2, body.Height + pad * 2 + 2);
+            var ink = new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33));
+            switch (b.Kind)
+            {
+                case "double":
+                    dc.DrawRectangle(null, new Pen(ink, 1), rect);
+                    dc.DrawRectangle(null, new Pen(ink, 1),
+                        new Rect(rect.X + 2.5, rect.Y + 2.5, rect.Width - 5, rect.Height - 5));
+                    break;
+                case "rounded":
+                    dc.DrawRoundedRectangle(null, new Pen(ink, 1), rect, 6, 6);
+                    break;
+                case "shade":
+                    dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0xFF, 0xF6, 0xC7)), null, rect);
+                    dc.DrawRectangle(null, new Pen(ink, 0.8), rect);
+                    break;
+                default:
+                    dc.DrawRectangle(null, new Pen(ink, 1), rect);
+                    break;
+            }
+            DrawSequence(dc, b.Branch(BoxedAtom.BodyB),
+                x + pad + 1, y + pad + 1 + (rect.Height - pad * 2 - 2 - body.Height) / 2, style);
         }
 
         private void DrawAccentChar(DrawingContext dc, string ch, double cx, double y, double width, MathStyle style)

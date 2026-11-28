@@ -356,6 +356,15 @@ namespace NativeMath.Editor.Model
             "cancel" => $@"\cancel{{{Concat(BodyB)}}}",
             "bcancel" => $@"\bcancel{{{Concat(BodyB)}}}",
             "xcancel" => $@"\xcancel{{{Concat(BodyB)}}}",
+            "widehat" => $@"\widehat{{{Concat(BodyB)}}}",
+            "widetilde" => $@"\widetilde{{{Concat(BodyB)}}}",
+            "overrightarrow" => $@"\overrightarrow{{{Concat(BodyB)}}}",
+            "overleftarrow" => $@"\overleftarrow{{{Concat(BodyB)}}}",
+            "overleftrightarrow" => $@"\overleftrightarrow{{{Concat(BodyB)}}}",
+            "xrightarrow" => $@"\xrightarrow{{{Concat(LabelB)}}}{Concat(BodyB)}",
+            "xleftarrow" => $@"\xleftarrow{{{Concat(LabelB)}}}{Concat(BodyB)}",
+            "cancelto" => $@"\cancelto{{{Concat(LabelB)}}}{{{Concat(BodyB)}}}",
+            "overarc" => $@"\overarc{{{Concat(BodyB)}}}",
             _ => Concat(BodyB),
         };
 
@@ -375,7 +384,15 @@ namespace NativeMath.Editor.Model
             "ddot" => "¨" + Plain(BodyB),
             "bar" or "overline" => "―" + Plain(BodyB),
             "underbar" or "underline" => Plain(BodyB) + "_",
-            "cancel" or "bcancel" or "xcancel" => "╱" + Plain(BodyB),
+            "cancel" or "bcancel" or "xcancel" or "overrightarrow" => "╱" + Plain(BodyB),
+            "widehat" => "^" + Plain(BodyB),
+            "widetilde" => "~" + Plain(BodyB),
+            "overleftarrow" => "←" + Plain(BodyB),
+            "overleftrightarrow" => "↔" + Plain(BodyB),
+            "overarc" => "⌒" + Plain(BodyB),
+            "xrightarrow" => "—[" + Plain(LabelB) + "]→" + Plain(BodyB),
+            "xleftarrow" => "←[" + Plain(LabelB) + "]—" + Plain(BodyB),
+            "cancelto" => "╱→" + Plain(LabelB) + Plain(BodyB),
             "braceOver" => "⏞" + Plain(BodyB),
             "braceUnder" => "⏟" + Plain(BodyB),
             _ => Plain(BodyB),
@@ -474,6 +491,35 @@ namespace NativeMath.Editor.Model
             }
             if (RightFence.Length > 0) sb.Append(RightFence);
             return sb.ToString();
+        }
+    }
+
+    /// <summary>Frame around content — boxed answers, theorems, callouts.</summary>
+    public sealed class BoxedAtom : MathAtom
+    {
+        public const string BodyB = "body";
+
+        /// <summary>box | double | rounded | shade</summary>
+        public string Kind { get; set; } = "box";
+
+        public override string ToLatex()
+        {
+            var inner = new StringBuilder();
+            foreach (var a in Branch(BodyB)) inner.Append(a.ToLatex());
+            return Kind switch
+            {
+                "double" => $@"\boxed{{\boxed{{{inner}}}}}",
+                "rounded" => $@"\boxed{{{inner}}}",
+                "shade" => $@"\boxed{{{inner}}}",
+                _ => $@"\boxed{{{inner}}}",
+            };
+        }
+
+        public override string ToPlainText()
+        {
+            var sb = new StringBuilder("[");
+            foreach (var a in Branch(BodyB)) sb.Append(a.ToPlainText());
+            return sb.Append(']').ToString();
         }
     }
 }

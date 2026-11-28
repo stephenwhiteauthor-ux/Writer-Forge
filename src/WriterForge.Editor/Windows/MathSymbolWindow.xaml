@@ -1,0 +1,12 @@
+<Window x:Class="WriterForge.Editor.Windows.MathSymbolWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Math Symbols" Width="560" Height="430"
+        WindowStartupLocation="CenterOwner"
+        Background="#FFF7F7F7">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Margin="8,6" FontSize="12" Foreground="#FF666666"
+                   Text="Click a symbol to insert it into the active equation."/>
+        <TabControl x:Name="SymbolTabs" Margin="6"/>
+    </DockPanel>
+</Window>

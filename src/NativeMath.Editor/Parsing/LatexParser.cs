@@ -91,6 +91,101 @@ namespace NativeMath.Editor.Parsing
             [@"\neq"] = "≠",
         };
 
+        static LatexParser()
+        {
+            // extended symbol coverage (indexer overwrites — safe for dupes)
+            void S(string cmd, string glyph) => Symbols[cmd] = glyph;
+            S(@"\sphericalangle", "∢"); S(@"\rtimes", "⋊"); S(@"\ltimes", "⋉");
+            S(@"\rightleftharpoons", "⇌"); S(@"\leftrightharpoons", "⇋");
+            S(@"\ncong", "≇"); S(@"\nequiv", "≢"); S(@"\napprox", "≉"); S(@"\nsim", "≁");
+            S(@"\nsupset", "⊅"); S(@"\nsupseteq", "⊉"); S(@"\nsubset", "⊄"); S(@"\nsubseteq", "⊈");
+            S(@"\nparallel", "∦"); S(@"\nmid", "∤"); S(@"\nvdash", "⊬"); S(@"\nvDash", "⊭");
+            S(@"\nVdash", "⊮"); S(@"\nVDash", "⊯");
+            S(@"\nless", "≮"); S(@"\ngtr", "≯"); S(@"\nleq", "≰"); S(@"\ngeq", "≱");
+            S(@"\nprec", "⊀"); S(@"\nsucc", "⊁"); S(@"\npreceq", "⋠"); S(@"\nsucceq", "⋡");
+            S(@"\subsetneq", "⊊"); S(@"\supsetneq", "⊋");
+            S(@"\between", "≬"); S(@"\pitchfork", "⋔"); S(@"\divideontimes", "⋇");
+            S(@"\boxdot", "⊡"); S(@"\boxplus", "⊞"); S(@"\boxminus", "⊟");
+            S(@"\boxtimes", "⊠"); S(@"\circledast", "⊛"); S(@"\circledcirc", "⊚");
+            S(@"\circleddash", "⊝"); S(@"\intercal", "⊺"); S(@"\obar", "⌽");
+            S(@"\sqcap", "⊓"); S(@"\sqcup", "⊔"); S(@"\uplus", "⊎");
+            S(@"\veebar", "⊻"); S(@"\barwedge", "⊼"); S(@"\doublecap", "⋒");
+            S(@"\doublecup", "⋓"); S(@"\curlywedge", "⋏"); S(@"\curlyvee", "⋎");
+            S(@"\And", "⩓"); S(@"\Or", "⩔");
+            S(@"\exists", "∃"); S(@"\nexists", "∄"); S(@"\Finv", "Ⅎ"); S(@"\Game", "⅁");
+            S(@"\eth", "ð"); S(@"\hbar", "ℏ"); S(@"\hslash", "ℏ");
+            S(@"\Bbbk", "𝕜"); S(@"\BbbN", "ℕ"); S(@"\BbbR", "ℝ"); S(@"\BbbZ", "ℤ");
+            S(@"\BbbQ", "ℚ"); S(@"\BbbC", "ℂ"); S(@"\BbbH", "ℍ"); S(@"\BbbP", "ℙ");
+            S(@"\varnothing", "∅"); S(@"\complement", "∁");
+            S(@"\restriction", "↾"); S(@"\upharpoonright", "↾");
+            S(@"\downharpoonright", "⇁"); S(@"\rightharpoonup", "⇀");
+            S(@"\rightharpoondown", "⇁"); S(@"\leftharpoonup", "↼");
+            S(@"\leftharpoondown", "↽");
+            S(@"\upuparrows", "⇈"); S(@"\downdownarrows", "⇊");
+            S(@"\leftleftarrows", "⇇"); S(@"\rightleftarrows", "⇆");
+            S(@"\Lsh", "↰"); S(@"\Rsh", "↱"); S(@"\looparrowright", "↬");
+            S(@"\curvearrowright", "↷"); S(@"\circlearrowright", "↻");
+            S(@"\multimap", "⊸"); S(@"\rightmoon", "☽");
+            S(@"\longleftarrow", "⟵"); S(@"\longrightarrow", "⟶");
+            S(@"\longleftrightarrow", "⟷"); S(@"\Longleftarrow", "⟸");
+            S(@"\Longrightarrow", "⟹"); S(@"\Longleftrightarrow", "⟺");
+            S(@"\longmapsto", "⟼"); S(@"\dashleftarrow", "⇠");
+            S(@"\dashrightarrow", "⇢"); S(@"\circlearrowleft", "↺");
+            S(@"\curvearrowleft", "↶"); S(@"\upuparrow", "↟");
+            S(@"\downdownarrow", "↡");
+            S(@"\nleftarrow", "↚"); S(@"\nrightarrow", "↛");
+            S(@"\nLeftarrow", "⇍"); S(@"\nRightarrow", "⇏");
+            S(@"\nleftrightarrow", "↮"); S(@"\nLeftrightarrow", "⇎");
+            S(@"\twoheadleftarrow", "↞"); S(@"\leftarrowtail", "↢");
+            S(@"\looparrowleft", "↫"); S(@"\leftrightsquigarrow", "↭");
+            S(@"\rightsquigarrow", "⇝");
+            S(@"\amalg", "⨿"); S(@"\ominus", "⊖");
+            S(@"\bigcirc", "○"); S(@"\wr", "≀"); S(@"\diamond", "⋄");
+            S(@"\lhd", "⊲"); S(@"\rhd", "⊳"); S(@"\unlhd", "⊴"); S(@"\unrhd", "⊵");
+            S(@"\centerdot", "⋅"); S(@"\dotplus", "∔");
+            S(@"\backslash", "\\"); S(@"\smallsetminus", "\\");
+            S(@"\Cap", "⋒"); S(@"\Cup", "⋓");
+            S(@"\vee", "∨"); S(@"\wedge", "∧");
+            S(@"\Vdash", "⊩"); S(@"\Vvdash", "⊪");
+            S(@"\vartriangle", "△"); S(@"\blacktriangle", "▲");
+            S(@"\triangledown", "▽"); S(@"\blacktriangledown", "▼");
+            S(@"\blacklozenge", "⧫"); S(@"\lozenge", "◊");
+            S(@"\circledR", "®"); S(@"\maltese", "✠");
+            S(@"\degree", "°"); S(@"\prime", "′"); S(@"\prime", "′");
+            S(@"\dprime", "″"); S(@"\trprime", "‴");
+            S(@"\backprime", "‵"); S(@"\angle", "∠"); S(@"\measuredangle", "∡");
+            S(@"\sphericalangle", "∢"); S(@"\perp", "⊥"); S(@"\parallel", "∥");
+            S(@"\nparallel", "∦"); S(@"\mid", "∣"); S(@"\nmid", "∤");
+            S(@"\smile", "⌣"); S(@"\frown", "⌢"); S(@"\asymp", "≍");
+            S(@"\bowtie", "⋈"); S(@"\Join", "⋈"); S(@"\propto", "∝");
+            S(@"\models", "⊨"); S(@"\nvDash", "⊭"); S(@"\nVDash", "⊯");
+            S(@"\therefore", "∴"); S(@"\because", "∵");
+            S(@"\blacksquare", "■"); S(@"\Box", "□"); S(@"\Diamond", "◇");
+            S(@"\circ", "∘"); S(@"\bullet", "•"); S(@"\cdot", "·");
+            S(@"\ast", "∗"); S(@"\star", "⋆"); S(@"\oplus", "⊕");
+            S(@"\otimes", "⊗"); S(@"\oslash", "⊘"); S(@"\odot", "⊙");
+            S(@"\times", "×"); S(@"\div", "÷"); S(@"\pm", "±"); S(@"\mp", "∓");
+            S(@"\dagger", "†"); S(@"\ddagger", "‡");
+            S(@"\lfloor", "⌊"); S(@"\rfloor", "⌋"); S(@"\lceil", "⌈"); S(@"\rceil", "⌉");
+            S(@"\langle", "⟨"); S(@"\rangle", "⟩"); S(@"\lvert", "|"); S(@"\rvert", "|");
+            S(@"\Vert", "‖"); S(@"\vert", "|"); S(@"\lVert", "‖"); S(@"\rVert", "‖");
+            S(@"\lbrace", "{"); S(@"\rbrace", "}"); S(@"\{", "{"); S(@"\}", "}");
+            S(@"\uparrow", "↑"); S(@"\downarrow", "↓"); S(@"\updownarrow", "↕");
+            S(@"\Uparrow", "⇑"); S(@"\Downarrow", "⇓");
+            S(@"\nearrow", "↗"); S(@"\searrow", "↘"); S(@"\nwarrow", "↖"); S(@"\swarrow", "↙");
+            S(@"\hookrightarrow", "↪"); S(@"\hookleftarrow", "↩");
+            S(@"\twoheadrightarrow", "↠"); S(@"\twoheadleftarrow", "↞");
+            S(@"\rightarrowtail", "↣"); S(@"\leftarrowtail", "↢");
+            S(@"\mapsto", "↦"); S(@"\gets", "←"); S(@"\to", "→");
+            S(@"\implies", "⇒"); S(@"\impliedby", "⇐"); S(@"\iff", "⇔");
+            S(@"\Rightarrow", "⇒"); S(@"\Leftarrow", "⇐"); S(@"\Leftrightarrow", "⇔");
+            S(@"\leftrightarrow", "↔"); S(@"\rightarrow", "→"); S(@"\leftarrow", "←");
+            S(@"\leftharpoonup", "↼"); S(@"\rightharpoonup", "⇀");
+            S(@"\leftharpoondown", "↽"); S(@"\rightharpoondown", "⇁");
+            S(@"\rightleftharpoonup", "⇌"); S(@"\rightleftharpoondown", "⇋");
+            S(@"\leftrightharpoonup", "⥎"); S(@"\leftrightharpoondown", "⥏");
+        }
+
         private static readonly HashSet<string> Functions = new(StringComparer.Ordinal)
         {
             "sin","cos","tan","sec","csc","cot","arcsin","arccos","arctan",
@@ -147,6 +242,25 @@ namespace NativeMath.Editor.Parsing
                 }
                 var single = ParseAtom();
                 return single is null ? new List<MathAtom>() : new List<MathAtom> { single };
+            }
+
+            /// <summary>Read a {...} group and return its raw inner source (no parsing).</summary>
+            private string ReadRawGroup()
+            {
+                SkipSpace();
+                if (!Consume('{')) return "";
+                var depth = 1;
+                var start = _i;
+                while (!Eof && depth > 0)
+                {
+                    if (Peek == '{') depth++;
+                    else if (Peek == '}') depth--;
+                    if (depth == 0) break;
+                    _i++;
+                }
+                var raw = _s[start.._i];
+                Consume('}');
+                return raw;
             }
 
             /// <summary>Parse atoms until end, a stop string, or EOF.</summary>
@@ -284,6 +398,7 @@ namespace NativeMath.Editor.Parsing
                     case @"\frac":
                     case @"\dfrac":
                     case @"\tfrac":
+                    case @"\cfrac":
                         return MakeFraction(ReadGroup(), ReadGroup(), FractionStyle.Stacked);
                     case @"\binom":
                     case @"\dbinom":
@@ -362,6 +477,100 @@ namespace NativeMath.Editor.Parsing
                         return new PlaceholderAtom();
                     case @"\quad": return new TextAtom("  ", "upright");
                     case @"\qquad": return new TextAtom("    ", "upright");
+                    case @"\operatorname":
+                    case @"\mathop":
+                        return WrapFont(ReadGroup(), "upright");
+                    case @"\boxed":
+                        var box = new BoxedAtom();
+                        box.AddRange(BoxedAtom.BodyB, ReadGroup());
+                        return box;
+                    case @"\not":
+                        // \not x or \not{...} — diagonal cancellation slash
+                        List<MathAtom> notBody;
+                        if (Peek == '{') notBody = ReadGroup();
+                        else { var na = ParseAtom(); notBody = na is null ? new List<MathAtom>() : new List<MathAtom> { na }; }
+                        var notAcc = new AccentAtom { Kind = "cancel" };
+                        notAcc.AddRange(AccentAtom.BodyB, notBody);
+                        return notAcc;
+                    case @"\widehat": case @"\widetilde":
+                    case @"\overrightarrow": case @"\overleftarrow":
+                    case @"\overleftrightarrow":
+                        var wacc = new AccentAtom
+                        {
+                            Kind = cmd.TrimStart('\\') switch
+                            {
+                                "widehat" => "widehat", "widetilde" => "widetilde",
+                                "overrightarrow" => "overrightarrow",
+                                "overleftarrow" => "overleftarrow",
+                                _ => "overleftrightarrow",
+                            },
+                        };
+                        wacc.AddRange(AccentAtom.BodyB, ReadGroup());
+                        return wacc;
+                    case @"\xrightarrow": case @"\xleftarrow":
+                        // label above/below an arrow; optional body group follows
+                        var rel = new AccentAtom
+                        {
+                            Kind = cmd.TrimStart('\\') == "xrightarrow" ? "xrightarrow" : "xleftarrow",
+                        };
+                        rel.AddRange(AccentAtom.LabelB, ReadGroup());
+                        if (Peek == '{') rel.AddRange(AccentAtom.BodyB, ReadGroup());
+                        return rel;
+                    case @"\cancelto":
+                        var ct = new AccentAtom { Kind = "cancelto" };
+                        ct.AddRange(AccentAtom.LabelB, ReadGroup());
+                        ct.AddRange(AccentAtom.BodyB, ReadGroup());
+                        return ct;
+                    case @"\bra":
+                        var bra = new DelimiterAtom { Left = "⟨", Right = "|" };
+                        bra.AddRange(DelimiterAtom.BodyB, ReadGroup());
+                        return bra;
+                    case @"\ket":
+                        var ket = new DelimiterAtom { Left = "|", Right = "⟩" };
+                        ket.AddRange(DelimiterAtom.BodyB, ReadGroup());
+                        return ket;
+                    case @"\braket":
+                        var braket = new DelimiterAtom { Left = "⟨", Right = "⟩" };
+                        braket.AddRange(DelimiterAtom.BodyB, ReadGroup());
+                        return braket;
+                    case @"\genfrac":
+                        // \genfrac{ldelim}{rdelim}{thickness}{mathstyle}{num}{den}
+                        var gl = ReadGroup(); var gr = ReadGroup();
+                        var gt = ReadGroup(); var gs = ReadGroup();
+                        var gf = MakeFraction(ReadGroup(), ReadGroup(), FractionStyle.Stacked);
+                        gf.HasBar = !(gt.Count > 0 && gt[0] is TextAtom tt && tt.Text == "0pt");
+                        if (gl.Count > 0 || gr.Count > 0)
+                        {
+                            var gd = new DelimiterAtom();
+                            gd.Left = gl.Count > 0 && gl[0] is TextAtom lt ? lt.Text : "(";
+                            gd.Right = gr.Count > 0 && gr[0] is TextAtom rt ? rt.Text : ")";
+                            gd.AddRange(DelimiterAtom.BodyB, new[] { gf });
+                            return gd;
+                        }
+                        return gf;
+                    case @"\overarc":
+                        var arc = new AccentAtom { Kind = "overarc" };
+                        arc.AddRange(AccentAtom.BodyB, ReadGroup());
+                        return arc;
+                    case @"\overset": case @"\stackrel":
+                        // \overset{top}{base} → base with top as superscript-ish label
+                        var os = new AccentAtom { Kind = "braceOver" };
+                        os.AddRange(AccentAtom.LabelB, ReadGroup());
+                        os.AddRange(AccentAtom.BodyB, ReadGroup());
+                        return os;
+                    case @"\underset":
+                        var us = new AccentAtom { Kind = "braceUnder" };
+                        us.AddRange(AccentAtom.LabelB, ReadGroup());
+                        us.AddRange(AccentAtom.BodyB, ReadGroup());
+                        return us;
+                    case @"\substack":
+                        // \substack{a \\ b \\ c} → single-column array, no fences
+                        var subRaw = ReadRawGroup();
+                        var subArr = new ArrayAtom { LeftFence = ".", RightFence = ".", Kind = "subarray" };
+                        var lines = subRaw.Split(new[] { "\\\\" }, StringSplitOptions.None);
+                        for (var li = 0; li < lines.Length; li++)
+                            subArr.Cell(li, 0).AddRange(LatexParser.Parse(lines[li]).Branch(MathListAtom.Body));
+                        return subArr;
                     case @"\pmod":
                         var pm = new TextAtom("mod", "upright");
                         var paren = new DelimiterAtom { Left = "(", Right = ")" };

@@ -671,283 +671,553 @@
 
             <!-- ================= MATHEMATICS ================= -->
             <RibbonTab Header="Mathematics">
+                <!-- ============ GROUP 1: INSERT & INPUT ============ -->
                 <RibbonGroup Header="Insert">
-                    <local:MenuButton x:Name="MathNewEqMenu" Label="New Equation" ToolTip="Insert an equation (Alt+=)">
-                        <MenuItem Header="Inline Equation" Click="MathNewInline_Click"/>
-                        <MenuItem Header="Display Equation" Click="MathNewDisplay_Click"/>
-                        <Separator/>
-                        <MenuItem x:Name="MathSaveGalleryItem" Header="Save Selection to Gallery..." Click="MathSaveGallery_Click"/>
-                    </local:MenuButton>
-                    <local:MenuButton Label="Input Syntax" ToolTip="Math input syntax">
-                        <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
-                        <MenuItem Header="LaTeX Mode" Click="MathSyntax_Click" Tag="latex"/>
-                        <MenuItem Header="Visual Structure Only" Click="MathSyntax_Click" Tag="visual"/>
-                    </local:MenuButton>
-                    <RibbonButton Label="Ink to Math" ToolTip="Handwriting recognition — not supported" IsEnabled="False"/>
-                    <RibbonButton Label="Preferences..." ToolTip="Equation preferences — not supported" IsEnabled="False"/>
-                </RibbonGroup>
-                <RibbonGroup Header="Symbols">
-                    <StackPanel Orientation="Horizontal">
-                        <RibbonButton Label="±" ToolTip="Plus-minus" Click="MathSym_Click" Tag="±"/>
-                        <RibbonButton Label="∞" ToolTip="Infinity" Click="MathSym_Click" Tag="∞"/>
-                        <RibbonButton Label="≠" ToolTip="Not equal" Click="MathSym_Click" Tag="≠"/>
-                        <RibbonButton Label="≤" ToolTip="Less or equal" Click="MathSym_Click" Tag="≤"/>
-                        <RibbonButton Label="≥" ToolTip="Greater or equal" Click="MathSym_Click" Tag="≥"/>
-                        <RibbonButton Label="×" ToolTip="Times" Click="MathSym_Click" Tag="×"/>
-                        <RibbonButton Label="÷" ToolTip="Divide" Click="MathSym_Click" Tag="÷"/>
-                        <RibbonButton Label="·" ToolTip="Dot" Click="MathSym_Click" Tag="·"/>
-                        <RibbonButton Label="∂" ToolTip="Partial" Click="MathSym_Click" Tag="∂"/>
-                        <RibbonButton Label="∇" ToolTip="Nabla" Click="MathSym_Click" Tag="∇"/>
-                        <RibbonButton Label="∈" ToolTip="Element of" Click="MathSym_Click" Tag="∈"/>
-                        <RibbonButton Label="∉" ToolTip="Not element of" Click="MathSym_Click" Tag="∉"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton x:Name="MathNewEqMenu" Label="New Equation" ToolTip="Insert an equation (Alt+=)">
+                                <MenuItem Header="Inline Equation" Click="MathNewInline_Click"/>
+                                <MenuItem Header="Display Equation" Click="MathNewDisplay_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Aligned Derivation Array" Click="MathNewTemplate_Click"
+                                          Tag="\begin{aligned} \square &amp;= \square \\ &amp;= \square \end{aligned}"/>
+                                <MenuItem Header="3-Column Proof Block" Click="MathNewTemplate_Click"
+                                          Tag="\begin{aligned} \square &amp;= \square &amp;\;[\square] \\ &amp;= \square &amp;\;[\square] \end{aligned}"/>
+                                <Separator/>
+                                <MenuItem Header="Formula Gallery">
+                                    <MenuItem Header="Quadratic Formula" Click="MathNewTemplate_Click"
+                                              Tag="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"/>
+                                    <MenuItem Header="Binomial Theorem" Click="MathNewTemplate_Click"
+                                              Tag="(x+y)^n = \sum_{k=0}^{n} \binom{n}{k} x^{n-k} y^k"/>
+                                    <MenuItem Header="Taylor Series" Click="MathNewTemplate_Click"
+                                              Tag="f(x) = \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!}(x-a)^n"/>
+                                    <MenuItem Header="Euler's Identity" Click="MathNewTemplate_Click"
+                                              Tag="e^{i\pi} + 1 = 0"/>
+                                    <MenuItem Header="Bayes' Theorem" Click="MathNewTemplate_Click"
+                                              Tag="P(A|B) = \frac{P(B|A)\,P(A)}{P(B)}"/>
+                                    <MenuItem Header="Normal PDF" Click="MathNewTemplate_Click"
+                                              Tag="f(x) = \frac{1}{\sigma\sqrt{2\pi}} e^{-\frac{(x-\mu)^2}{2\sigma^2}}"/>
+                                    <MenuItem Header="Schrödinger Equation" Click="MathNewTemplate_Click"
+                                              Tag="i\hbar\frac{\partial}{\partial t}\Psi = \hat{H}\Psi"/>
+                                    <MenuItem Header="Maxwell (Gauss)" Click="MathNewTemplate_Click"
+                                              Tag="\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}"/>
+                                </MenuItem>
+                                <Separator/>
+                                <MenuItem x:Name="MathSaveGalleryItem" Header="Save Selection to Gallery..." Click="MathSaveGallery_Click"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="Type / Paste Formula" ToolTip="Ctrl+Shift+M — formula dialog"
+                                          Click="MathPasteFormula_Click"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Formula Bar" ToolTip="Docked fx bar — coming soon" IsEnabled="False"/>
+                            <local:MenuButton Label="Input Syntax" ToolTip="Math input syntax">
+                                <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
+                                <MenuItem Header="AsciiMath (Zero-Backslash)" Click="MathSyntax_Click" Tag="ascii"/>
+                                <MenuItem Header="LaTeX Mode" Click="MathSyntax_Click" Tag="latex"/>
+                                <MenuItem Header="Visual Click-Only" Click="MathSyntax_Click" Tag="visual"/>
+                            </local:MenuButton>
+                            <RibbonButton Label="Ink to Math" ToolTip="Handwriting recognition — coming soon" IsEnabled="False"/>
+                            <local:MenuButton Label="Preferences" ToolTip="Equation preferences — coming soon" IsEnabled="False"/>
+                        </StackPanel>
                     </StackPanel>
-                    <local:MenuButton Label="More Symbols" ToolTip="Full symbol gallery">
-                        <MenuItem Header="Basic Math &amp; Relations"/>
-                        <Separator/>
-                        <MenuItem Header="± plus-minus" Click="MathSym_Click" Tag="±"/>
-                        <MenuItem Header="× times" Click="MathSym_Click" Tag="×"/>
-                        <MenuItem Header="÷ divide" Click="MathSym_Click" Tag="÷"/>
-                        <MenuItem Header="≈ approximately" Click="MathSym_Click" Tag="≈"/>
-                        <MenuItem Header="≡ identical to" Click="MathSym_Click" Tag="≡"/>
-                        <MenuItem Header="∝ proportional" Click="MathSym_Click" Tag="∝"/>
-                        <Separator/>
-                        <MenuItem Header="Greek: α" Click="MathSym_Click" Tag="α"/>
-                        <MenuItem Header="Greek: β" Click="MathSym_Click" Tag="β"/>
-                        <MenuItem Header="Greek: γ" Click="MathSym_Click" Tag="γ"/>
-                        <MenuItem Header="Greek: δ" Click="MathSym_Click" Tag="δ"/>
-                        <MenuItem Header="Greek: θ" Click="MathSym_Click" Tag="θ"/>
-                        <MenuItem Header="Greek: λ" Click="MathSym_Click" Tag="λ"/>
-                        <MenuItem Header="Greek: μ" Click="MathSym_Click" Tag="μ"/>
-                        <MenuItem Header="Greek: π" Click="MathSym_Click" Tag="π"/>
-                        <MenuItem Header="Greek: σ" Click="MathSym_Click" Tag="σ"/>
-                        <MenuItem Header="Greek: φ" Click="MathSym_Click" Tag="φ"/>
-                        <MenuItem Header="Greek: ω" Click="MathSym_Click" Tag="ω"/>
-                        <MenuItem Header="Greek: Δ" Click="MathSym_Click" Tag="Δ"/>
-                        <MenuItem Header="Greek: Σ" Click="MathSym_Click" Tag="Σ"/>
-                        <MenuItem Header="Greek: Ω" Click="MathSym_Click" Tag="Ω"/>
-                        <Separator/>
-                        <MenuItem Header="ℝ blackboard R" Click="MathSym_Click" Tag="ℝ"/>
-                        <MenuItem Header="ℂ blackboard C" Click="MathSym_Click" Tag="ℂ"/>
-                        <MenuItem Header="ℕ blackboard N" Click="MathSym_Click" Tag="ℕ"/>
-                        <MenuItem Header="ℤ blackboard Z" Click="MathSym_Click" Tag="ℤ"/>
-                        <MenuItem Header="ℚ blackboard Q" Click="MathSym_Click" Tag="ℚ"/>
-                        <MenuItem Header="ℏ reduced planck" Click="MathSym_Click" Tag="ℏ"/>
-                        <Separator/>
-                        <MenuItem Header="⊕ circled plus" Click="MathSym_Click" Tag="⊕"/>
-                        <MenuItem Header="⊗ circled times" Click="MathSym_Click" Tag="⊗"/>
-                        <MenuItem Header="∘ compose" Click="MathSym_Click" Tag="∘"/>
-                        <MenuItem Header="∗ asterisk" Click="MathSym_Click" Tag="∗"/>
-                        <Separator/>
-                        <MenuItem Header="→ right arrow" Click="MathSym_Click" Tag="→"/>
-                        <MenuItem Header="↦ mapsto" Click="MathSym_Click" Tag="↦"/>
-                        <MenuItem Header="⇒ double arrow" Click="MathSym_Click" Tag="⇒"/>
-                        <MenuItem Header="⇔ double iff" Click="MathSym_Click" Tag="⇔"/>
-                        <Separator/>
-                        <MenuItem Header="∠ angle" Click="MathSym_Click" Tag="∠"/>
-                        <MenuItem Header="△ triangle" Click="MathSym_Click" Tag="△"/>
-                        <MenuItem Header="⊥ perpendicular" Click="MathSym_Click" Tag="⊥"/>
-                        <MenuItem Header="∥ parallel" Click="MathSym_Click" Tag="∥"/>
-                        <MenuItem Header="° degree" Click="MathSym_Click" Tag="°"/>
-                    </local:MenuButton>
                 </RibbonGroup>
+
+                <!-- ============ GROUP 2: SYMBOLS & OPERATORS ============ -->
+                <RibbonGroup Header="Symbols">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <RibbonButton Label="±" ToolTip="Plus-minus" Click="MathSym_Click" Tag="±"/>
+                            <RibbonButton Label="×" ToolTip="Times" Click="MathSym_Click" Tag="×"/>
+                            <RibbonButton Label="÷" ToolTip="Divide" Click="MathSym_Click" Tag="÷"/>
+                            <RibbonButton Label="·" ToolTip="Dot" Click="MathSym_Click" Tag="·"/>
+                            <RibbonButton Label="∞" ToolTip="Infinity" Click="MathSym_Click" Tag="∞"/>
+                            <RibbonButton Label="≠" ToolTip="Not equal" Click="MathSym_Click" Tag="≠"/>
+                            <RibbonButton Label="≈" ToolTip="Approximately" Click="MathSym_Click" Tag="≈"/>
+                            <RibbonButton Label="≡" ToolTip="Identical" Click="MathSym_Click" Tag="≡"/>
+                            <RibbonButton Label="≤" ToolTip="Less or equal" Click="MathSym_Click" Tag="≤"/>
+                            <RibbonButton Label="≥" ToolTip="Greater or equal" Click="MathSym_Click" Tag="≥"/>
+                            <RibbonButton Label="∈" ToolTip="Element of" Click="MathSym_Click" Tag="∈"/>
+                            <RibbonButton Label="∑" ToolTip="Summation" Click="MathSym_Click" Tag="∑"/>
+                        </StackPanel>
+                        <RibbonButton Label="More Symbols..." ToolTip="Full categorized symbol drawer"
+                                      Click="MathSymbolPicker_Click"/>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 3: CORE STRUCTURES ============ -->
                 <RibbonGroup Header="Structures">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <local:MenuButton Label="Fraction" ToolTip="Fraction styles">
-                                <MenuItem Header="Stacked" Click="MathCmd_Click" Tag="FractionStacked"/>
-                                <MenuItem Header="Skewed" Click="MathCmd_Click" Tag="FractionSkewed"/>
-                                <MenuItem Header="Linear" Click="MathCmd_Click" Tag="FractionLinear"/>
+                                <MenuItem Header="Stacked a/b" Click="MathCmd_Click" Tag="FractionStacked"/>
+                                <MenuItem Header="Skewed a∕b" Click="MathCmd_Click" Tag="FractionSkewed"/>
+                                <MenuItem Header="Linear a/b" Click="MathCmd_Click" Tag="FractionLinear"/>
+                                <Separator/>
+                                <MenuItem Header="Binomial C(n,k)" Click="MathCmd_Click" Tag="Binomial"/>
+                                <MenuItem Header="Legendre (a/p)" Click="MathTemplate_Click" Tag="\left(\frac{a}{p}\right)"/>
+                                <MenuItem Header="Continued fraction" Click="MathTemplate_Click" Tag="a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2}}"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Script" ToolTip="Superscript / subscript">
-                                <MenuItem Header="Superscript" Click="MathCmd_Click" Tag="Superscript"/>
-                                <MenuItem Header="Subscript" Click="MathCmd_Click" Tag="Subscript"/>
+                                <MenuItem Header="Superscript xʸ" Click="MathCmd_Click" Tag="Superscript"/>
+                                <MenuItem Header="Subscript x_y" Click="MathCmd_Click" Tag="Subscript"/>
                                 <MenuItem Header="Sub-Superscript" Click="MathCmd_Click" Tag="SubSuperscript"/>
-                                <MenuItem Header="Under/Over" Click="MathCmd_Click" Tag="UnderOverScript"/>
+                                <MenuItem Header="Under/Over (∑ limits)" Click="MathCmd_Click" Tag="UnderOverScript"/>
+                                <Separator/>
+                                <MenuItem Header="Pre-scripts {}_a^b X" Click="MathTemplate_Click" Tag="{}{}_{a}^{b}X"/>
+                                <MenuItem Header="Tensor indices" Click="MathTemplate_Click" Tag="T_{\rho\sigma}^{\mu\nu}"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Radical" ToolTip="Roots">
-                                <MenuItem Header="Square Root" Click="MathCmd_Click" Tag="Radical"/>
-                                <MenuItem Header="n-th Root" Click="MathCmd_Click" Tag="RadicalDegree"/>
+                                <MenuItem Header="Square root √x" Click="MathCmd_Click" Tag="Radical"/>
+                                <MenuItem Header="n-th root √[n]x" Click="MathCmd_Click" Tag="RadicalDegree"/>
+                                <MenuItem Header="Cube root ∛x" Click="MathTemplate_Click" Tag="\sqrt[3]{x}"/>
+                                <MenuItem Header="Nested radical" Click="MathTemplate_Click" Tag="\sqrt{x + \sqrt{y}}"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Delimiter" ToolTip="Brackets &amp; fences">
-                                <MenuItem Header="Parentheses" Click="MathCmd_Click" Tag="DelimiterParen"/>
-                                <MenuItem Header="Square Brackets" Click="MathCmd_Click" Tag="DelimiterBracket"/>
-                                <MenuItem Header="Curly Braces" Click="MathCmd_Click" Tag="DelimiterBrace"/>
-                                <MenuItem Header="Absolute Value" Click="MathCmd_Click" Tag="DelimiterAbs"/>
-                                <MenuItem Header="Norm" Click="MathCmd_Click" Tag="DelimiterNorm"/>
-                                <MenuItem Header="Floor" Click="MathCmd_Click" Tag="DelimiterFloor"/>
-                                <MenuItem Header="Ceiling" Click="MathCmd_Click" Tag="DelimiterCeil"/>
-                                <MenuItem Header="Angle ⟨ ⟩" Click="MathCmd_Click" Tag="DelimiterAngle"/>
-                                <MenuItem Header="Left brace only" Click="MathCmd_Click" Tag="DelimiterSingleLeft"/>
-                                <MenuItem Header="Right bar only" Click="MathCmd_Click" Tag="DelimiterSingleRight"/>
+                            <local:MenuButton Label="Brackets" ToolTip="Brackets &amp; fences">
+                                <MenuItem Header="Parentheses (x)" Click="MathCmd_Click" Tag="DelimiterParen"/>
+                                <MenuItem Header="Square brackets [x]" Click="MathCmd_Click" Tag="DelimiterBracket"/>
+                                <MenuItem Header="Curly braces {x}" Click="MathCmd_Click" Tag="DelimiterBrace"/>
+                                <MenuItem Header="Absolute value |x|" Click="MathCmd_Click" Tag="DelimiterAbs"/>
+                                <MenuItem Header="Norm ‖x‖" Click="MathCmd_Click" Tag="DelimiterNorm"/>
+                                <MenuItem Header="Floor ⌊x⌋" Click="MathCmd_Click" Tag="DelimiterFloor"/>
+                                <MenuItem Header="Ceiling ⌈x⌉" Click="MathCmd_Click" Tag="DelimiterCeil"/>
+                                <MenuItem Header="Angle ⟨x⟩" Click="MathCmd_Click" Tag="DelimiterAngle"/>
+                                <Separator/>
+                                <MenuItem Header="Bra ⟨ψ|" Click="MathTemplate_Click" Tag="\bra{\psi}"/>
+                                <MenuItem Header="Ket |φ⟩" Click="MathTemplate_Click" Tag="\ket{\phi}"/>
+                                <MenuItem Header="Bra-Ket ⟨ψ|φ⟩" Click="MathTemplate_Click" Tag="\braket{\psi|\phi}"/>
+                                <MenuItem Header="Half-open [a,b)" Click="MathTemplate_Click" Tag="\left[a,b\right)"/>
+                                <MenuItem Header="Eval bar |ₐᵇ" Click="MathTemplate_Click" Tag="\left.F(x)\right|_{a}^{b}"/>
                             </local:MenuButton>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <local:MenuButton Label="Function" ToolTip="Named functions">
-                                <MenuItem Header="sin" Click="MathFunction_Click" Tag="sin"/>
-                                <MenuItem Header="cos" Click="MathFunction_Click" Tag="cos"/>
-                                <MenuItem Header="tan" Click="MathFunction_Click" Tag="tan"/>
-                                <MenuItem Header="log" Click="MathFunction_Click" Tag="log"/>
-                                <MenuItem Header="ln" Click="MathFunction_Click" Tag="ln"/>
-                                <MenuItem Header="exp" Click="MathFunction_Click" Tag="exp"/>
-                                <MenuItem Header="lim" Click="MathFunction_Click" Tag="lim"/>
-                                <MenuItem Header="gcd" Click="MathFunction_Click" Tag="gcd"/>
-                                <MenuItem Header="det" Click="MathFunction_Click" Tag="det"/>
-                            </local:MenuButton>
-                            <local:MenuButton Label="Accent" ToolTip="Accents &amp; cancellation">
+                            <local:MenuButton Label="Accent" ToolTip="Accents, bars &amp; cancellation">
                                 <MenuItem Header="Hat x̂" Click="MathCmd_Click" Tag="AccentHat"/>
+                                <MenuItem Header="Wide hat" Click="MathTemplate_Click" Tag="\widehat{ABC}"/>
                                 <MenuItem Header="Vector v⃗" Click="MathCmd_Click" Tag="AccentVec"/>
+                                <MenuItem Header="Wide arrow AB" Click="MathTemplate_Click" Tag="\overrightarrow{AB}"/>
+                                <MenuItem Header="Overbar x̄" Click="MathCmd_Click" Tag="AccentBar"/>
                                 <MenuItem Header="Tilde x̃" Click="MathCmd_Click" Tag="AccentTilde"/>
+                                <MenuItem Header="Wide tilde" Click="MathTemplate_Click" Tag="\widetilde{ABC}"/>
                                 <MenuItem Header="Dot ẋ" Click="MathCmd_Click" Tag="AccentDot"/>
-                                <MenuItem Header="Bar x̄" Click="MathCmd_Click" Tag="AccentBar"/>
+                                <MenuItem Header="ddot ẍ" Click="MathTemplate_Click" Tag="\ddot{x}"/>
                                 <MenuItem Header="Overline" Click="MathCmd_Click" Tag="AccentOverline"/>
-                                <MenuItem Header="Overbrace" Click="MathCmd_Click" Tag="BraceOver"/>
                                 <MenuItem Header="Underbrace" Click="MathCmd_Click" Tag="BraceUnder"/>
-                                <MenuItem Header="Cancel" Click="MathCmd_Click" Tag="Cancel"/>
+                                <MenuItem Header="Overbrace" Click="MathCmd_Click" Tag="BraceOver"/>
+                                <MenuItem Header="Over/Under bracket" Click="MathTemplate_Click" Tag="\overbracket{AB} + \underbracket{CD}"/>
+                                <Separator/>
+                                <MenuItem Header="Cancel x̸" Click="MathCmd_Click" Tag="Cancel"/>
                                 <MenuItem Header="Back-cancel" Click="MathCmd_Click" Tag="BCancel"/>
+                                <MenuItem Header="Cross-cancel" Click="MathTemplate_Click" Tag="\xcancel{x}"/>
+                                <MenuItem Header="Cancel-to 0" Click="MathTemplate_Click" Tag="\cancelto{0}{x}"/>
+                                <MenuItem Header="Not ∈" Click="MathTemplate_Click" Tag="\not\in"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Piecewise" ToolTip="Cases / systems">
-                                <MenuItem Header="2 rows" Click="MathCmd_Click" Tag="Cases2"/>
-                                <MenuItem Header="3 rows" Click="MathCmd_Click" Tag="Cases3"/>
-                                <MenuItem Header="4 rows" Click="MathCmd_Click" Tag="Cases4"/>
+                            <local:MenuButton Label="Piecewise" ToolTip="Cases &amp; systems">
+                                <MenuItem Header="2 cases" Click="MathCmd_Click" Tag="Cases2"/>
+                                <MenuItem Header="3 cases" Click="MathCmd_Click" Tag="Cases3"/>
+                                <MenuItem Header="4 cases" Click="MathCmd_Click" Tag="Cases4"/>
+                                <MenuItem Header="Custom grid..." Click="MathMatrixGrid_Click"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Boxed" ToolTip="Frames &amp; callouts">
+                                <MenuItem Header="Single box" Click="MathCmd_Click" Tag="Boxed"/>
+                                <MenuItem Header="Double box" Click="MathCmd_Click" Tag="BoxedDouble"/>
+                                <MenuItem Header="Rounded frame" Click="MathCmd_Click" Tag="BoxedRounded"/>
+                                <MenuItem Header="Shaded highlight" Click="MathCmd_Click" Tag="BoxedShade"/>
                             </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
+
+                <!-- ============ GROUP 4: ALGEBRA & FUNCTIONS ============ -->
+                <RibbonGroup Header="Algebra">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Polynomials" ToolTip="Polynomial templates">
+                                <MenuItem Header="General form" Click="MathTemplate_Click" Tag="a_n x^n + a_{n-1} x^{n-1} + \dots + a_1 x + a_0"/>
+                                <MenuItem Header="Long division" Click="MathTemplate_Click" Tag="\frac{x^2 - 1}{x - 1} = x + 1"/>
+                                <MenuItem Header="Partial fractions" Click="MathTemplate_Click" Tag="\frac{A}{x - r_1} + \frac{B}{x - r_2}"/>
+                                <MenuItem Header="Binomial expansion" Click="MathTemplate_Click" Tag="\sum_{k=0}^{n} \binom{n}{k} x^{n-k} y^k"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Systems" ToolTip="Systems of equations">
+                                <MenuItem Header="2×2 system" Click="MathMatrixGrid_Click"/>
+                                <MenuItem Header="Chained inequality" Click="MathTemplate_Click" Tag="a &lt; x \le b"/>
+                                <MenuItem Header="Interval union" Click="MathTemplate_Click" Tag="(-\infty, a] \cup [b, \infty)"/>
+                                <MenuItem Header="Number line" Click="MathTemplate_Click" Tag="-5 \;\square\!\!\!-\!\!\!-\!\!\!-\;\bullet\!\!\!-\!\!\!-\; 5"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Functions" ToolTip="Functions &amp; transcendentals">
+                                <MenuItem Header="f: A → B" Click="MathTemplate_Click" Tag="f: A \to B"/>
+                                <MenuItem Header="x ↦ f(x)" Click="MathTemplate_Click" Tag="x \mapsto f(x)"/>
+                                <MenuItem Header="f ∘ g" Click="MathTemplate_Click" Tag="(f \circ g)(x)"/>
+                                <MenuItem Header="f⁻¹ inverse" Click="MathTemplate_Click" Tag="f^{-1}(x)"/>
+                                <Separator/>
+                                <MenuItem Header="sin" Click="MathFunction_Click" Tag="sin"/>
+                                <MenuItem Header="cos" Click="MathFunction_Click" Tag="cos"/>
+                                <MenuItem Header="tan" Click="MathFunction_Click" Tag="tan"/>
+                                <MenuItem Header="sec" Click="MathFunction_Click" Tag="sec"/>
+                                <MenuItem Header="csc" Click="MathFunction_Click" Tag="csc"/>
+                                <MenuItem Header="cot" Click="MathFunction_Click" Tag="cot"/>
+                                <MenuItem Header="arcsin" Click="MathFunction_Click" Tag="arcsin"/>
+                                <MenuItem Header="log" Click="MathFunction_Click" Tag="log"/>
+                                <MenuItem Header="log₂" Click="MathTemplate_Click" Tag="\log_2 x"/>
+                                <MenuItem Header="ln" Click="MathFunction_Click" Tag="ln"/>
+                                <MenuItem Header="exp" Click="MathFunction_Click" Tag="exp"/>
+                                <MenuItem Header="sinh" Click="MathFunction_Click" Tag="sinh"/>
+                                <MenuItem Header="cosh" Click="MathFunction_Click" Tag="cosh"/>
+                                <MenuItem Header="tanh" Click="MathFunction_Click" Tag="tanh"/>
+                                <MenuItem Header="gcd" Click="MathFunction_Click" Tag="gcd"/>
+                                <MenuItem Header="lcm" Click="MathFunction_Click" Tag="lcm"/>
+                                <MenuItem Header="max" Click="MathFunction_Click" Tag="max"/>
+                                <MenuItem Header="min" Click="MathFunction_Click" Tag="min"/>
+                                <MenuItem Header="arg" Click="MathFunction_Click" Tag="arg"/>
+                                <MenuItem Header="deg" Click="MathFunction_Click" Tag="deg"/>
+                                <MenuItem Header="sgn" Click="MathTemplate_Click" Tag="\operatorname{sgn}(x)"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Complex" ToolTip="Complex numbers">
+                                <MenuItem Header="Rectangular a+bi" Click="MathTemplate_Click" Tag="a + bi"/>
+                                <MenuItem Header="Polar r(cos+i sin)" Click="MathTemplate_Click" Tag="r(\cos\theta + i\sin\theta)"/>
+                                <MenuItem Header="Euler re^{iθ}" Click="MathTemplate_Click" Tag="re^{i\theta}"/>
+                                <MenuItem Header="Conjugate z̄" Click="MathTemplate_Click" Tag="\bar{z}"/>
+                                <MenuItem Header="Modulus |z|" Click="MathTemplate_Click" Tag="|z|"/>
+                                <MenuItem Header="Re(z)" Click="MathTemplate_Click" Tag="\operatorname{Re}(z)"/>
+                                <MenuItem Header="Im(z)" Click="MathTemplate_Click" Tag="\operatorname{Im}(z)"/>
+                            </local:MenuButton>
+                        </StackPanel>
+                        <local:MenuButton Label="Sequences &amp; Algebra" ToolTip="Sequences, groups, rings">
+                            <MenuItem Header="Arithmetic term aₙ" Click="MathTemplate_Click" Tag="a_n = a_1 + (n-1)d"/>
+                            <MenuItem Header="Geometric term" Click="MathTemplate_Click" Tag="a_n = a_1 r^{n-1}"/>
+                            <MenuItem Header="Recurrence" Click="MathTemplate_Click" Tag="a_n = 2a_{n-1} + 1,\; a_1 = 1"/>
+                            <MenuItem Header="Rising factorial" Click="MathTemplate_Click" Tag="x^{(n)}"/>
+                            <Separator/>
+                            <MenuItem Header="Group (G,∗)" Click="MathTemplate_Click" Tag="(G, *)"/>
+                            <MenuItem Header="Ring (R,+,·)" Click="MathTemplate_Click" Tag="(R, +, \cdot)"/>
+                            <MenuItem Header="Subgroup H≤G" Click="MathTemplate_Click" Tag="H \le G"/>
+                            <MenuItem Header="Quotient G/N" Click="MathTemplate_Click" Tag="G/N"/>
+                            <MenuItem Header="Direct sum A⊕B" Click="MathTemplate_Click" Tag="A \oplus B"/>
+                            <MenuItem Header="Semidirect N⋊H" Click="MathTemplate_Click" Tag="N \rtimes H"/>
+                            <MenuItem Header="Ideal ⟨a⟩" Click="MathTemplate_Click" Tag="\langle a \rangle"/>
+                            <MenuItem Header="Poly ring R[x]" Click="MathTemplate_Click" Tag="R[x]"/>
+                            <MenuItem Header="ker φ" Click="MathTemplate_Click" Tag="\ker \phi"/>
+                            <MenuItem Header="im φ" Click="MathTemplate_Click" Tag="\operatorname{im}\phi"/>
+                        </local:MenuButton>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 5: TRIGONOMETRY & GEOMETRY ============ -->
+                <RibbonGroup Header="Trig &amp; Geometry">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Angles" ToolTip="Angle &amp; shape notation">
+                                <MenuItem Header="∠ABC" Click="MathTemplate_Click" Tag="\angle ABC"/>
+                                <MenuItem Header="Measured ∡" Click="MathTemplate_Click" Tag="\measuredangle ABC"/>
+                                <MenuItem Header="Right angle ∟" Click="MathSym_Click" Tag="∟"/>
+                                <MenuItem Header="△ABC" Click="MathTemplate_Click" Tag="\triangle ABC"/>
+                                <MenuItem Header="Congruent ≅" Click="MathTemplate_Click" Tag="\triangle ABC \cong \triangle DEF"/>
+                                <MenuItem Header="Parallel ∥" Click="MathTemplate_Click" Tag="\overline{AB} \parallel \overline{CD}"/>
+                                <MenuItem Header="Perpendicular ⊥" Click="MathTemplate_Click" Tag="\overline{AB} \perp \overline{CD}"/>
+                                <MenuItem Header="Segment AB" Click="MathTemplate_Click" Tag="\overline{AB}"/>
+                                <MenuItem Header="Ray AB" Click="MathTemplate_Click" Tag="\overrightarrow{AB}"/>
+                                <MenuItem Header="Line AB" Click="MathTemplate_Click" Tag="\overleftrightarrow{AB}"/>
+                                <MenuItem Header="Arc AB" Click="MathTemplate_Click" Tag="\overarc{AB}"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Coordinate" ToolTip="Analytic geometry">
+                                <MenuItem Header="Distance formula" Click="MathTemplate_Click" Tag="d = \sqrt{(x_2-x_1)^2 + (y_2-y_1)^2}"/>
+                                <MenuItem Header="Midpoint" Click="MathTemplate_Click" Tag="M = \left(\frac{x_1+x_2}{2}, \frac{y_1+y_2}{2}\right)"/>
+                                <MenuItem Header="Slope" Click="MathTemplate_Click" Tag="m = \frac{y_2 - y_1}{x_2 - x_1}"/>
+                                <MenuItem Header="Point-slope" Click="MathTemplate_Click" Tag="y - y_1 = m(x - x_1)"/>
+                                <MenuItem Header="Slope-intercept" Click="MathTemplate_Click" Tag="y = mx + b"/>
+                                <MenuItem Header="Circle" Click="MathTemplate_Click" Tag="(x-h)^2 + (y-k)^2 = r^2"/>
+                                <MenuItem Header="Ellipse" Click="MathTemplate_Click" Tag="\frac{x^2}{a^2} + \frac{y^2}{b^2} = 1"/>
+                                <MenuItem Header="Hyperbola" Click="MathTemplate_Click" Tag="\frac{x^2}{a^2} - \frac{y^2}{b^2} = 1"/>
+                                <MenuItem Header="Parabola" Click="MathTemplate_Click" Tag="y = ax^2 + bx + c"/>
+                                <MenuItem Header="Polar (r,θ)" Click="MathTemplate_Click" Tag="(r, \theta)"/>
+                                <MenuItem Header="Spherical (ρ,θ,φ)" Click="MathTemplate_Click" Tag="(\rho, \theta, \phi)"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Identities" ToolTip="Trig identities">
+                                <MenuItem Header="Pythagorean" Click="MathTemplate_Click" Tag="\sin^2\theta + \cos^2\theta = 1"/>
+                                <MenuItem Header="Sum formula" Click="MathTemplate_Click" Tag="\sin(\alpha+\beta) = \sin\alpha\cos\beta + \cos\alpha\sin\beta"/>
+                                <MenuItem Header="Double angle" Click="MathTemplate_Click" Tag="\sin 2\theta = 2\sin\theta\cos\theta"/>
+                                <MenuItem Header="Law of Sines" Click="MathTemplate_Click" Tag="\frac{a}{\sin A} = \frac{b}{\sin B} = \frac{c}{\sin C}"/>
+                                <MenuItem Header="Law of Cosines" Click="MathTemplate_Click" Tag="c^2 = a^2 + b^2 - 2ab\cos C"/>
+                            </local:MenuButton>
+                        </StackPanel>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 6: CALCULUS ============ -->
                 <RibbonGroup Header="Calculus">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <local:MenuButton Label="Limit" ToolTip="Limits">
+                            <local:MenuButton Label="Limits" ToolTip="Limits &amp; asymptotics">
                                 <MenuItem Header="lim x→a" Click="MathCmd_Click" Tag="Limit"/>
                                 <MenuItem Header="lim x→a⁺" Click="MathCmd_Click" Tag="LimitRight"/>
+                                <MenuItem Header="lim x→a⁻" Click="MathTemplate_Click" Tag="\lim_{x \to a^-} f(x)"/>
+                                <MenuItem Header="lim x→∞" Click="MathTemplate_Click" Tag="\lim_{x \to \infty} f(x)"/>
+                                <MenuItem Header="sup / inf" Click="MathTemplate_Click" Tag="\sup_x f,\; \inf_x f"/>
+                                <MenuItem Header="O(n) Landau" Click="MathTemplate_Click" Tag="\mathcal{O}(n)"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Derivative" ToolTip="Derivatives">
+                            <local:MenuButton Label="Derivative" ToolTip="Derivatives &amp; differentials">
                                 <MenuItem Header="dy/dx" Click="MathCmd_Click" Tag="Derivative"/>
                                 <MenuItem Header="dⁿy/dxⁿ" Click="MathCmd_Click" Tag="DerivativeN"/>
                                 <MenuItem Header="∂f/∂x" Click="MathCmd_Click" Tag="Partial"/>
+                                <MenuItem Header="f′(x)" Click="MathTemplate_Click" Tag="f'(x)"/>
+                                <MenuItem Header="Total diff df" Click="MathTemplate_Click" Tag="df = \frac{\partial f}{\partial x}dx + \frac{\partial f}{\partial y}dy"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Integral" ToolTip="Integrals">
+                            <local:MenuButton Label="Integral" ToolTip="Integrals &amp; transforms">
                                 <MenuItem Header="∫ f(x) dx" Click="MathCmd_Click" Tag="Integral"/>
-                                <MenuItem Header="∫ₐᵇ f(x) dx" Click="MathCmd_Click" Tag="IntegralDef"/>
+                                <MenuItem Header="∫ₐᵇ" Click="MathCmd_Click" Tag="IntegralDef"/>
+                                <MenuItem Header="∫₋∞^∞" Click="MathTemplate_Click" Tag="\int_{-\infty}^{\infty} f(x)\,dx"/>
                                 <MenuItem Header="∬" Click="MathCmd_Click" Tag="IntegralDouble"/>
+                                <MenuItem Header="∭" Click="MathTemplate_Click" Tag="\iiint_V f\,dV"/>
+                                <MenuItem Header="∮ contour" Click="MathTemplate_Click" Tag="\oint_C f(z)\,dz"/>
+                                <Separator/>
+                                <MenuItem Header="Laplace transform" Click="MathTemplate_Click" Tag="\mathcal{L}\{f(t)\} = \int_0^\infty f(t)e^{-st}\,dt"/>
+                                <MenuItem Header="Fourier transform" Click="MathTemplate_Click" Tag="\mathcal{F}\{f(t)\} = \int_{-\infty}^{\infty} f(t)e^{-i\omega t}\,dt"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Series" ToolTip="Sums &amp; products">
                                 <MenuItem Header="∑ i=1..n" Click="MathCmd_Click" Tag="Sum"/>
                                 <MenuItem Header="∑ n=0..∞" Click="MathCmd_Click" Tag="SumInfinite"/>
                                 <MenuItem Header="∏ i=1..n" Click="MathCmd_Click" Tag="Product"/>
+                                <MenuItem Header="⋃ ⋂ ⊕ ⊗" Click="MathTemplate_Click" Tag="\bigcup_{i=1}^n A_i,\; \bigcap_{i=1}^n A_i,\; \bigoplus_i V_i,\; \bigotimes_i V_i"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Vector Calc" ToolTip="Vector operators">
-                                <MenuItem Header="∇f gradient" Click="MathCmd_Click" Tag="Gradient"/>
-                                <MenuItem Header="∇·F divergence" Click="MathCmd_Click" Tag="Divergence"/>
-                                <MenuItem Header="∇×F curl" Click="MathCmd_Click" Tag="Curl"/>
-                                <MenuItem Header="∇²f Laplacian" Click="MathCmd_Click" Tag="Laplacian"/>
+                                <MenuItem Header="∇f" Click="MathCmd_Click" Tag="Gradient"/>
+                                <MenuItem Header="∇·F" Click="MathCmd_Click" Tag="Divergence"/>
+                                <MenuItem Header="∇×F" Click="MathCmd_Click" Tag="Curl"/>
+                                <MenuItem Header="∇²f" Click="MathCmd_Click" Tag="Laplacian"/>
+                                <MenuItem Header="Directional D_u f" Click="MathTemplate_Click" Tag="D_{\mathbf{u}} f"/>
                             </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
-                <RibbonGroup Header="Matrices">
+
+                <!-- ============ GROUP 7: LINEAR ALGEBRA ============ -->
+                <RibbonGroup Header="Linear Algebra">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <local:MenuButton Label="Matrix" ToolTip="Insert matrix">
-                                <MenuItem Header="Array (no fences)" Click="MathCmd_Click" Tag="MatrixArray"/>
+                            <local:MenuButton Label="Matrix" ToolTip="Matrix templates">
+                                <MenuItem Header="Custom grid..." Click="MathMatrixGrid_Click"/>
+                                <Separator/>
                                 <MenuItem Header="( ) matrix" Click="MathCmd_Click" Tag="MatrixParen"/>
                                 <MenuItem Header="[ ] matrix" Click="MathCmd_Click" Tag="MatrixBracket"/>
                                 <MenuItem Header="| | determinant" Click="MathCmd_Click" Tag="MatrixDet"/>
                                 <MenuItem Header="‖ ‖ norm" Click="MathCmd_Click" Tag="MatrixNorm"/>
                                 <MenuItem Header="Identity Iₙ" Click="MathCmd_Click" Tag="MatrixIdentity"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Vector" ToolTip="Vector notation">
-                                <MenuItem Header="Column vector" Click="MathCmd_Click" Tag="MatrixArray"/>
-                                <MenuItem Header="Boldface v" Click="MathTemplate_Click" Tag="\mathbf{v}"/>
+                            <local:MenuButton Label="Vectors" ToolTip="Vector notation">
+                                <MenuItem Header="Column vector" Click="MathMatrixGrid_Click"/>
+                                <MenuItem Header="Bold v" Click="MathTemplate_Click" Tag="\mathbf{v}"/>
                                 <MenuItem Header="Arrow v⃗" Click="MathTemplate_Click" Tag="\vec{v}"/>
-                                <MenuItem Header="Basis î" Click="MathSym_Click" Tag="î"/>
-                                <MenuItem Header="Dot product ⋅" Click="MathSym_Click" Tag="⋅"/>
-                                <MenuItem Header="Cross product ×" Click="MathSym_Click" Tag="×"/>
+                                <MenuItem Header="Hat û" Click="MathTemplate_Click" Tag="\hat{\mathbf{u}}"/>
+                                <MenuItem Header="Basis î ĵ k̂" Click="MathTemplate_Click" Tag="\hat{\imath}, \hat{\jmath}, \hat{k}"/>
+                                <MenuItem Header="a·b dot" Click="MathTemplate_Click" Tag="\mathbf{a} \cdot \mathbf{b}"/>
+                                <MenuItem Header="a×b cross" Click="MathTemplate_Click" Tag="\mathbf{a} \times \mathbf{b}"/>
+                                <MenuItem Header="a⊗b tensor" Click="MathTemplate_Click" Tag="\mathbf{a} \otimes \mathbf{b}"/>
+                                <MenuItem Header="span{v₁…vₙ}" Click="MathTemplate_Click" Tag="\operatorname{span}\{\mathbf{v}_1, \dots, \mathbf{v}_n\}"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Matrix Ops" ToolTip="Matrix operations">
-                                <MenuItem Header="Transpose Aᵀ" Click="MathTemplate_Click" Tag="A^{T}"/>
-                                <MenuItem Header="Inverse A⁻¹" Click="MathTemplate_Click" Tag="A^{-1}"/>
-                                <MenuItem Header="det(A)" Click="MathTemplate_Click" Tag="\det(A)"/>
+                                <MenuItem Header="Aᵀ transpose" Click="MathTemplate_Click" Tag="A^{T}"/>
+                                <MenuItem Header="A† dagger" Click="MathTemplate_Click" Tag="A^{\dagger}"/>
+                                <MenuItem Header="A⁻¹ inverse" Click="MathTemplate_Click" Tag="A^{-1}"/>
+                                <MenuItem Header="A⁺ pseudoinverse" Click="MathTemplate_Click" Tag="A^{+}"/>
                                 <MenuItem Header="tr(A)" Click="MathTemplate_Click" Tag="\operatorname{tr}(A)"/>
+                                <MenuItem Header="det(A)" Click="MathTemplate_Click" Tag="\det(A)"/>
+                                <MenuItem Header="rank(A)" Click="MathTemplate_Click" Tag="\operatorname{rank}(A)"/>
+                                <MenuItem Header="Av = λv" Click="MathTemplate_Click" Tag="A\mathbf{v} = \lambda\mathbf{v}"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Modify Array" ToolTip="Edit the matrix at the cursor">
-                                <MenuItem Header="Insert Row Above" Click="MathCmd_Click" Tag="ArrayInsertRowAbove"/>
-                                <MenuItem Header="Insert Row Below" Click="MathCmd_Click" Tag="ArrayInsertRowBelow"/>
-                                <MenuItem Header="Insert Column Left" Click="MathCmd_Click" Tag="ArrayInsertColLeft"/>
-                                <MenuItem Header="Insert Column Right" Click="MathCmd_Click" Tag="ArrayInsertColRight"/>
-                                <Separator/>
-                                <MenuItem Header="Delete Row" Click="MathCmd_Click" Tag="ArrayDeleteRow"/>
-                                <MenuItem Header="Delete Column" Click="MathCmd_Click" Tag="ArrayDeleteCol"/>
-                                <Separator/>
-                                <MenuItem Header="Toggle Vertical Divider" Click="MathCmd_Click" Tag="ArrayToggleVDivider"/>
-                                <MenuItem Header="Toggle Horizontal Divider" Click="MathCmd_Click" Tag="ArrayToggleHDivider"/>
-                                <Separator/>
-                                <MenuItem Header="Align Column Left" Click="MathCmd_Click" Tag="ArrayAlignLeft"/>
-                                <MenuItem Header="Align Column Center" Click="MathCmd_Click" Tag="ArrayAlignCenter"/>
-                                <MenuItem Header="Align Column Right" Click="MathCmd_Click" Tag="ArrayAlignRight"/>
+                        </StackPanel>
+                        <local:MenuButton Label="Modify Array" ToolTip="Edit the matrix at the cursor">
+                            <MenuItem Header="Insert Row Above" Click="MathCmd_Click" Tag="ArrayInsertRowAbove"/>
+                            <MenuItem Header="Insert Row Below" Click="MathCmd_Click" Tag="ArrayInsertRowBelow"/>
+                            <MenuItem Header="Insert Column Left" Click="MathCmd_Click" Tag="ArrayInsertColLeft"/>
+                            <MenuItem Header="Insert Column Right" Click="MathCmd_Click" Tag="ArrayInsertColRight"/>
+                            <Separator/>
+                            <MenuItem Header="Delete Row" Click="MathCmd_Click" Tag="ArrayDeleteRow"/>
+                            <MenuItem Header="Delete Column" Click="MathCmd_Click" Tag="ArrayDeleteCol"/>
+                            <Separator/>
+                            <MenuItem Header="Toggle Vertical Divider" Click="MathCmd_Click" Tag="ArrayToggleVDivider"/>
+                            <MenuItem Header="Toggle Horizontal Divider" Click="MathCmd_Click" Tag="ArrayToggleHDivider"/>
+                            <Separator/>
+                            <MenuItem Header="Align Left" Click="MathCmd_Click" Tag="ArrayAlignLeft"/>
+                            <MenuItem Header="Align Center" Click="MathCmd_Click" Tag="ArrayAlignCenter"/>
+                            <MenuItem Header="Align Right" Click="MathCmd_Click" Tag="ArrayAlignRight"/>
+                        </local:MenuButton>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 8: BOOLEAN & LOGIC ============ -->
+                <RibbonGroup Header="Boolean">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Connectives" ToolTip="Logical operators">
+                                <MenuItem Header="∧ AND" Click="MathCmd_Click" Tag="LogicAnd"/>
+                                <MenuItem Header="∨ OR" Click="MathCmd_Click" Tag="LogicOr"/>
+                                <MenuItem Header="¬ NOT" Click="MathCmd_Click" Tag="LogicNot"/>
+                                <MenuItem Header="⊕ XOR" Click="MathCmd_Click" Tag="LogicXor"/>
+                                <MenuItem Header="⇒ implies" Click="MathCmd_Click" Tag="LogicImplies"/>
+                                <MenuItem Header="⇔ iff" Click="MathCmd_Click" Tag="LogicIff"/>
+                                <MenuItem Header="↑ NAND" Click="MathTemplate_Click" Tag="A \uparrow B"/>
+                                <MenuItem Header="↓ NOR" Click="MathTemplate_Click" Tag="A \downarrow B"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Engineering" ToolTip="Boolean algebra">
+                                <MenuItem Header="Overline Ā" Click="MathCmd_Click" Tag="AccentOverline"/>
+                                <MenuItem Header="Double overline" Click="MathTemplate_Click" Tag="\overline{\overline{A} + \overline{B}}"/>
+                                <MenuItem Header="Prime (A+B)′" Click="MathTemplate_Click" Tag="(A+B)'"/>
+                                <MenuItem Header="⋅ AND / + OR" Click="MathTemplate_Click" Tag="A \cdot B + C"/>
+                                <MenuItem Header="Σm minterms" Click="MathTemplate_Click" Tag="\sum m(0, 2, 5, 7)"/>
+                                <MenuItem Header="ΠM maxterms" Click="MathTemplate_Click" Tag="\prod M(1, 3, 4, 6)"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Quantifiers" ToolTip="Quantifiers &amp; proof marks">
+                                <MenuItem Header="∀" Click="MathCmd_Click" Tag="Forall"/>
+                                <MenuItem Header="∃" Click="MathCmd_Click" Tag="Exists"/>
+                                <MenuItem Header="∄" Click="MathTemplate_Click" Tag="\nexists"/>
+                                <MenuItem Header="∃!" Click="MathTemplate_Click" Tag="\exists!"/>
+                                <MenuItem Header="⊢ proves" Click="MathTemplate_Click" Tag="A \vdash B"/>
+                                <MenuItem Header="⊨ models" Click="MathTemplate_Click" Tag="A \models B"/>
+                                <MenuItem Header="∴" Click="MathCmd_Click" Tag="Therefore"/>
+                                <MenuItem Header="∵" Click="MathCmd_Click" Tag="Because"/>
+                                <MenuItem Header="■ QED" Click="MathCmd_Click" Tag="Qed"/>
+                            </local:MenuButton>
+                        </StackPanel>
+                        <local:MenuButton Label="Tables" ToolTip="Truth tables &amp; K-maps">
+                            <MenuItem Header="Insert truth table..." Click="TruthTable_Click"/>
+                            <MenuItem Header="Insert Karnaugh map..." IsEnabled="False" ToolTip="Coming soon"/>
+                        </local:MenuButton>
+                    </StackPanel>
+                </RibbonGroup>
+
+                <!-- ============ GROUP 9: SETS, NUMBER THEORY & COMBINATORICS ============ -->
+                <RibbonGroup Header="Sets">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Set Ops" ToolTip="Set relations &amp; operations">
+                                <MenuItem Header="∈ element" Click="MathSym_Click" Tag="∈"/>
+                                <MenuItem Header="∉ not in" Click="MathSym_Click" Tag="∉"/>
+                                <MenuItem Header="⊂ proper subset" Click="MathSym_Click" Tag="⊂"/>
+                                <MenuItem Header="⊆ subset" Click="MathSym_Click" Tag="⊆"/>
+                                <MenuItem Header="∪ union" Click="MathSym_Click" Tag="∪"/>
+                                <MenuItem Header="∩ intersection" Click="MathSym_Click" Tag="∩"/>
+                                <MenuItem Header="∖ difference" Click="MathCmd_Click" Tag="SetMinus"/>
+                                <MenuItem Header="△ symmetric diff" Click="MathSym_Click" Tag="△"/>
+                                <MenuItem Header="∅ empty" Click="MathCmd_Click" Tag="EmptySet"/>
+                                <MenuItem Header="𝒰 universal" Click="MathTemplate_Click" Tag="\mathcal{U}"/>
+                                <MenuItem Header="𝒫(A) powerset" Click="MathCmd_Click" Tag="PowerSet"/>
+                                <MenuItem Header="A×B product" Click="MathTemplate_Click" Tag="A \times B"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Set Builder" ToolTip="Set constructors">
+                                <MenuItem Header="{}{x∈ℝ | P(x)}" Click="MathTemplate_Click" Tag="\{x \in \mathbb{R} \mid P(x)\}"/>
+                                <MenuItem Header="{}{x : P(x)}" Click="MathTemplate_Click" Tag="\{x \in \mathbb{R} : P(x)\}"/>
+                                <MenuItem Header="Roster {x₁…xₙ}" Click="MathTemplate_Click" Tag="\{x_1, x_2, \dots, x_n\}"/>
+                                <MenuItem Header="Indexed {Aᵢ}" Click="MathTemplate_Click" Tag="\{A_i\}_{i \in I}"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Combinatorics" ToolTip="Counting notation">
+                                <MenuItem Header="C(n,k)" Click="MathCmd_Click" Tag="Binomial"/>
+                                <MenuItem Header="Multichoose" Click="MathTemplate_Click" Tag="\left(\!\binom{n}{k}\!\right)"/>
+                                <MenuItem Header="nPr permutation" Click="MathTemplate_Click" Tag="{}{}_n P_r"/>
+                                <MenuItem Header="n! factorial" Click="MathCmd_Click" Tag="Factorial"/>
+                                <MenuItem Header="Stirling" Click="MathTemplate_Click" Tag="\genfrac{\{}{\}}{0pt}{}{n}{k}"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Number Theory" ToolTip="Modular arithmetic">
+                                <MenuItem Header="a|b divides" Click="MathTemplate_Click" Tag="a \mid b"/>
+                                <MenuItem Header="a≡b (mod m)" Click="MathCmd_Click" Tag="Congruent"/>
+                                <MenuItem Header="gcd(a,b)" Click="MathTemplate_Click" Tag="\gcd(a, b)"/>
+                                <MenuItem Header="lcm(a,b)" Click="MathTemplate_Click" Tag="\lcm(a, b)"/>
+                                <MenuItem Header="φ(n) totient" Click="MathTemplate_Click" Tag="\varphi(n)"/>
+                                <MenuItem Header="μ(n) mobius" Click="MathTemplate_Click" Tag="\mu(n)"/>
                             </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
-                <RibbonGroup Header="Logic">
-                    <StackPanel Orientation="Horizontal">
-                        <local:MenuButton Label="Truth Table" ToolTip="Generate a truth table">
-                            <MenuItem Header="Insert truth table..." Click="TruthTable_Click"/>
-                        </local:MenuButton>
-                        <local:MenuButton Label="Connectives" ToolTip="Logical operators">
-                            <MenuItem Header="∧ AND" Click="MathCmd_Click" Tag="LogicAnd"/>
-                            <MenuItem Header="∨ OR" Click="MathCmd_Click" Tag="LogicOr"/>
-                            <MenuItem Header="¬ NOT" Click="MathCmd_Click" Tag="LogicNot"/>
-                            <MenuItem Header="⊕ XOR" Click="MathCmd_Click" Tag="LogicXor"/>
-                            <MenuItem Header="⇒ implies" Click="MathCmd_Click" Tag="LogicImplies"/>
-                            <MenuItem Header="⇔ iff" Click="MathCmd_Click" Tag="LogicIff"/>
-                        </local:MenuButton>
-                        <local:MenuButton Label="Quantifiers" ToolTip="Quantifiers &amp; proof marks">
-                            <MenuItem Header="∀ universal" Click="MathCmd_Click" Tag="Forall"/>
-                            <MenuItem Header="∃ existential" Click="MathCmd_Click" Tag="Exists"/>
-                            <MenuItem Header="∴ therefore" Click="MathCmd_Click" Tag="Therefore"/>
-                            <MenuItem Header="∵ because" Click="MathCmd_Click" Tag="Because"/>
-                            <MenuItem Header="■ QED" Click="MathCmd_Click" Tag="Qed"/>
-                        </local:MenuButton>
-                        <local:MenuButton Label="Sets" ToolTip="Set theory &amp; combinatorics">
-                            <MenuItem Header="∅ empty set" Click="MathCmd_Click" Tag="EmptySet"/>
-                            <MenuItem Header="𝒫 power set" Click="MathCmd_Click" Tag="PowerSet"/>
-                            <MenuItem Header="∖ set minus" Click="MathCmd_Click" Tag="SetMinus"/>
-                            <MenuItem Header="C(n,k) binomial" Click="MathCmd_Click" Tag="Binomial"/>
-                            <MenuItem Header="n! factorial" Click="MathCmd_Click" Tag="Factorial"/>
-                            <MenuItem Header="a≡b (mod m)" Click="MathCmd_Click" Tag="Congruent"/>
-                        </local:MenuButton>
+
+                <!-- ============ GROUP 10: PROBABILITY, STATS & UNITS ============ -->
+                <RibbonGroup Header="Probability">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Probability" ToolTip="Probability notation">
+                                <MenuItem Header="Pr(A)" Click="MathTemplate_Click" Tag="\Pr(A)"/>
+                                <MenuItem Header="Pr(A|B)" Click="MathTemplate_Click" Tag="\Pr(A \mid B)"/>
+                                <MenuItem Header="Bayes' theorem" Click="MathTemplate_Click" Tag="P(A|B) = \frac{P(B|A)P(A)}{P(B)}"/>
+                                <MenuItem Header="A⊥⊥B indep" Click="MathTemplate_Click" Tag="A \perp\!\!\!\perp B"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Statistics" ToolTip="Random variables &amp; moments">
+                                <MenuItem Header="E[X]" Click="MathTemplate_Click" Tag="\mathbb{E}[X]"/>
+                                <MenuItem Header="Var(X)" Click="MathTemplate_Click" Tag="\operatorname{Var}(X)"/>
+                                <MenuItem Header="σ² SD" Click="MathTemplate_Click" Tag="\sigma^2"/>
+                                <MenuItem Header="Cov(X,Y)" Click="MathTemplate_Click" Tag="\operatorname{Cov}(X, Y)"/>
+                                <MenuItem Header="x̄ mean" Click="MathTemplate_Click" Tag="\bar{x}"/>
+                                <MenuItem Header="θ̂ estimator" Click="MathTemplate_Click" Tag="\hat{\theta}"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Distributions" ToolTip="Distributions &amp; inference">
+                                <MenuItem Header="X ~ dist" Click="MathTemplate_Click" Tag="X \sim \mathcal{N}(\mu, \sigma^2)"/>
+                                <MenuItem Header="Normal" Click="MathTemplate_Click" Tag="\mathcal{N}(\mu, \sigma^2)"/>
+                                <MenuItem Header="Binomial" Click="MathTemplate_Click" Tag="\operatorname{Bin}(n, p)"/>
+                                <MenuItem Header="Poisson" Click="MathTemplate_Click" Tag="\operatorname{Pois}(\lambda)"/>
+                                <MenuItem Header="H₀ H₁" Click="MathTemplate_Click" Tag="H_0,\; H_1"/>
+                                <MenuItem Header="→d converge" Click="MathTemplate_Click" Tag="X_n \xrightarrow{d} X"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Units" ToolTip="SI units &amp; physics">
+                                <MenuItem Header="9.81 m/s²" Click="MathTemplate_Click" Tag="9.81\;\mathrm{m/s^2}"/>
+                                <MenuItem Header="60 Hz" Click="MathTemplate_Click" Tag="60\;\mathrm{Hz}"/>
+                                <MenuItem Header="Isotope ᴬZX" Click="MathTemplate_Click" Tag="{}{}^{A}_{Z}\mathrm{X}"/>
+                                <MenuItem Header="Commutator [A,B]" Click="MathTemplate_Click" Tag="[\hat{A}, \hat{B}]"/>
+                                <MenuItem Header="Equilibrium ⇌" Click="MathTemplate_Click" Tag="A \rightleftharpoons B"/>
+                                <MenuItem Header="Precipitate ↓" Click="MathTemplate_Click" Tag="A \downarrow B"/>
+                            </local:MenuButton>
+                        </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
+
+                <!-- ============ GROUP 11: FORMATTING & LAYOUT ============ -->
                 <RibbonGroup Header="Format">
-                    <local:MenuButton Label="Numbering" ToolTip="Equation numbers">
-                        <MenuItem Header="Toggle number on this equation" Click="MathNumberToggle_Click"/>
-                        <MenuItem Header="Renumber all equations" Click="MathRenumber_Click"/>
-                    </local:MenuButton>
-                    <local:MenuButton Label="Align" ToolTip="Derivation alignment">
-                        <MenuItem Header="Insert line break" Click="MathCmd_Click" Tag="InsertLineBreak"/>
-                    </local:MenuButton>
-                    <local:MenuButton Label="Math Font" ToolTip="Math alphabet styles">
-                        <MenuItem Header="Normal" Click="MathVariant_Click" Tag="normal"/>
-                        <MenuItem Header="Bold" Click="MathVariant_Click" Tag="bold"/>
-                        <MenuItem Header="Italic" Click="MathVariant_Click" Tag="italic"/>
-                    </local:MenuButton>
-                    <RibbonButton Label="Frame" ToolTip="Toggle border/shading around formula" Click="MathCmd_Click" Tag="FrameToggle"/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Numbering" ToolTip="Equation numbers">
+                                <MenuItem Header="Toggle number" Click="MathNumberToggle_Click"/>
+                                <MenuItem Header="Renumber all" Click="MathRenumber_Click"/>
+                                <MenuItem Header="Insert cross-reference" IsEnabled="False" ToolTip="Coming soon"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Layout" ToolTip="Alignment &amp; breaks">
+                                <MenuItem Header="Insert line break" Click="MathCmd_Click" Tag="InsertLineBreak"/>
+                                <MenuItem Header="Align at =" Click="MathCmd_Click" Tag="AlignAtEquals"/>
+                                <MenuItem Header="Step justification [law]" IsEnabled="False" ToolTip="Coming soon"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Math Font" ToolTip="Math alphabet styles">
+                                <MenuItem Header="Normal" Click="MathVariant_Click" Tag="normal"/>
+                                <MenuItem Header="Upright" Click="MathVariant_Click" Tag="upright"/>
+                                <MenuItem Header="Bold" Click="MathVariant_Click" Tag="bold"/>
+                                <MenuItem Header="Blackboard" Click="MathVariant_Click" Tag="blackboard"/>
+                                <MenuItem Header="Calligraphic" Click="MathVariant_Click" Tag="caligraphic"/>
+                                <MenuItem Header="Fraktur" Click="MathVariant_Click" Tag="fraktur"/>
+                                <MenuItem Header="Sans" Click="MathVariant_Click" Tag="sans"/>
+                                <MenuItem Header="Mono" Click="MathVariant_Click" Tag="mono"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Color" ToolTip="Equation colors — coming soon" IsEnabled="False"/>
+                        </StackPanel>
+                    </StackPanel>
                 </RibbonGroup>
+
+                <!-- ============ GROUP 12: CONVERT & EXPORT ============ -->
                 <RibbonGroup Header="Convert">
-                    <local:MenuButton Label="Display/Inline" ToolTip="Toggle equation display mode">
-                        <MenuItem Header="Toggle display mode" Click="MathCmd_Click" Tag="DisplayToggle"/>
-                        <MenuItem Header="Linear text view" Click="MathCmd_Click" Tag="LinearToggle"/>
-                        <Separator/>
-                        <MenuItem Header="Copy LaTeX source" Click="MathCopyLatex_Click"/>
-                    </local:MenuButton>
-                    <local:MenuButton Label="Copy As" ToolTip="Copy equation">
-                        <MenuItem Header="LaTeX" Click="MathCopyLatex_Click"/>
-                        <MenuItem Header="MathML" Click="MathCopyMathML_Click"/>
-                        <MenuItem Header="PNG image" Click="MathCopyPng_Click"/>
-                    </local:MenuButton>
-                    <local:MenuButton Label="Paste Formula" ToolTip="Paste LaTeX as equation">
-                        <MenuItem Header="Paste LaTeX from clipboard" Click="MathPasteLatex_Click"/>
-                    </local:MenuButton>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <local:MenuButton Label="Display/Inline" ToolTip="Toggle equation display mode">
+                                <MenuItem Header="Toggle display mode" Click="MathCmd_Click" Tag="DisplayToggle"/>
+                                <MenuItem Header="Linear text view" Click="MathCmd_Click" Tag="LinearToggle"/>
+                                <Separator/>
+                                <MenuItem Header="Fractions → Stacked" Click="MathCmd_Click" Tag="FractionStyleStackedAll"/>
+                                <MenuItem Header="Fractions → Skewed" Click="MathCmd_Click" Tag="FractionStyleSkewedAll"/>
+                                <MenuItem Header="Fractions → Linear" Click="MathCmd_Click" Tag="FractionStyleLinearAll"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Copy As" ToolTip="Copy equation">
+                                <MenuItem Header="LaTeX" Click="MathCopyLatex_Click"/>
+                                <MenuItem Header="MathML" Click="MathCopyMathML_Click"/>
+                                <MenuItem Header="Plain text" Click="MathCopyPlain_Click"/>
+                                <MenuItem Header="PNG 300dpi" Click="MathCopyPng_Click"/>
+                            </local:MenuButton>
+                            <local:MenuButton Label="Paste Formula" ToolTip="Paste LaTeX / MathML / OMML">
+                                <MenuItem Header="Paste from clipboard" Click="MathPasteLatex_Click"/>
+                                <MenuItem Header="Type / Paste Formula..." Click="MathPasteFormula_Click"/>
+                            </local:MenuButton>
+                        </StackPanel>
+                    </StackPanel>
                 </RibbonGroup>
             </RibbonTab>
         </Ribbon>
