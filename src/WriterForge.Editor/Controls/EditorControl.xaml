@@ -129,6 +129,38 @@
                                      KeyDown="OutlineList_KeyDown"/>
                         </DockPanel>
                     </Border>
+                    <Border x:Name="ReviewPane" Visibility="Collapsed" Background="White">
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Background="#FFF3F3F3"
+                                    BorderBrush="#FFDDDDDD" BorderThickness="0,0,0,1" Padding="8,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <ComboBox x:Name="ReviewModeBox" Width="150" Margin="0,0,8,0"
+                                              SelectionChanged="ReviewMode_Changed">
+                                        <ComboBoxItem Content="Spelling" Tag="spelling" IsSelected="True"/>
+                                        <ComboBoxItem Content="Grammar" Tag="grammar"/>
+                                        <ComboBoxItem Content="Comments" Tag="comments"/>
+                                        <ComboBoxItem Content="Track Changes" Tag="track"/>
+                                        <ComboBoxItem Content="Accessibility" Tag="access"/>
+                                    </ComboBox>
+                                    <Button Content="Refresh" Padding="10,2" Margin="0,0,6,0"
+                                            Click="ReviewRefresh_Click"/>
+                                    <Button Content="Close" Padding="10,2" Click="ReviewClose_Click"/>
+                                </StackPanel>
+                            </Border>
+                            <ListBox x:Name="ReviewList" BorderThickness="0" Background="Transparent"
+                                     SelectionChanged="ReviewList_SelectionChanged"
+                                     MouseDoubleClick="ReviewList_MouseDoubleClick"/>
+                            <Border DockPanel.Dock="Bottom" Background="#FFF3F3F3"
+                                    BorderBrush="#FFDDDDDD" BorderThickness="0,1,0,0" Padding="8,4">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="ReviewBtnA" Padding="10,2" Margin="0,0,6,0" Visibility="Collapsed"/>
+                                    <Button x:Name="ReviewBtnB" Padding="10,2" Margin="0,0,6,0" Visibility="Collapsed"/>
+                                    <Button x:Name="ReviewBtnC" Padding="10,2" Margin="0,0,6,0" Visibility="Collapsed"/>
+                                    <Button x:Name="ReviewBtnD" Padding="10,2" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Border>
+                        </DockPanel>
+                    </Border>
                     <Canvas x:Name="MarksCanvas" IsHitTestVisible="False" Visibility="Collapsed"/>
                     <Grid x:Name="DrawTableOverlay" Visibility="Collapsed" Background="Transparent"
                           MouseLeftButtonDown="DrawTableOverlay_MouseLeftButtonDown"

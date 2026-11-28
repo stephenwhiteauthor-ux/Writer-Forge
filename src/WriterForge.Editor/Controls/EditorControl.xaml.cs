@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Speech.Synthesis;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -97,7 +98,7 @@ namespace WriterForge.Editor.Controls
             Loaded += (_, _) => { SyncToolbar(); UpdateStatus(); };
 
             _proofTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-            _proofTimer.Tick += (_, _) => { _proofTimer.Stop(); RunProofing(); };
+            _proofTimer.Tick += (_, _) => { _proofTimer.Stop(); RunProofing(); RefreshTrackMarkup(); };
 
             _pageTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
             _pageTimer.Tick += (_, _) => { _pageTimer.Stop(); UpdatePageCount(); };
@@ -852,6 +853,7 @@ namespace WriterForge.Editor.Controls
             if (on == _tracking) return;
             _tracking = on;
             _trackBaseline = on ? DocumentCopier.Copy(Document.Document) : null;
+            RefreshTrackMarkup();
             SyncToolbar();
         }
 
@@ -905,6 +907,541 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
             SetDirty(true);
         }
+
+        // ---------- Review pane (spelling, grammar, comments, track changes, accessibility) ----------
+
+        private enum ReviewMode { Spelling, Grammar, Comments, Track, Accessibility }
+
+        private sealed class ReviewItem
+        {
+            public required string Text { get; init; }
+            public Paragraph? Paragraph { get; init; }
+            public TextPointer? Start { get; init; }
+            public TextPointer? End { get; init; }
+            public string Word { get; init; } = "";
+            public List<string> Suggestions { get; init; } = new();
+            public int CommentIndex { get; init; } = -1;
+            public int GlobalOffset { get; init; } = -1;
+            public override string ToString() => Text;
+        }
+
+        private ReviewMode _reviewMode = ReviewMode.Spelling;
+        private List<ReviewItem>? _reviewItems;
+        private RoutedEventHandler? _reviewActionA;
+        private bool _reviewPaneOpen;
+        private readonly List<Paragraph> _trackMarkupParas = new();
+        private bool _trackMarkupVisible = true;
+        private SpeechSynthesizer? _speaker;
+
+        /// <summary>Open the review pane on the given mode.</summary>
+        public void OpenReviewPane(string mode)
+        {
+            _reviewMode = mode switch
+            {
+                "grammar" => ReviewMode.Grammar,
+                "comments" => ReviewMode.Comments,
+                "track" => ReviewMode.Track,
+                "access" => ReviewMode.Accessibility,
+                _ => ReviewMode.Spelling,
+            };
+            ReviewModeBox.SelectedIndex = _reviewMode switch
+            {
+                ReviewMode.Grammar => 1,
+                ReviewMode.Comments => 2,
+                ReviewMode.Track => 3,
+                ReviewMode.Accessibility => 4,
+                _ => 0,
+            };
+            OutlinePane.Visibility = Visibility.Collapsed;
+            _reviewPaneOpen = true;
+            ReviewPane.Visibility = Visibility.Visible;
+            RefreshReviewPane();
+        }
+
+        public void CloseReviewPane()
+        {
+            _reviewPaneOpen = false;
+            ReviewPane.Visibility = Visibility.Collapsed;
+        }
+
+        public bool IsReviewPaneOpen => _reviewPaneOpen;
+
+        private void ReviewMode_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_reviewPaneOpen || ReviewModeBox.SelectedItem is not ComboBoxItem item) return;
+            _reviewMode = (item.Tag as string) switch
+            {
+                "grammar" => ReviewMode.Grammar,
+                "comments" => ReviewMode.Comments,
+                "track" => ReviewMode.Track,
+                "access" => ReviewMode.Accessibility,
+                _ => ReviewMode.Spelling,
+            };
+            RefreshReviewPane();
+        }
+
+        private void ReviewRefresh_Click(object sender, RoutedEventArgs e) => RefreshReviewPane();
+        private void ReviewClose_Click(object sender, RoutedEventArgs e) => CloseReviewPane();
+
+        private void RefreshReviewPane()
+        {
+            if (!_reviewPaneOpen) return;
+            if (_reviewMode == ReviewMode.Track) RefreshTrackMarkup();
+            _reviewItems = _reviewMode switch
+            {
+                ReviewMode.Grammar => CollectGrammarItems(),
+                ReviewMode.Comments => CollectCommentItems(),
+                ReviewMode.Track => CollectTrackItems(),
+                ReviewMode.Accessibility => CollectAccessibilityItems(),
+                _ => CollectSpellingItems(),
+            };
+            ReviewList.ItemsSource = _reviewItems;
+            ConfigureReviewButtons();
+        }
+
+        private ReviewItem? SelectedReviewItem =>
+            ReviewList.SelectedItem as ReviewItem;
+
+        private void ReviewList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (SelectedReviewItem is { } item) GoToReviewItem(item);
+            ConfigureReviewButtons();
+        }
+
+        private void ReviewList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (SelectedReviewItem is null) return;
+            _reviewActionA?.Invoke(ReviewBtnA, e);
+        }
+
+        private void GoToReviewItem(ReviewItem item)
+        {
+            try
+            {
+                if (item.Start is { } s) Document.CaretPosition = s;
+                else if (item.Paragraph is { } p) Document.CaretPosition = p.ContentStart;
+                (item.Paragraph ?? item.Start?.Paragraph)?.BringIntoView();
+            }
+            catch { }
+        }
+
+        private void ConfigureReviewButtons()
+        {
+            var buttons = new[] { ReviewBtnA, ReviewBtnB, ReviewBtnC, ReviewBtnD };
+            foreach (var b in buttons) { b.Visibility = Visibility.Collapsed; b.Content = ""; }
+            switch (_reviewMode)
+            {
+                case ReviewMode.Spelling:
+                    Show(ReviewBtnA, "Change", ReviewChange_Click, enabled: SelectedHasSuggestions());
+                    Show(ReviewBtnB, "Ignore", ReviewIgnore_Click);
+                    Show(ReviewBtnC, "Add to Dict", ReviewAddDict_Click);
+                    break;
+                case ReviewMode.Grammar:
+                    Show(ReviewBtnA, "Replace", ReviewReplaceGrammar_Click, enabled: SelectedHasReplacements());
+                    break;
+                case ReviewMode.Comments:
+                    Show(ReviewBtnA, "Delete", ReviewDeleteComment_Click);
+                    break;
+                case ReviewMode.Track:
+                    Show(ReviewBtnA, "Accept All", ReviewAcceptAll_Click);
+                    Show(ReviewBtnB, "Reject All", ReviewRejectAll_Click);
+                    break;
+                case ReviewMode.Accessibility:
+                    Show(ReviewBtnA, "Go To", (_, _) => { if (SelectedReviewItem is { } i) GoToReviewItem(i); });
+                    break;
+            }
+            void Show(Button b, string label, RoutedEventHandler handler, bool enabled = true)
+            {
+                b.Content = label; b.IsEnabled = enabled;
+                b.Click -= handler; b.Click += handler;
+                if (ReferenceEquals(b, ReviewBtnA)) _reviewActionA = handler;
+                b.Visibility = Visibility.Visible;
+            }
+        }
+
+        private bool SelectedHasSuggestions() =>
+            SelectedReviewItem?.Suggestions.Count > 0;
+
+        private bool SelectedHasReplacements() =>
+            _reviewMode == ReviewMode.Grammar && SelectedReviewItem is { } i &&
+            _grammarIssues?.Any(g => g.Offset == i.GlobalOffset && g.Replacements.Count > 0) == true;
+
+        // ---------- pane data collectors ----------
+
+        private List<ReviewItem> CollectSpellingItems()
+        {
+            var items = new List<ReviewItem>();
+            var checker = SpellCheckService.Instance;
+            if (!checker.IsAvailable) return items;
+
+            foreach (var run in DocumentTextMap.EnumerateRuns(Document.Document))
+            {
+                var text = run.Text;
+                if (string.IsNullOrEmpty(text)) continue;
+                foreach (Match m in ProofWordPattern.Matches(text))
+                {
+                    var word = m.Value;
+                    if (word.Length < 2 || word.Any(char.IsDigit)) continue;
+                    if (word.All(c => !char.IsLetter(c) || char.IsUpper(c))) continue;
+                    if (IsKnownWord(word)) continue;
+                    var s = run.ContentStart.GetPositionAtOffset(m.Index);
+                    var e = run.ContentStart.GetPositionAtOffset(m.Index + m.Length);
+                    if (s is null || e is null) continue;
+                    items.Add(new ReviewItem
+                    {
+                        Text = $"{word}  —  {string.Join(", ", checker.Suggest(word).Take(4))}",
+                        Word = word,
+                        Start = s, End = e,
+                        Paragraph = s.Paragraph,
+                        Suggestions = checker.Suggest(word),
+                    });
+                }
+            }
+            return items;
+        }
+
+        private List<ReviewItem> CollectGrammarItems()
+        {
+            var items = new List<ReviewItem>();
+            if (_grammarIssues is null || _grammarIssues.Count == 0) return items;
+            DocumentTextMap? map;
+            try { map = DocumentTextMap.Build(Document.Document); }
+            catch { return items; }
+            if (!string.Equals(map.Text, _grammarCheckedText, StringComparison.Ordinal)) return items;
+
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            foreach (var issue in _grammarIssues)
+            {
+                var range = map.RangeForSpan(issue.Offset, issue.Length);
+                if (range is null) continue;
+                var excerpt = issue.Offset >= 0 && issue.Offset + issue.Length <= map.Text.Length
+                    ? map.Text.Substring(issue.Offset, Math.Min(issue.Length, 60)) : "";
+                var msg = issue.ShortMessage ?? issue.Message ?? "Grammar issue";
+                items.Add(new ReviewItem
+                {
+                    Text = $"{msg}  —  \"{excerpt}\"",
+                    Start = range.Start, End = range.End,
+                    Paragraph = range.Start.Paragraph,
+                    Suggestions = issue.Replacements,
+                    GlobalOffset = issue.Offset,
+                });
+            }
+            return items;
+        }
+
+        private List<ReviewItem> CollectCommentItems()
+        {
+            var items = new List<ReviewItem>();
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            for (var i = 0; i < CommentList.Count; i++)
+            {
+                var c = CommentList[i];
+                var para = c.ParagraphIndex >= 0 && c.ParagraphIndex < paras.Count
+                    ? paras[c.ParagraphIndex] : null;
+                var preview = para is null ? "" : PlainText(para).Trim();
+                if (preview.Length > 60) preview = preview[..60] + "…";
+                items.Add(new ReviewItem
+                {
+                    Text = $"{c.Author}: {c.Text}   ({preview})",
+                    Paragraph = para,
+                    CommentIndex = i,
+                });
+            }
+            return items;
+        }
+
+        private List<ReviewItem> CollectTrackItems()
+        {
+            var items = new List<ReviewItem>();
+            if (!_tracking || _trackBaseline is null)
+            {
+                items.Add(new ReviewItem { Text = "Track Changes is off — enable it on the Review tab." });
+                return items;
+            }
+            var before = ParagraphTexts(_trackBaseline)
+                .GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+            var afterParas = BlockTree.AllParagraphs(Document.Document).ToList();
+            var added = 0;
+            foreach (var p in afterParas)
+            {
+                var t = PlainText(p);
+                if (before.TryGetValue(t, out var n) && n > 0) before[t] = n - 1;
+                else
+                {
+                    added++;
+                    var preview = t.Trim();
+                    if (preview.Length > 60) preview = preview[..60] + "…";
+                    items.Add(new ReviewItem
+                    {
+                        Text = $"Added: \"{preview}\"",
+                        Paragraph = p,
+                    });
+                }
+            }
+            var removed = before.Values.Sum();
+            items.Insert(0, new ReviewItem
+            {
+                Text = $"{added} added, {removed} removed vs baseline",
+            });
+            return items;
+        }
+
+        private List<ReviewItem> CollectAccessibilityItems()
+        {
+            var items = new List<ReviewItem>();
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var prevLevel = 0;
+            foreach (var p in paras)
+            {
+                var level = StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p));
+                if (level == 0) continue;
+                if (prevLevel > 0 && level > prevLevel + 1)
+                {
+                    var t = PlainText(p).Trim();
+                    items.Add(new ReviewItem
+                    {
+                        Text = $"Heading level skips from H{prevLevel} to H{level}: \"{(t.Length > 50 ? t[..50] + "…" : t)}\"",
+                        Paragraph = p,
+                    });
+                }
+                prevLevel = level;
+            }
+            var imgCount = 0;
+            foreach (var inline in BlockTree.AllInlines(Document.Document))
+            {
+                if (inline is InlineUIContainer c && c.Child is System.Windows.Controls.Image)
+                {
+                    imgCount++;
+                    var para = c.Parent as Paragraph ?? FindAncestorParagraph(c);
+                    items.Add(new ReviewItem
+                    {
+                        Text = "Image has no alt text (screen readers cannot describe it)",
+                        Paragraph = para,
+                    });
+                }
+            }
+            if (items.Count == 0 && imgCount == 0)
+                items.Add(new ReviewItem { Text = "No accessibility issues found." });
+            return items;
+        }
+
+        private static Paragraph? FindAncestorParagraph(Inline inline)
+        {
+            for (DependencyObject? cur = inline.Parent; cur is not null;)
+            {
+                if (cur is Paragraph p) return p;
+                cur = cur is FrameworkContentElement fce ? fce.Parent : LogicalTreeHelper.GetParent(cur);
+            }
+            return null;
+        }
+
+        // ---------- pane actions ----------
+
+        private void ReviewChange_Click(object sender, RoutedEventArgs e)
+        {
+            var item = SelectedReviewItem;
+            if (item is null || item.Suggestions.Count == 0 || item.Start is null || item.End is null) return;
+            var range = new TextRange(item.Start, item.End);
+            range.Text = item.Suggestions[0];
+            _knownWords.Remove(item.Word);
+            _unknownWords.Remove(item.Word);
+            RefreshReviewPane();
+            ResetProofing();
+        }
+
+        private void ReviewIgnore_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedReviewItem is { Word.Length: > 0 } item)
+            {
+                SpellCheckService.Instance.Ignore(item.Word);
+                _knownWords.Remove(item.Word);
+                _unknownWords.Remove(item.Word);
+                RefreshReviewPane();
+                ResetProofing();
+            }
+        }
+
+        private void ReviewAddDict_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedReviewItem is { Word.Length: > 0 } item)
+            {
+                SpellCheckService.Instance.AddToDictionary(item.Word);
+                _knownWords.Remove(item.Word);
+                _unknownWords.Remove(item.Word);
+                RefreshReviewPane();
+                ResetProofing();
+            }
+        }
+
+        private void ReviewReplaceGrammar_Click(object sender, RoutedEventArgs e)
+        {
+            var item = SelectedReviewItem;
+            if (item is null || item.Start is null || item.End is null) return;
+            var issue = _grammarIssues?.FirstOrDefault(g => g.Offset == item.GlobalOffset);
+            if (issue is null || issue.Replacements.Count == 0) return;
+            new TextRange(item.Start, item.End).Text = issue.Replacements[0];
+            RefreshReviewPane();
+            ResetProofing();
+        }
+
+        private void ReviewDeleteComment_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedReviewItem is { CommentIndex: >= 0 } item)
+            {
+                RemoveComment(item.CommentIndex);
+                RefreshReviewPane();
+            }
+        }
+
+        private void ReviewAcceptAll_Click(object sender, RoutedEventArgs e) => AcceptAllChanges();
+        private void ReviewRejectAll_Click(object sender, RoutedEventArgs e) => RejectAllChanges();
+
+        // ---------- track-changes markup ----------
+
+        /// <summary>Show/hide green highlighting of paragraphs added since tracking began.</summary>
+        public void SetTrackMarkupVisible(bool visible)
+        {
+            _trackMarkupVisible = visible;
+            RefreshTrackMarkup();
+        }
+
+        private void RefreshTrackMarkup()
+        {
+            foreach (var p in _trackMarkupParas) p.ClearValue(TextElement.BackgroundProperty);
+            _trackMarkupParas.Clear();
+            if (!_tracking || _trackBaseline is null || !_trackMarkupVisible) return;
+
+            var before = ParagraphTexts(_trackBaseline)
+                .GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+            var addedBrush = CreateFrozenBrush(0xE6, 0xF4, 0xEA); // light green
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                var t = PlainText(p);
+                if (before.TryGetValue(t, out var n) && n > 0) before[t] = n - 1;
+                else
+                {
+                    p.SetValue(TextElement.BackgroundProperty, addedBrush);
+                    _trackMarkupParas.Add(p);
+                }
+            }
+        }
+
+        // ---------- Read Aloud ----------
+
+        /// <summary>Speak the selection (or whole document) via SAPI. Call again to stop.</summary>
+        public void ToggleReadAloud()
+        {
+            _speaker ??= new SpeechSynthesizer();
+            if (_speaker.State == SynthesizerState.Speaking)
+            {
+                _speaker.SpeakAsyncCancelAll();
+                return;
+            }
+            var text = !Document.Selection.IsEmpty
+                ? Document.Selection.Text
+                : string.Join(" ", BlockTree.AllParagraphs(Document.Document).Select(PlainText));
+            if (string.IsNullOrWhiteSpace(text)) return;
+            _speaker.SpeakAsync(text);
+        }
+
+        // ---------- Compare documents ----------
+
+        /// <summary>
+        /// Compare the current document against another file (.wforge/.docx/.rtf/.txt)
+        /// and show a paragraph-level diff (deletions struck through, insertions
+        /// in green) in a dialog.
+        /// </summary>
+        public void CompareDocument(string path)
+        {
+            FlowDocument other;
+            try
+            {
+                other = LoadComparisonDocument(path);
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show($"Could not open comparison file:\n{ex.Message}",
+                    "Compare", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+            var diff = BuildComparison(other);
+            new Windows.CompareWindow(diff, Path.GetFileName(path)) { Owner = Window.GetWindow(this) }.ShowDialog();
+        }
+
+        private static FlowDocument LoadComparisonDocument(string path)
+        {
+            if (path.EndsWith(".wforge", StringComparison.OrdinalIgnoreCase))
+                return WforgePackage.Load(path).Document;
+            if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
+                return DocxService.Import(path);
+            var doc = new FlowDocument();
+            var range = new TextRange(doc.ContentStart, doc.ContentEnd);
+            var format = path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
+                ? DataFormats.Text : DataFormats.Rtf;
+            using var stream = File.OpenRead(path);
+            range.Load(stream, format);
+            return doc;
+        }
+
+        /// <summary>LCS paragraph diff: equal / deleted / inserted runs.</summary>
+        private FlowDocument BuildComparison(FlowDocument other)
+        {
+            var a = BlockTree.AllParagraphs(Document.Document).Select(PlainText).ToList();
+            var b = BlockTree.AllParagraphs(other).Select(PlainText).ToList();
+
+            // LCS lengths table.
+            var n = a.Count; var m = b.Count;
+            var dp = new int[n + 1, m + 1];
+            for (var i = n - 1; i >= 0; i--)
+            for (var j = m - 1; j >= 0; j--)
+                dp[i, j] = a[i] == b[j] ? dp[i + 1, j + 1] + 1 : Math.Max(dp[i + 1, j], dp[i, j + 1]);
+
+            var result = new FlowDocument { PagePadding = new Thickness(48) };
+            result.Blocks.Add(new Paragraph(new Run($"Comparison with other document — {n} vs {m} paragraphs")
+            { FontWeight = FontWeights.Bold, FontSize = 14 }));
+
+            var i2 = 0; var j2 = 0;
+            var otherParas = BlockTree.AllParagraphs(other).ToList();
+            var thisParas = BlockTree.AllParagraphs(Document.Document).ToList();
+            while (i2 < n && j2 < m)
+            {
+                if (a[i2] == b[j2])
+                {
+                    result.Blocks.Add(DocumentCopier.Copy(thisParas[i2]));
+                    i2++; j2++;
+                }
+                else if (dp[i2 + 1, j2] >= dp[i2, j2 + 1])
+                {
+                    result.Blocks.Add(DeletedParagraph(thisParas[i2]));
+                    i2++;
+                }
+                else
+                {
+                    result.Blocks.Add(InsertedParagraph(otherParas[j2]));
+                    j2++;
+                }
+            }
+            while (i2 < n) result.Blocks.Add(DeletedParagraph(thisParas[i2++]));
+            while (j2 < m) result.Blocks.Add(InsertedParagraph(otherParas[j2++]));
+            return result;
+        }
+
+        private static Paragraph MarkedParagraph(Paragraph source, Brush fg, TextDecorationCollection? deco)
+        {
+            var copy = DocumentCopier.Copy(source);
+            copy.Foreground = fg;
+            // Apply decorations to all runs inside.
+            foreach (var run in DocumentTextMap.EnumerateRuns(copy.Inlines))
+                run.TextDecorations = deco;
+            return copy;
+        }
+
+        private static Paragraph DeletedParagraph(Paragraph source) =>
+            MarkedParagraph(source, Brushes.DarkRed,
+                new TextDecorationCollection { new TextDecoration { Location = TextDecorationLocation.Strikethrough } });
+
+        private static Paragraph InsertedParagraph(Paragraph source) =>
+            MarkedParagraph(source, Brushes.DarkGreen, null);
 
         // ---------- Draw table ----------
 

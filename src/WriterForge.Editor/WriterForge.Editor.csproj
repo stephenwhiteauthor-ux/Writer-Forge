@@ -12,6 +12,7 @@
     <PackageReference Include="Microsoft.Kiota.Abstractions" Version="1.22.2" />
     <PackageReference Include="PleOps.LanguageTool.Client" Version="1.0.0" />
     <PackageReference Include="QuestPDF" Version="2026.9.2" />
+    <PackageReference Include="System.Speech" Version="8.0.0" />
     <PackageReference Include="WeCantSpell.Hunspell" Version="7.0.1" />
   </ItemGroup>
 

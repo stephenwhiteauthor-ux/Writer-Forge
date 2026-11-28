@@ -537,8 +537,10 @@
             <RibbonTab Header="Review">
                 <RibbonGroup Header="Changes">
                     <RibbonToggleButton x:Name="TrackChangesToggle" Label="Track Changes" ToolTip="Snapshot the document for accept/reject" Click="TrackChangesToggle_Click"/>
+                    <RibbonToggleButton x:Name="MarkupToggle" Label="Show Markup" ToolTip="Highlight paragraphs added since tracking began" IsChecked="True" Click="MarkupToggle_Click"/>
                     <RibbonButton Label="Accept" ToolTip="Accept all changes (new baseline)" Click="AcceptChanges_Click"/>
                     <RibbonButton Label="Reject" ToolTip="Restore the document to the tracking baseline" Click="RejectChanges_Click"/>
+                    <RibbonButton Label="Pane" ToolTip="Track changes task pane" Click="TrackPane_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Comments">
                     <RibbonButton Label="New Comment" ToolTip="Comment on the current paragraph" Click="NewComment_Click"/>
@@ -548,12 +550,20 @@
                         <MenuItem Header="Next Comment" Click="NextComment_Click"/>
                     </RibbonMenuButton>
                     <RibbonButton Label="Show All" ToolTip="List all comments" Click="ShowComments_Click"/>
+                    <RibbonButton Label="Pane" ToolTip="Comments task pane" Click="CommentsPane_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Proofing">
-                    <RibbonButton Label="Writing Analysis..." ToolTip="Repeated words, passive voice, adverbs" Click="Analysis_Click"/>
-                    <RibbonButton Label="Statistics" ToolTip="Document statistics" Click="Statistics_Click"/>
-                    <RibbonButton Label="Writing Progress..." ToolTip="Daily word counts and targets" Click="Progress_Click"/>
-                    <RibbonButton Label="Page Count" ToolTip="Run pagination engine (debug)" Click="PageCount_Click"/>
+                    <RibbonButton Label="Spelling..." ToolTip="Spelling task pane" Click="SpellingPane_Click"/>
+                    <RibbonButton Label="Grammar..." ToolTip="Grammar task pane" Click="GrammarPane_Click"/>
+                    <RibbonButton Label="Thesaurus" IsEnabled="False" ToolTip="No thesaurus database is included"/>
+                    <RibbonButton Label="Word Count" ToolTip="Document statistics" Click="Statistics_Click"/>
+                    <RibbonButton Label="Accessibility" ToolTip="Check accessibility" Click="Accessibility_Click"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Speech">
+                    <RibbonButton Label="Read Aloud" ToolTip="Speak selection or document — click again to stop" Click="ReadAloud_Click"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Compare">
+                    <RibbonButton Label="Compare..." ToolTip="Compare with another document" Click="Compare_Click"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Typography">
                     <RibbonButton Label="Smart Quotes" Click="SmartQuotes_Click"/>

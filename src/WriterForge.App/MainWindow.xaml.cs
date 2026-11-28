@@ -323,6 +323,25 @@ public partial class MainWindow : RibbonWindow
         var summary = Editor.CommentsSummary();
         MessageBox.Show(summary, "Comments", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    private void SpellingPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("spelling");
+    private void GrammarPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("grammar");
+    private void CommentsPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("comments");
+    private void TrackPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("track");
+    private void Accessibility_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("access");
+    private void ReadAloud_Click(object sender, RoutedEventArgs e) => Editor.ToggleReadAloud();
+    private void MarkupToggle_Click(object sender, RoutedEventArgs e) =>
+        Editor.SetTrackMarkupVisible(MarkupToggle.IsChecked == true);
+
+    private void Compare_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Compare with document",
+            Filter = "Documents (*.wforge;*.docx;*.rtf;*.txt)|*.wforge;*.docx;*.rtf;*.txt|WriterForge (*.wforge)|*.wforge|Word (*.docx)|*.docx",
+        };
+        if (dlg.ShowDialog(this) == true) Editor.CompareDocument(dlg.FileName);
+    }
     private void ListStyle_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string tag } && Enum.TryParse<TextMarkerStyle>(tag, out var style))
