@@ -1128,34 +1128,28 @@ namespace NativeMath.Editor.Controls
                 }
             }
 
-            /// <summary>Paint the caret: a bar after the active text run, a highlight
-            /// on the active placeholder slot, or a bar at formula end.</summary>
+            /// <summary>Paint a thin caret bar: after the active text run, at the
+            /// left edge of the active slot, or at formula end. No fills/frames —
+            /// anything boxy reads as a rendering bug to users.</summary>
             private void DrawCaret(DrawingContext dc, Dictionary<MathAtom, Rect> bounds, Size formulaSize)
             {
                 var caret = _owner.CaretAtom;
                 var pen = new Pen(new SolidColorBrush(Color.FromArgb(230, 0x1E, 0x5A, 0x96)), 1.6);
+                double bx, top, bottom;
                 if (caret is not null && bounds.TryGetValue(caret, out var r))
                 {
-                    if (caret is PlaceholderAtom)
-                    {
-                        // subtle blue frame around the slot + caret bar at its left
-                        dc.DrawRectangle(null, pen, r);
-                        dc.DrawLine(pen, new Point(r.Left, r.Y + r.Height * 0.1),
-                            new Point(r.Left, r.Y + r.Height * 0.9));
-                    }
-                    else
-                    {
-                        var bx = r.Right - 0.5;
-                        dc.DrawLine(pen, new Point(bx, r.Y + r.Height * 0.12),
-                            new Point(bx, r.Y + r.Height * 0.88));
-                    }
+                    bx = caret is PlaceholderAtom ? r.Left : r.Right - 0.5;
+                    top = r.Y + r.Height * 0.15;
+                    bottom = r.Y + r.Height * 0.85;
                 }
                 else if (_owner.CaretAtEnd)
                 {
-                    var bx = 4 + formulaSize.Width;
-                    dc.DrawLine(pen, new Point(bx, 4 + formulaSize.Height * 0.1),
-                        new Point(bx, 4 + formulaSize.Height * 0.9));
+                    bx = 4 + formulaSize.Width;
+                    top = 4 + formulaSize.Height * 0.15;
+                    bottom = 4 + formulaSize.Height * 0.85;
                 }
+                else return;
+                dc.DrawLine(pen, new Point(bx, top), new Point(bx, bottom));
             }
         }
     }

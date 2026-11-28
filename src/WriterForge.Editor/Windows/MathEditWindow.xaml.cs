@@ -19,7 +19,8 @@ namespace WriterForge.Editor.Windows
         public MathEditWindow()
         {
             InitializeComponent();
-            MathEditor.Focus();
+            Loaded += (_, _) => MathEditor.Focus();
+            Activated += (_, _) => Dispatcher.BeginInvoke(() => MathEditor.Focus());
         }
 
         /// <summary>Load formula state into the editor.</summary>
