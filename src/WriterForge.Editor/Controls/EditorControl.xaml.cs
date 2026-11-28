@@ -2757,6 +2757,49 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
         }
 
+        // ---------- Developer tab: content controls, design mode, form protection ----------
+
+        /// <summary>Insert an interactive form field (content control) at the caret.</summary>
+        public void InsertContentControl(ControlKind kind)
+        {
+            var el = ContentControlService.Build(kind);
+            InsertInlineAtCaret(new InlineUIContainer(el));
+        }
+
+        /// <summary>Design Mode: show control boundaries and titles.</summary>
+        public bool DesignMode => ContentControlService.DesignMode;
+        public void SetDesignMode(bool on) => ContentControlService.SetDesignMode(on);
+
+        /// <summary>Properties of the content control at the caret, if any.</summary>
+        public FrameworkElement? ContentControlAtCaret() => ContentControlService.AtCaret(Document);
+
+        /// <summary>
+        /// Restrict Editing → fill-in-forms mode: locks the document text while
+        /// content controls (separate UI elements) stay interactive.
+        /// </summary>
+        public bool FormProtection
+        {
+            get => Document.IsReadOnly;
+            set => Document.IsReadOnly = value;
+        }
+
+        /// <summary>Path of the attached document template (Developer → Document Template).</summary>
+        public string? TemplatePath
+        {
+            get => Metadata.TemplatePath;
+            set => Metadata.TemplatePath = value;
+        }
+
+        /// <summary>Re-apply template styles on open.</summary>
+        public bool UpdateStylesOnOpen
+        {
+            get => Metadata.UpdateStylesOnOpen;
+            set => Metadata.UpdateStylesOnOpen = value;
+        }
+
+        /// <summary>Flag the document as modified (metadata-only changes).</summary>
+        public void MarkDirty() => SetDirty(true);
+
         private void ApplyRecordedBrush(DependencyProperty property, string hex)
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));

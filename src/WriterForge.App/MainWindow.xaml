@@ -616,6 +616,58 @@
                     <RibbonButton Label="Settings..." Click="Settings_Click"/>
                 </RibbonGroup>
             </RibbonTab>
+
+            <!-- ================= DEVELOPER ================= -->
+            <RibbonTab Header="Developer">
+                <RibbonGroup Header="Code">
+                    <RibbonButton Label="Visual Basic" ToolTip="Macro editor — WriterForge macros are recorded action lists, not VBA" Click="MacroEditor_Click"/>
+                    <StackPanel>
+                        <RibbonButton Label="Macros..." ToolTip="Run, edit, and manage saved macros" Click="Macros_Click"/>
+                        <RibbonButton x:Name="RecordMacroBtn" Label="Record Macro" ToolTip="Capture editing actions as a macro" Click="RecordMacro_Click"/>
+                        <RibbonToggleButton x:Name="PauseMacroToggle" Label="Pause Recording" ToolTip="Suspend capture while recording" IsChecked="False" Click="PauseMacro_Click"/>
+                    </StackPanel>
+                    <RibbonMenuButton Label="Macro Security" ToolTip="Allow or block macros">
+                        <MenuItem Header="Enable macros" IsCheckable="True" IsChecked="True" Click="MacroSecurity_Click"/>
+                        <MenuItem Header="WriterForge macros are local action lists — no VBA engine or security sandbox exists yet" IsEnabled="False"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Controls">
+                    <UniformGrid Rows="3" Columns="3" Width="150">
+                        <RibbonButton Label="Rich Text" ToolTip="Multi-paragraph formatted text field" Click="CcRichText_Click"/>
+                        <RibbonButton Label="Plain Text" ToolTip="Unformatted text field" Click="CcPlainText_Click"/>
+                        <RibbonButton Label="Picture" ToolTip="Image placeholder field" Click="CcPicture_Click"/>
+                        <RibbonButton Label="Gallery" ToolTip="Building-block picker — not supported" IsEnabled="False"/>
+                        <RibbonButton Label="Check Box" ToolTip="Clickable checkbox field" Click="CcCheckBox_Click"/>
+                        <RibbonButton Label="Combo Box" ToolTip="Type-or-pick dropdown field" Click="CcComboBox_Click"/>
+                        <RibbonButton Label="Drop-Down" ToolTip="Pick-from-list-only field" Click="CcDropDown_Click"/>
+                        <RibbonButton Label="Date Picker" ToolTip="Calendar date field" Click="CcDatePicker_Click"/>
+                        <RibbonButton Label="Repeating Section" ToolTip="Not supported — needs row-templating" IsEnabled="False"/>
+                    </UniformGrid>
+                    <StackPanel>
+                        <RibbonToggleButton x:Name="DesignModeToggle" Label="Design Mode" ToolTip="Show control boundaries and titles" IsChecked="False" Click="DesignMode_Click"/>
+                        <RibbonButton Label="Properties" ToolTip="Edit the control at the caret" Click="CcProperties_Click"/>
+                        <RibbonMenuButton Label="Group" ToolTip="Protected groups — not supported">
+                            <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
+                        </RibbonMenuButton>
+                        <RibbonMenuButton Label="Legacy Tools" ToolTip="Word 97-2003 form fields — not supported">
+                            <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
+                        </RibbonMenuButton>
+                    </StackPanel>
+                </RibbonGroup>
+                <RibbonGroup Header="Mapping">
+                    <RibbonButton Label="XML Mapping Pane" ToolTip="Custom XML data binding — not supported" IsEnabled="False"/>
+                </RibbonGroup>
+                <RibbonGroup Header="Protect">
+                    <RibbonToggleButton x:Name="RestrictToggle" Label="Restrict Editing" ToolTip="Fill-in-forms mode: locks text, keeps fields editable" IsChecked="False" Click="RestrictEditing_Click"/>
+                    <RibbonMenuButton Label="Block Authors" ToolTip="Requires real-time co-authoring — not supported">
+                        <MenuItem Header="Not supported in WriterForge" IsEnabled="False"/>
+                    </RibbonMenuButton>
+                </RibbonGroup>
+                <RibbonGroup Header="Templates">
+                    <RibbonButton Label="Document Template" ToolTip="Attach a .dotx/.dotm template" Click="DocumentTemplate_Click"/>
+                    <RibbonButton Label="Add-ins" ToolTip="Word and COM add-in inventory" Click="Addins_Click"/>
+                </RibbonGroup>
+            </RibbonTab>
         </Ribbon>
 
         <editor:EditorControl Grid.Row="1" x:Name="Editor"/>

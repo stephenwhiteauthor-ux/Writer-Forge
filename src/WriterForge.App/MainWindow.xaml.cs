@@ -1642,4 +1642,95 @@ public partial class MainWindow : RibbonWindow
         Editor.DocumentSurface.Focus();
         Editor.DocumentSurface.SelectAll();
     }
+
+    // ---------- Developer tab ----------
+
+    private bool MacrosAllowed()
+    {
+        if (_settings.MacrosEnabled) return true;
+        MessageBox.Show(this, "Macros are disabled by Macro Security (Developer tab).",
+            "Macros disabled", MessageBoxButton.OK, MessageBoxImage.Information);
+        return false;
+    }
+
+    private void MacroSecurity_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem menuItem)
+        {
+            _settings.MacrosEnabled = menuItem.IsChecked == true;
+            _settings.Save();
+        }
+    }
+
+    private void Macros_Click(object sender, RoutedEventArgs e)
+    {
+        if (!MacrosAllowed()) return;
+        new MacrosWindow(Editor) { Owner = this }.ShowDialog();
+    }
+
+    private void MacroEditor_Click(object sender, RoutedEventArgs e)
+    {
+        // No VBA engine — this opens the macro library where Edit shows the
+        // recorded action list as pseudo-code.
+        if (!MacrosAllowed()) return;
+        new MacrosWindow(Editor) { Owner = this }.ShowDialog();
+    }
+
+    private void RecordMacro_Click(object sender, RoutedEventArgs e)
+    {
+        if (!MacrosAllowed()) return;
+        new MacroRecorderWindow(Editor) { Owner = this }.ShowDialog();
+        PauseMacroToggle.IsChecked = false;
+    }
+
+    private void PauseMacro_Click(object sender, RoutedEventArgs e)
+    {
+        var on = PauseMacroToggle.IsChecked == true;
+        MacroRecorder.SetPaused(on);
+        RecordMacroBtn.IsEnabled = !on;
+    }
+
+    private void CcRichText_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.RichText);
+    private void CcPlainText_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.PlainText);
+    private void CcPicture_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.Picture);
+    private void CcCheckBox_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.CheckBox);
+    private void CcComboBox_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.ComboBox);
+    private void CcDropDown_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.DropDown);
+    private void CcDatePicker_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.DatePicker);
+
+    private void DesignMode_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.SetDesignMode(DesignModeToggle.IsChecked == true);
+    }
+
+    private void CcProperties_Click(object sender, RoutedEventArgs e)
+    {
+        var root = Editor.ContentControlAtCaret();
+        var props = root is null ? null : ControlProps.Get(root);
+        if (root is null || props is null)
+        {
+            MessageBox.Show(this, "Place the cursor inside a content control first.",
+                "Content Control Properties", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        new ContentControlPropertiesWindow(root, props) { Owner = this }.ShowDialog();
+        Editor.MarkDirty();
+    }
+
+    private void RestrictEditing_Click(object sender, RoutedEventArgs e)
+    {
+        var on = RestrictToggle.IsChecked == true;
+        Editor.FormProtection = on;
+        Editor.DocumentSurface.Focus();
+    }
+
+    private void DocumentTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        new TemplateWindow(Editor) { Owner = this }.ShowDialog();
+    }
+
+    private void Addins_Click(object sender, RoutedEventArgs e)
+    {
+        new AddinsWindow(Editor) { Owner = this }.ShowDialog();
+    }
 }

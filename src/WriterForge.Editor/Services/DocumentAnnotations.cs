@@ -44,6 +44,9 @@ namespace WriterForge.Editor.Services
                 }
             }
             metadata.FootnoteMarkers = markers.Count > 0 ? markers : null;
+
+            var controls = ContentControlService.Collect(document);
+            metadata.ContentControls = controls.Count > 0 ? controls : null;
         }
 
         /// <summary>
@@ -83,6 +86,9 @@ namespace WriterForge.Editor.Services
                     if (run is not null) EditorTags.SetFootnoteId(run, m.Id);
                 }
             }
+
+            if (metadata.ContentControls is { Count: > 0 } controls)
+                ContentControlService.Apply(document, controls);
 
             return true;
         }

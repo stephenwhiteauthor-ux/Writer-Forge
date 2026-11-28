@@ -1,0 +1,28 @@
+<Window x:Class="WriterForge.Editor.Windows.TemplateWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Templates and Add-ins" Width="520" Height="300"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="Document template" FontWeight="SemiBold"/>
+        <TextBox x:Name="PathBox" Grid.Row="1" Margin="0,6,0,10" IsReadOnly="True"
+                 Text="(none — based on Normal)" Padding="4,3"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
+            <Button Content="Attach..." Width="90" Margin="0,0,8,0" Click="Attach_Click"/>
+            <CheckBox x:Name="UpdateStyles" VerticalAlignment="Center" Click="UpdateStyles_Click"/>
+            <TextBlock Text="Automatically update document styles" VerticalAlignment="Center" Margin="6,0,0,0"/>
+        </StackPanel>
+        <TextBlock Grid.Row="3" x:Name="NoteText" Foreground="Gray" FontSize="11" TextWrapping="Wrap"/>
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Close" Width="90" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>

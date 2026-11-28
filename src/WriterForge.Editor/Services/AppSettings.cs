@@ -26,6 +26,9 @@ namespace WriterForge.Editor.Services
         /// <summary>Saved Quick Parts (AutoText) snippets, app-wide.</summary>
         public List<QuickPart> QuickParts { get; set; } = new();
 
+        /// <summary>Macro Security: allow running/recording macros (Developer tab).</summary>
+        public bool MacrosEnabled { get; set; } = true;
+
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
 

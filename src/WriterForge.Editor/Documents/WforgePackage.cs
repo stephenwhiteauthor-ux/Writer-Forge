@@ -124,6 +124,31 @@ namespace WriterForge.Editor.Documents
         public bool ColumnRule { get; set; }
         /// <summary>Per-section layout overrides, applied after marked section breaks.</summary>
         public List<SectionRecord>? Sections { get; set; }
+
+        // ---------- Developer tab ----------
+        /// <summary>Content controls (form fields) anchored in the document.</summary>
+        public List<ContentControlRecord>? ContentControls { get; set; }
+        /// <summary>Path of the attached document template (.dotx/.dotm), if any.</summary>
+        public string? TemplatePath { get; set; }
+        /// <summary>Re-apply template styles when the document opens.</summary>
+        public bool UpdateStylesOnOpen { get; set; }
+    }
+
+    /// <summary>A content control (form field) anchored to a paragraph + offset.</summary>
+    public sealed class ContentControlRecord
+    {
+        public int ParagraphIndex { get; set; }
+        public int Offset { get; set; }
+        /// <summary>richText | plainText | picture | checkBox | comboBox | dropDown | datePicker.</summary>
+        public string Kind { get; set; } = "";
+        /// <summary>Current value (text, checked state, selected item, or date).</summary>
+        public string? Value { get; set; }
+        /// <summary>Display title shown in Design Mode.</summary>
+        public string? Title { get; set; }
+        /// <summary>Tag for scripting/mapping.</summary>
+        public string? Tag { get; set; }
+        /// <summary>List items for combo/drop-down, '|'-separated.</summary>
+        public string? Items { get; set; }
     }
 
     /// <summary>Layout settings in effect after a section break marker.</summary>
