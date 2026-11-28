@@ -2652,7 +2652,9 @@ namespace WriterForge.Editor.Controls
             if (after is not null) paragraph.Inlines.InsertBefore(after, container);
             else if (before is not null) paragraph.Inlines.InsertAfter(before, container);
             else paragraph.Inlines.Add(container);
-            Document.CaretPosition = paragraph.ContentEnd;
+            // caret lands just after the inserted inline, not at paragraph end —
+            // consecutive inserts stay sequential instead of jumping away
+            Document.CaretPosition = container.ContentEnd;
         }
 
         /// <summary>Insert a sequence of inlines at the caret (equations, etc.).

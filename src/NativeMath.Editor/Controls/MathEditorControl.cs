@@ -998,6 +998,11 @@ namespace NativeMath.Editor.Controls
             _renderer.FontFamily = MathFontFamily;
             _renderer.FontSize = MathFontSize * (DisplayMode == MathDisplayMode.Display ? 1.3 : 1.0);
             _renderer.RootStyle = DisplayMode == MathDisplayMode.Display ? MathStyle.Display : MathStyle.Text;
+            // InvalidateMeasure too: formula size changes must propagate up
+            // through the InlineUIContainer or the box keeps its old bounds
+            // and the next inline overlaps the overflow
+            _canvas.InvalidateMeasure();
+            InvalidateMeasure();
             _canvas.InvalidateVisual();
         }
 
