@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using WriterForge.Editor.Documents;
 using WriterForge.Editor.Services;
 
 namespace WriterForge.Editor.Controls
@@ -62,6 +63,38 @@ namespace WriterForge.Editor.Controls
         public string? FooterFirst { get; set; }
         public bool DifferentOddEven { get; set; }
         public bool DifferentFirstPage { get; set; }
+
+        /// <summary>Print/PDF mode: no screen affordances (shadow, gray border, page gaps).</summary>
+        public bool PrintMode { get; set; }
+
+        /// <summary>The rendered sheet visuals, in page order (for print/PDF export).</summary>
+        internal IEnumerable<UIElement> SheetElements => PagesPanel.Children.Cast<UIElement>();
+
+        /// <summary>Push all chrome properties from document metadata.</summary>
+        public void ApplyChrome(DocumentMetadata meta)
+        {
+            PageColor = ThemeService.ParseColor(meta.PageColor);
+            WatermarkText = meta.WatermarkText;
+            WatermarkFont = meta.WatermarkFont;
+            WatermarkSize = meta.WatermarkSize ?? 0;
+            WatermarkBrush = ThemeService.ParseColor(meta.WatermarkColor);
+            WatermarkDiagonal = !string.Equals(meta.WatermarkLayout, "horizontal", StringComparison.OrdinalIgnoreCase);
+            PageBorderBrush = ThemeService.ParseColor(meta.PageBorderColor);
+            PageBorderThickness = meta.PageBorderWidth ?? 0;
+            PageBorderStyle = meta.PageBorderStyle ?? "single";
+            PageNumberPosition = meta.PageNumberPosition;
+            PageNumberFormat = meta.PageNumberFormat ?? "decimal";
+            LineNumberingMode = meta.LineNumbering;
+            VerticalAlignmentMode = meta.VerticalAlignment ?? "top";
+            HeaderOdd = meta.Header;
+            FooterOdd = meta.Footer;
+            HeaderEven = meta.HeaderEven;
+            FooterEven = meta.FooterEven;
+            HeaderFirst = meta.HeaderFirst;
+            FooterFirst = meta.FooterFirst;
+            DifferentOddEven = meta.DifferentOddEven;
+            DifferentFirstPage = meta.DifferentFirstPage;
+        }
 
         public PagedPreview()
         {
@@ -167,11 +200,11 @@ namespace WriterForge.Editor.Controls
                 Width = size.Width,
                 Height = size.Height,
                 Background = PageColor ?? Brushes.White,
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
-                BorderThickness = new Thickness(1),
-                Margin = new Thickness(0, 0, 0, 28),
+                BorderBrush = PrintMode ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
+                BorderThickness = new Thickness(PrintMode ? 0 : 1),
+                Margin = new Thickness(0, 0, 0, PrintMode ? 0 : 28),
                 SnapsToDevicePixels = true,
-                Effect = new System.Windows.Media.Effects.DropShadowEffect
+                Effect = PrintMode ? null : new System.Windows.Media.Effects.DropShadowEffect
                 {
                     Color = Colors.Black,
                     Opacity = 0.25,

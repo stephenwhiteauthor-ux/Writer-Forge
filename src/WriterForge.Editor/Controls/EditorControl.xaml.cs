@@ -236,14 +236,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Exports the document to PDF. Does not change dirty state.</summary>
         public void ExportPdf(string path)
         {
-            var title = !string.IsNullOrWhiteSpace(Metadata.Title)
-                ? Metadata.Title
-                : Path.GetFileNameWithoutExtension(path);
-            PdfExportService.Export(Document.Document, path, title, Metadata.Header, Metadata.Footer,
-                Metadata.PageColor, Metadata.WatermarkText, Metadata.WatermarkFont,
-                Metadata.WatermarkSize, Metadata.WatermarkColor, Metadata.WatermarkLayout,
-                Metadata.PageBorderColor, Metadata.PageBorderWidth, Metadata.PageBorderStyle,
-                Metadata.PageNumberPosition);
+            PdfExportService.Export(Document.Document, path, Metadata);
         }
 
         private void SetDirty(bool dirty)
@@ -2274,29 +2267,8 @@ namespace WriterForge.Editor.Controls
         /// <summary>Push page-background settings (color, watermark, border) to the preview.</summary>
         private void SyncPageChrome()
         {
-            var pageBrush = ThemeService.ParseColor(Metadata.PageColor);
-            PagePreview.PageColor = pageBrush;
-            PagePreview.WatermarkText = Metadata.WatermarkText;
-            PagePreview.WatermarkFont = Metadata.WatermarkFont;
-            PagePreview.WatermarkSize = Metadata.WatermarkSize ?? 0;
-            PagePreview.WatermarkBrush = ThemeService.ParseColor(Metadata.WatermarkColor);
-            PagePreview.WatermarkDiagonal = !string.Equals(Metadata.WatermarkLayout, "horizontal", StringComparison.OrdinalIgnoreCase);
-            PagePreview.PageBorderBrush = ThemeService.ParseColor(Metadata.PageBorderColor);
-            PagePreview.PageBorderThickness = Metadata.PageBorderWidth ?? 0;
-            PagePreview.PageBorderStyle = Metadata.PageBorderStyle ?? "single";
-            PagePreview.PageNumberPosition = Metadata.PageNumberPosition;
-            PagePreview.PageNumberFormat = Metadata.PageNumberFormat ?? "decimal";
-            PagePreview.LineNumberingMode = Metadata.LineNumbering;
-            PagePreview.VerticalAlignmentMode = Metadata.VerticalAlignment ?? "top";
-            PagePreview.HeaderOdd = Metadata.Header;
-            PagePreview.FooterOdd = Metadata.Footer;
-            PagePreview.HeaderEven = Metadata.HeaderEven;
-            PagePreview.FooterEven = Metadata.FooterEven;
-            PagePreview.HeaderFirst = Metadata.HeaderFirst;
-            PagePreview.FooterFirst = Metadata.FooterFirst;
-            PagePreview.DifferentOddEven = Metadata.DifferentOddEven;
-            PagePreview.DifferentFirstPage = Metadata.DifferentFirstPage;
-            Document.Background = pageBrush ?? Brushes.White;
+            PagePreview.ApplyChrome(Metadata);
+            Document.Background = ThemeService.ParseColor(Metadata.PageColor) ?? Brushes.White;
         }
 
         /// <summary>Apply a built-in theme (font pair + accent reset).</summary>
