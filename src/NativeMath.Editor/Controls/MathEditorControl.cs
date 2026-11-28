@@ -1105,7 +1105,9 @@ namespace NativeMath.Editor.Controls
                     _owner._renderer.AtomBounds = bounds;
                     _owner._renderer.Draw(dc, _owner._root, new Rect(4, 4, size.Width, size.Height));
                     _owner._renderer.AtomBounds = null;
-                    DrawCaret(dc, bounds, size);
+                    // caret visuals only while this control actually has focus —
+                    // document previews must not show a permanent blue box
+                    if (_owner.IsKeyboardFocused) DrawCaret(dc, bounds, size);
                     // equation number, flush right for display equations
                     if (_owner.DisplayMode == MathDisplayMode.Display && _owner.EquationNumber > 0)
                     {

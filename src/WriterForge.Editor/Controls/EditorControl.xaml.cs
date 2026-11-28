@@ -3071,6 +3071,8 @@ namespace WriterForge.Editor.Controls
         private void EditorControl_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
             if (_activeMath is not { IsReadOnly: false }) return;
+            // control has real focus (editor window) → it handles its own input
+            if (_activeMath.IsKeyboardFocused) return;
             // skip if the same keystroke was already forwarded via PreviewKeyDown
             if ((DateTime.UtcNow - _lastMathKeyForward).TotalMilliseconds < 150) return;
             foreach (var ch in e.Text) _activeMath.InputChar(ch);
@@ -3080,6 +3082,7 @@ namespace WriterForge.Editor.Controls
         private void EditorControl_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (_activeMath is null) return;
+            if (_activeMath.IsKeyboardFocused) return;
             // printable keys → feed the equation's linear parser directly;
             // PreviewTextInput is unreliable inside RichTextBox text services
             var ch = KeyToMathChar(e.Key, e.KeyboardDevice.Modifiers);
