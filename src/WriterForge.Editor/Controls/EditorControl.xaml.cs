@@ -2866,9 +2866,19 @@ namespace WriterForge.Editor.Controls
         private MathEditWindow? _mathWindow;
         private MathEditorControl? _mathWindowTarget;
         private bool _mathWindowTargetIsNew;
+        private MathEditorControl? _mathSkipTarget;
 
         private MathEditorControl OpenMathEditorFor(MathEditorControl target, bool isNew)
         {
+            // switching targets while the window is open: drop an untouched
+            // auto-created equation so empty placeholder boxes don't accumulate
+            if (_mathWindowTargetIsNew && _mathWindowTarget is not null
+                && !ReferenceEquals(_mathWindowTarget, target)
+                && IsEmptyEquation(_mathWindowTarget))
+            {
+                RemoveMathControl(_mathWindowTarget);
+                NoteStructureChanged();
+            }
             _mathWindowTarget = target;
             _mathWindowTargetIsNew = isNew;
             var w = EnsureMathWindow();
@@ -2914,6 +2924,11 @@ namespace WriterForge.Editor.Controls
                 RemoveMathControl(target);
                 NoteStructureChanged();
             }
+            // the just-closed equation is no longer the implicit target —
+            // the next ribbon command starts a fresh formula unless the user
+            // clicks an equation first
+            _mathSkipTarget = target;
+            if (ReferenceEquals(_activeMath, target)) _activeMath = null;
         }
 
         private static bool IsEmptyEquation(MathEditorControl m)
@@ -3012,6 +3027,7 @@ namespace WriterForge.Editor.Controls
                 _activeMath = null;
                 return;
             }
+            if (ReferenceEquals(m, _mathSkipTarget)) _mathSkipTarget = null;
             if (e.ClickCount == 2)
             {
                 EditMathEquation(m);
@@ -3112,7 +3128,15 @@ namespace WriterForge.Editor.Controls
         public MathEditorControl MathTarget()
         {
             if (MathWindowEditor is { } we) return we;
-            var existing = _activeMath ?? ActiveMathControl();
+            var existing = _activeMath;
+            if (existing is null)
+            {
+                var near = ActiveMathControl();
+                // skip the equation we just finished editing — the caret usually
+                // sits right next to it, but the user expects a fresh formula
+                if (near is not null && !ReferenceEquals(near, _mathSkipTarget))
+                    existing = near;
+            }
             if (existing is not null) return OpenMathEditorFor(existing, false);
             var m = CreateMathControl(false, false);
             InsertInlineAtCaret(new InlineUIContainer(m));
