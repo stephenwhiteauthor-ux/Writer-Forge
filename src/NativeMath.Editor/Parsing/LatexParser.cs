@@ -593,6 +593,31 @@ namespace NativeMath.Editor.Parsing
                                 bits[i] == '1' ? 1 : bits[i] == '0' ? 0 : -1);
                         return km;
                     }
+                    case @"\numberline":
+                    {
+                        var nl = new NumberLineAtom();
+                        if (double.TryParse(ReadRawGroup(), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out var nmin)) nl.Min = nmin;
+                        if (double.TryParse(ReadRawGroup(), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out var nmax)) nl.Max = nmax;
+                        if (Consume('['))
+                        {
+                            var st = new StringBuilder();
+                            while (!Eof && Peek != ']') st.Append(Next());
+                            Consume(']');
+                            nl.EndpointStyle = st.ToString().Trim();
+                        }
+                        // optional groups: marks ("v:c:label;…") then shade ("(a,b)"/"[a,b]")
+                        for (var gi = 0; gi < 2; gi++)
+                        {
+                            SkipSpace();
+                            if (Peek != '{') break;
+                            var raw = ReadRawGroup();
+                            if (raw.Contains(':')) ParseNumberLineMarks(nl, raw);
+                            else ParseNumberLineShade(nl, raw);
+                        }
+                        return nl;
+                    }
                     case @"\substack":
                         // \substack{a \\ b \\ c} → single-column array, no fences
                         var subRaw = ReadRawGroup();
@@ -739,6 +764,44 @@ namespace NativeMath.Editor.Parsing
                     if (Eof) break;
                 }
                 return array;
+            }
+
+            /// <summary>Parse "-2:c:x&lt;-2;3:o:;" into NumberLineMark entries.</summary>
+            private static void ParseNumberLineMarks(NumberLineAtom nl, string raw)
+            {
+                foreach (var part in raw.Split(';', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var f = part.Split(':', 3);
+                    if (f.Length < 2) continue;
+                    if (!double.TryParse(f[0], System.Globalization.NumberStyles.Float,
+                            System.Globalization.CultureInfo.InvariantCulture, out var v)) continue;
+                    nl.Marks.Add(new NumberLineMark
+                    {
+                        Value = v,
+                        Closed = f[1].Trim() != "o",
+                        Label = f.Length > 2 ? f[2] : "",
+                    });
+                }
+            }
+
+            /// <summary>Parse "(2,5)" or "[2,5]" into the shade interval.</summary>
+            private static void ParseNumberLineShade(NumberLineAtom nl, string raw)
+            {
+                raw = raw.Trim();
+                if (raw.Length < 2) return;
+                nl.ShadeLoClosed = raw[0] == '[';
+                nl.ShadeHiClosed = raw[^1] == ']';
+                if (!nl.ShadeLoClosed && raw[0] != '(') return;
+                if (!nl.ShadeHiClosed && raw[^1] != ')') return;
+                var inner = raw[1..^1];
+                var comma = inner.IndexOf(',');
+                if (comma < 0) return;
+                var ci = System.Globalization.CultureInfo.InvariantCulture;
+                if (double.TryParse(inner[..comma], out var lo) && double.TryParse(inner[(comma + 1)..], out var hi))
+                {
+                    nl.HasShade = true;
+                    nl.ShadeLo = lo; nl.ShadeHi = hi;
+                }
             }
         }
     }

@@ -568,6 +568,65 @@ namespace NativeMath.Editor.Model
         }
     }
 
+    /// <summary>A marked point on a number line: value, open/closed circle, label.</summary>
+    public sealed class NumberLineMark
+    {
+        public double Value;
+        public bool Closed = true;
+        public string Label = "";
+    }
+
+    /// <summary>
+    /// Number line — axis from Min to Max with arrowheads (real line) or filled
+    /// endpoint dots (integer line), tick marks, marked points, and an optional
+    /// shaded interval. Serialized as \numberline{min}{max}[style]{marks}{shade}.
+    /// marks: "-2:c:x<-2;3:o:" (value:closed|open:label); shade: "(2,5)" or "[2,5]".
+    /// </summary>
+    public sealed class NumberLineAtom : MathAtom
+    {
+        public double Min { get; set; } = -5;
+        public double Max { get; set; } = 5;
+        /// <summary>"arrow" (real line) or "int" (integer endpoints, integer ticks only).</summary>
+        public string EndpointStyle { get; set; } = "arrow";
+        public List<NumberLineMark> Marks { get; } = new();
+        public bool HasShade { get; set; }
+        public double ShadeLo { get; set; }
+        public double ShadeHi { get; set; }
+        public bool ShadeLoClosed { get; set; }
+        public bool ShadeHiClosed { get; set; }
+
+        private static string Fmt(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
+        public override string ToLatex()
+        {
+            var sb = new StringBuilder($@"\numberline{{{Fmt(Min)}}}{{{Fmt(Max)}}}");
+            if (EndpointStyle == "int") sb.Append("[int]");
+            if (Marks.Count > 0)
+            {
+                sb.Append('{');
+                foreach (var m in Marks)
+                    sb.Append($"{Fmt(m.Value)}:{(m.Closed ? 'c' : 'o')}:{m.Label};");
+                sb.Append('}');
+            }
+            if (HasShade)
+            {
+                sb.Append('{');
+                sb.Append(ShadeLoClosed ? '[' : '(');
+                sb.Append(Fmt(ShadeLo)).Append(',').Append(Fmt(ShadeHi));
+                sb.Append(ShadeHiClosed ? ']' : ')');
+                sb.Append('}');
+            }
+            return sb.ToString();
+        }
+
+        public override string ToPlainText()
+        {
+            var sb = new StringBuilder($"{Fmt(Min)} —— {Fmt(Max)}");
+            foreach (var m in Marks) sb.Append($"  {Fmt(m.Value)}{(m.Closed ? "•" : "○")} {m.Label}");
+            return sb.ToString();
+        }
+    }
+
     /// <summary>Frame around content — boxed answers, theorems, callouts.</summary>
     public sealed class BoxedAtom : MathAtom
     {

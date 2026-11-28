@@ -462,6 +462,24 @@ namespace NativeMath.Editor.Controls
             FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>Insert a number line atom.</summary>
+        public void InsertNumberLine(double min = -5, double max = 5, string style = "arrow")
+        {
+            if (IsReadOnly) return;
+            var nl = new NumberLineAtom { Min = min, Max = max, EndpointStyle = style };
+            ReplaceTarget(nl);
+            _slot = FindFirstPlaceholder(_root);
+            _textTarget = null;
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>The NumberLineAtom under the caret, or the first in the formula.</summary>
+        public NumberLineAtom? CaretNumberLine =>
+            CaretAtom as NumberLineAtom
+            ?? _root.SelfAndDescendants().OfType<NumberLineAtom>().FirstOrDefault();
+
         /// <summary>The KMapAtom under the caret, or the first one in the formula.</summary>
         public KMapAtom? CaretKMap =>
             CaretAtom as KMapAtom
@@ -1210,7 +1228,7 @@ namespace NativeMath.Editor.Controls
             ("colorbox", "color box"), ("fcolorbox", "frame color box"),
             // logic diagrams
             ("logic", "logic gate diagram"), ("logicdiagram", "logic gate diagram (style)"),
-            ("kmap", "Karnaugh map"),
+            ("kmap", "Karnaugh map"), ("numberline", "number line"),
             ("bra", "bra"), ("ket", "ket"), ("braket", "braket"),
             ("fbox", "frame box"), ("shadowbox", "shadow box"),
             ("tag", "equation tag"), ("label", "label"), ("eqref", "eq ref"), ("ref", "ref"),

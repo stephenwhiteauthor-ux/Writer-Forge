@@ -84,6 +84,8 @@ namespace NativeMath.Editor.Rendering
                     return LogicGateRenderer.Measure(ld, this);
                 case KMapAtom km:
                     return KMapRenderer.Measure(km, this);
+                case NumberLineAtom nl:
+                    return NumberLineRenderer.Measure(nl, this);
                 default:
                     return MeasureSequence(atom.Branches.Values.SelectMany(b => b), style);
             }
@@ -266,6 +268,10 @@ namespace NativeMath.Editor.Rendering
                 case KMapAtom km:
                     var ksz = Measure(km, style);
                     KMapRenderer.Draw(dc, km, new Rect(x, y, ksz.Width, ksz.Height), this);
+                    break;
+                case NumberLineAtom nl:
+                    var nlsz = Measure(nl, style);
+                    NumberLineRenderer.Draw(dc, nl, new Rect(x, y, nlsz.Width, nlsz.Height), this);
                     break;
                 default:
                     DrawSequence(dc, atom.Branches.Values.SelectMany(b => b), x, y, style);

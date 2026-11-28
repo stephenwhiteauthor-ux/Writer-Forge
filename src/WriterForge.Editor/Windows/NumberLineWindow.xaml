@@ -1,0 +1,51 @@
+<Window x:Class="WriterForge.Editor.Windows.NumberLineWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:nm="clr-namespace:NativeMath.Editor.Controls;assembly=NativeMath.Editor"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Number Line" Width="560" Height="440"
+        WindowStartupLocation="CenterOwner"
+        Background="#FFF7F7F7">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Min:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="MinBox" Width="60" Text="-5" TextChanged="Field_Changed"/>
+            <TextBlock Text="  Max:" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <TextBox x:Name="MaxBox" Width="60" Text="5" TextChanged="Field_Changed"/>
+            <TextBlock Text="  Ends:" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <ComboBox x:Name="StyleBox" Width="110" SelectionChanged="Field_Changed">
+                <ComboBoxItem Content="Arrows (real)" Tag="arrow" IsSelected="True"/>
+                <ComboBoxItem Content="Dots (integer)" Tag="int"/>
+            </ComboBox>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Marks:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="MarksBox" Width="330" FontFamily="Consolas"
+                     ToolTip="e.g. -2:c:x&lt;-2;3:o:  (value:closed|open:label)"
+                     Text="-2:c:x&lt;-2;3:o:" TextChanged="Field_Changed"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Shade:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <TextBox x:Name="ShadeBox" Width="140" FontFamily="Consolas"
+                     ToolTip="e.g. (2,5) open, [2,5] closed, (-∞,3]"
+                     Text="(2,5)" TextChanged="Field_Changed"/>
+        </StackPanel>
+        <Border Grid.Row="3" Margin="0,8,0,0" BorderBrush="#FFBBBBBB" BorderThickness="1"
+                Background="White" CornerRadius="3">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <nm:MathEditorControl x:Name="Preview" IsReadOnly="True" Margin="8"/>
+            </ScrollViewer>
+        </Border>
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Cancel" Width="90" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button Content="Insert" Width="110" IsDefault="True" Click="Insert_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

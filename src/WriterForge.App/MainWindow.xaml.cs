@@ -1972,6 +1972,17 @@ public partial class MainWindow : RibbonWindow
         new TruthTableWindow(Editor) { Owner = this }.ShowDialog();
     }
 
+    private void NumberLineDialog_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.NumberLineWindow { Owner = this };
+        if (win.ShowDialog() == true && !string.IsNullOrEmpty(win.ResultLatex))
+        {
+            var m = Editor.MathTarget();
+            m.Latex = win.ResultLatex;
+            m.Focus();
+        }
+    }
+
     private void KMapDialog_Click(object sender, RoutedEventArgs e)
     {
         var win = new WriterForge.Editor.Windows.KMapWindow { Owner = this };

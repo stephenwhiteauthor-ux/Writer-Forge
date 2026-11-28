@@ -842,7 +842,7 @@
                                 <MenuItem Header="2×2 system" Click="MathMatrixGrid_Click"/>
                                 <MenuItem Header="Chained inequality" Click="MathTemplate_Click" Tag="a &lt; x \le b"/>
                                 <MenuItem Header="Interval union" Click="MathTemplate_Click" Tag="(-\infty, a] \cup [b, \infty)"/>
-                                <MenuItem Header="Number line" Click="MathTemplate_Click" Tag="-5 \;\square\!\!\!-\!\!\!-\!\!\!-\;\bullet\!\!\!-\!\!\!-\; 5"/>
+                                <MenuItem Header="Number line..." Click="NumberLineDialog_Click"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Functions" ToolTip="Functions &amp; transcendentals">
                                 <MenuItem Header="f: A → B" Click="MathTemplate_Click" Tag="f: A \to B"/>
