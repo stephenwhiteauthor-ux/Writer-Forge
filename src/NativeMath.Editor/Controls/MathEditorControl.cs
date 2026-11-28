@@ -109,11 +109,12 @@ namespace NativeMath.Editor.Controls
                     ExitEquationRequested?.Invoke(this, EventArgs.Empty);
                     return true;
                 case Key.Left:
+                    return MoveCaret(-1) ? true : RequestExit();
                 case Key.Right:
+                    return MoveCaret(+1) ? true : RequestExit();
                 case Key.Up:
                 case Key.Down:
-                    ExitEquationRequested?.Invoke(this, EventArgs.Empty);
-                    return false;
+                    return RequestExit();
                 default:
                     return false;
             }
@@ -243,6 +244,7 @@ namespace NativeMath.Editor.Controls
                 _root = LatexParser.Parse(value);
                 _slot = FindFirstPlaceholder(_root) ?? _root.Branch(MathListAtom.Body).FirstOrDefault() as PlaceholderAtom;
                 _textTarget = null;
+                _caretEnd = false;
                 _lastInArray = false;
                 Invalidate();
                 RaiseSelectionChanged();
@@ -253,6 +255,7 @@ namespace NativeMath.Editor.Controls
 
         private void PushLatex()
         {
+            _caretEnd = false;
             _updating = true;
             try { Latex = _root.ToLatex(); }
             finally { _updating = false; }
@@ -273,6 +276,7 @@ namespace NativeMath.Editor.Controls
         private void FocusSlot()
         {
             Focus();
+            _caretEnd = false;
             CaretPosition(); // drops stale caret references
             if (_textTarget is null && _slot is null)
                 _slot = FindFirstPlaceholder(_root);
@@ -288,6 +292,7 @@ namespace NativeMath.Editor.Controls
             if (idx >= slots.Count - 1) return false;
             _slot = slots[idx + 1];
             _textTarget = null;
+            _caretEnd = false;
             Invalidate();
             RaiseSelectionChanged();
             return true;
@@ -780,6 +785,62 @@ namespace NativeMath.Editor.Controls
                 if (ReferenceEquals(caret, _textTarget)) _textTarget = null; else _slot = null;
             }
             return (null, null, -1);
+        }
+
+        private bool RequestExit()
+        {
+            ExitEquationRequested?.Invoke(this, EventArgs.Empty);
+            return false;
+        }
+
+        /// <summary>Editable atoms (text runs + placeholders) in document order.</summary>
+        private List<MathAtom> EditableAtoms() =>
+            _root.SelfAndDescendants()
+                .Where(a => a is TextAtom or PlaceholderAtom).ToList();
+
+        private bool _caretEnd;
+
+        private void SetCaretAtom(MathAtom a)
+        {
+            _caretEnd = false;
+            if (a is PlaceholderAtom p) { _slot = p; _textTarget = null; }
+            else { _textTarget = a as TextAtom; _slot = null; }
+            Invalidate();
+            RaiseSelectionChanged();
+        }
+
+        /// <summary>Move the caret across editable atoms; +1 right, -1 left.
+        /// Right past the last atom parks the caret at formula end so typing
+        /// appends after the outermost structure (e.g. past a closing paren).</summary>
+        private bool MoveCaret(int dir)
+        {
+            var atoms = EditableAtoms();
+            if (atoms.Count == 0) return false;
+            if (_caretEnd)
+            {
+                if (dir > 0) return false;         // already at end → let host exit
+                SetCaretAtom(atoms[^1]);
+                return true;
+            }
+            var cur = _textTarget ?? (MathAtom?)_slot;
+            var i = cur is null ? (dir > 0 ? -1 : atoms.Count) : atoms.IndexOf(cur);
+            if (i < 0) i = dir > 0 ? -1 : atoms.Count;
+            var next = i + dir;
+            if (next < 0 || next >= atoms.Count)
+            {
+                if (dir > 0 && i == atoms.Count - 1)
+                {
+                    // step out of the last atom → caret parks at formula end
+                    _caretEnd = true;
+                    _slot = null;
+                    _textTarget = null;
+                    Invalidate();
+                    return true;
+                }
+                return false;
+            }
+            SetCaretAtom(atoms[next]);
+            return true;
         }
 
         /// <summary>Feed a typed character through the live input parser.</summary>
