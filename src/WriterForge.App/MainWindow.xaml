@@ -1186,12 +1186,12 @@
                             <local:MenuButton Label="Numbering" ToolTip="Equation numbers">
                                 <MenuItem Header="Toggle number" Click="MathNumberToggle_Click"/>
                                 <MenuItem Header="Renumber all" Click="MathRenumber_Click"/>
-                                <MenuItem Header="Insert cross-reference" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Insert cross-reference..." Click="MathCrossRef_Click"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Layout" ToolTip="Alignment &amp; breaks">
                                 <MenuItem Header="Insert line break" Click="MathCmd_Click" Tag="InsertLineBreak"/>
                                 <MenuItem Header="Align at =" Click="MathCmd_Click" Tag="AlignAtEquals"/>
-                                <MenuItem Header="Step justification [law]" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Step justification [law]" Click="MathTemplate_Click" Tag="\begin{aligned} a^2 + b^2 &amp;= c^2 &amp; \text{Pythagoras} \\ x + 0 &amp;= x &amp; \text{identity} \end{aligned}"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Math Font" ToolTip="Math alphabet styles">
                                 <MenuItem Header="Normal" Click="MathVariant_Click" Tag="normal"/>
@@ -1203,7 +1203,15 @@
                                 <MenuItem Header="Sans" Click="MathVariant_Click" Tag="sans"/>
                                 <MenuItem Header="Mono" Click="MathVariant_Click" Tag="mono"/>
                             </local:MenuButton>
-                            <local:MenuButton Label="Color" ToolTip="Equation colors — coming soon" IsEnabled="False"/>
+                            <local:MenuButton Label="Color" ToolTip="Equation colors">
+                                <MenuItem Header="Black" Click="MathColor_Click" Tag=""/>
+                                <MenuItem Header="Dark red" Click="MathColor_Click" Tag="#FFB00000"/>
+                                <MenuItem Header="Dark blue" Click="MathColor_Click" Tag="#FF0057A8"/>
+                                <MenuItem Header="Dark green" Click="MathColor_Click" Tag="#FF00703C"/>
+                                <MenuItem Header="Purple" Click="MathColor_Click" Tag="#FF6B2FA0"/>
+                                <Separator/>
+                                <MenuItem Header="Reset to black" Click="MathColor_Click" Tag="reset"/>
+                            </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>

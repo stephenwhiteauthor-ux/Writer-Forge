@@ -223,6 +223,12 @@ namespace NativeMath.Editor.Controls
                 new PropertyMetadata(false));
         public bool IsReadOnly { get => (bool)GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
 
+        public static readonly DependencyProperty TintColorProperty =
+            DependencyProperty.Register(nameof(TintColor), typeof(string), typeof(MathEditorControl),
+                new PropertyMetadata("", (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Optional ink color override ("#RRGGBB" or "#AARRGGBB"); empty = default black.</summary>
+        public string TintColor { get => (string)GetValue(TintColorProperty); set => SetValue(TintColorProperty, value); }
+
         public static readonly DependencyProperty MathFontFamilyProperty =
             DependencyProperty.Register(nameof(MathFontFamily), typeof(string), typeof(MathEditorControl),
                 new PropertyMetadata("Cambria Math", (d, _) => ((MathEditorControl)d).Invalidate()));
@@ -1949,11 +1955,29 @@ namespace NativeMath.Editor.Controls
 
         // ---------- rendering ----------
 
+        private static Brush? _cachedTint;
+        private static string? _cachedTintKey;
+        private static Brush ParseTint(string? hex)
+        {
+            if (string.IsNullOrWhiteSpace(hex)) return Brushes.Black;
+            var key = hex.Trim();
+            if (key == _cachedTintKey && _cachedTint is not null) return _cachedTint;
+            try
+            {
+                var c = (Color)ColorConverter.ConvertFromString(key);
+                _cachedTint = new SolidColorBrush(c);
+                _cachedTintKey = key;
+                return _cachedTint;
+            }
+            catch { return Brushes.Black; }
+        }
+
         private void Invalidate()
         {
             _renderer.FontFamily = MathFontFamily;
             _renderer.FontSize = MathFontSize * (DisplayMode == MathDisplayMode.Display ? 1.3 : 1.0);
             _renderer.RootStyle = DisplayMode == MathDisplayMode.Display ? MathStyle.Display : MathStyle.Text;
+            _renderer.Ink = ParseTint(TintColor);
             // InvalidateMeasure too: formula size changes must propagate up
             // through the InlineUIContainer or the box keeps its old bounds
             // and the next inline overlaps the overflow

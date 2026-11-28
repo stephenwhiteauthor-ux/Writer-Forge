@@ -1962,6 +1962,35 @@ public partial class MainWindow : RibbonWindow
         m.ExecuteCommand(MathCommand.NumberToggle);
     }
 
+    private void MathColor_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as MenuItem)?.Tag as string;
+        var m = Editor.MathTarget();
+        m.TintColor = tag == "reset" ? "" : (tag ?? "");
+        m.Focus();
+    }
+
+    private void MathCrossRef_Click(object sender, RoutedEventArgs e)
+    {
+        var items = Editor.AllMathControls()
+            .Where(m => m.DisplayMode == MathDisplayMode.Display && m.EquationNumber > 0)
+            .Select(m => $"Equation ({m.EquationNumber})")
+            .ToList();
+        if (items.Count == 0)
+        {
+            MessageBox.Show("No numbered display equations. Use Numbering > Toggle number on a display equation first.",
+                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dlg = new CrossReferenceWindow(items) { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Selected is { } text)
+        {
+            // insert the parenthesised number, e.g. "Equation (3)" → "(3)"
+            var num = text.Substring(text.LastIndexOf('(') + 1).TrimEnd(')');
+            Editor.InsertTextAtCaret($"({num})");
+        }
+    }
+
     private void MathRenumber_Click(object sender, RoutedEventArgs e)
     {
         Editor.RenumberMathEquations();

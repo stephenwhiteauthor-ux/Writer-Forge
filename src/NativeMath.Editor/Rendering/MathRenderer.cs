@@ -14,6 +14,8 @@ namespace NativeMath.Editor.Rendering
         public double FontSize { get; set; } = 16;         // base size, device px
         public string FontFamily { get; set; } = "Cambria Math";
         public MathStyle RootStyle { get; set; } = MathStyle.Text;
+        /// <summary>Default ink brush for glyphs and rules (equation tint).</summary>
+        public Brush Ink { get; set; } = Brushes.Black;
         /// <summary>Display scale for FormattedText; hosts update this from their visual tree.</summary>
         public DpiScale Dpi { get; set; } = new DpiScale(1, 1);
 
@@ -45,7 +47,7 @@ namespace NativeMath.Editor.Rendering
             var typeface = GetTypeface(a, style);
             return new FormattedText(
                 text, System.Globalization.CultureInfo.InvariantCulture,
-                FlowDirection.LeftToRight, typeface, size, brush ?? Brushes.Black,
+                FlowDirection.LeftToRight, typeface, size, brush ?? Ink,
                 Dpi.PixelsPerDip);
         }
 
@@ -348,7 +350,7 @@ namespace NativeMath.Editor.Rendering
             // numerator centered above bar
             DrawSequence(dc, f.Branch(FractionAtom.Num), barX + (contentW - numS.Width) / 2, y, NextScript(style));
             // bar
-            dc.DrawLine(new Pen(Brushes.Black, bar), new Point(barX, barY + bar / 2), new Point(barX + contentW, barY + bar / 2));
+            dc.DrawLine(new Pen(Ink, bar), new Point(barX, barY + bar / 2), new Point(barX + contentW, barY + bar / 2));
             // denominator below bar
             DrawSequence(dc, f.Branch(FractionAtom.Den), barX + (contentW - denS.Width) / 2, barY + bar + gap, NextScript(style));
         }
@@ -362,7 +364,7 @@ namespace NativeMath.Editor.Rendering
             DrawText(dc, new TextAtom("√", "upright"), x, top + body.Height * 0.9, style);
             // vinculum over body
             var vincY = top - 4;
-            dc.DrawLine(new Pen(Brushes.Black, Math.Max(0.8, FontSize * 0.05)),
+            dc.DrawLine(new Pen(Ink, Math.Max(0.8, FontSize * 0.05)),
                 new Point(bodyX - 2, vincY), new Point(bodyX + body.Width + 4, vincY));
             // degree index, small, at the top-left of the radical
             if (r.HasDegree)
@@ -456,11 +458,11 @@ namespace NativeMath.Editor.Rendering
                 case "ddot": DrawAccentChar(dc, "¨", x + body.Width / 2, accentY, body.Width, style); break;
                 case "bar":
                 case "overline":
-                    dc.DrawLine(new Pen(Brushes.Black, 1), new Point(x, accentY + 4), new Point(x + body.Width, accentY + 4));
+                    dc.DrawLine(new Pen(Ink, 1), new Point(x, accentY + 4), new Point(x + body.Width, accentY + 4));
                     break;
                 case "underbar":
                 case "underline":
-                    dc.DrawLine(new Pen(Brushes.Black, 1), new Point(x, y + FontSize * 0.3 + body.Height + 2),
+                    dc.DrawLine(new Pen(Ink, 1), new Point(x, y + FontSize * 0.3 + body.Height + 2),
                         new Point(x + body.Width, y + FontSize * 0.3 + body.Height + 2));
                     break;
                 case "braceOver":
@@ -472,10 +474,10 @@ namespace NativeMath.Editor.Rendering
                 case "xcancel":
                     var y1 = a.Kind == "cancel" ? y : y + FontSize * 0.3 + body.Height;
                     var y2 = a.Kind == "cancel" ? y + FontSize * 0.3 + body.Height : y;
-                    dc.DrawLine(new Pen(Brushes.Black, 0.8), new Point(x, y1), new Point(x + body.Width, y2));
+                    dc.DrawLine(new Pen(Ink, 0.8), new Point(x, y1), new Point(x + body.Width, y2));
                     break;
                 case "cancelto":
-                    dc.DrawLine(new Pen(Brushes.Black, 0.8),
+                    dc.DrawLine(new Pen(Ink, 0.8),
                         new Point(x, y + FontSize * 0.3 + body.Height * 0.7),
                         new Point(x + body.Width, y + FontSize * 0.15));
                     break;
@@ -506,7 +508,7 @@ namespace NativeMath.Editor.Rendering
         /// <summary>Draw a horizontal arrow: dir +1 head-right, -1 head-left, 0 both.</summary>
         private void DrawArrow(DrawingContext dc, double x, double y, double w, int dir, bool stem, MathStyle style)
         {
-            var pen = new Pen(Brushes.Black, 0.9);
+            var pen = new Pen(Ink, 0.9);
             var hasLeft = dir <= 0;
             var hasRight = dir >= 0;
             var lx = hasLeft ? x + (stem ? 0 : 4) : x;
@@ -562,7 +564,7 @@ namespace NativeMath.Editor.Rendering
         private void DrawBrace(DrawingContext dc, double x, double y, double w, bool over)
         {
             var midY = over ? y + 6 : y + FontSize * 0.3 + 0; // simplified
-            var pen = new Pen(Brushes.Black, 1);
+            var pen = new Pen(Ink, 1);
             var yy = over ? y + 2 : y + FontSize * 0.3 - 2;
             dc.DrawLine(pen, new Point(x, yy), new Point(x + 4, yy + 4));
             dc.DrawLine(pen, new Point(x + w - 4, yy + 4), new Point(x + w, yy));
@@ -604,7 +606,7 @@ namespace NativeMath.Editor.Rendering
                 DrawScaledGlyph(dc, a.RightFence, colX[a.Cols] + cellGapX * 0.5, y, totalH + FontSize * 0.3, style);
 
             // dividers
-            var pen = new Pen(Brushes.Black, 0.8);
+            var pen = new Pen(Ink, 0.8);
             for (var c = 1; c < a.Cols; c++)
                 if (a.VerticalDividers.Contains(c))
                 {
