@@ -7,8 +7,9 @@ using WriterForge.Editor.Services;
 namespace WriterForge.Editor.Windows
 {
     /// <summary>
-    /// Word's Macros dialog equivalent: lists .wmacro files in the library
-    /// folder and offers Run / Edit / Delete. Edit opens the pseudo-code view.
+    /// Word's Macros dialog equivalent: lists .wmacro action recordings and
+    /// .vbmacro Visual Basic scripts in the library folder and offers
+    /// Run / Edit / Delete.
     /// </summary>
     public partial class MacrosWindow : Window
     {
@@ -22,6 +23,8 @@ namespace WriterForge.Editor.Windows
             public required string Path { get; init; }
             public required string Name { get; init; }
             public required string Detail { get; init; }
+            public bool IsVb { get; init; }
+            public string? VbCode { get; set; }
             public List<MacroAction> Actions { get; set; } = new();
         }
 
@@ -51,14 +54,30 @@ namespace WriterForge.Editor.Windows
                         Actions = loaded?.Actions ?? new List<MacroAction>(),
                     });
                 }
+                foreach (var file in Directory.GetFiles(LibraryDirectory, "*.vbmacro").OrderBy(f => f))
+                {
+                    _rows.Add(new Row
+                    {
+                        Path = file,
+                        Name = Path.GetFileNameWithoutExtension(file),
+                        Detail = "Visual Basic",
+                        IsVb = true,
+                        VbCode = SafeRead(file),
+                    });
+                }
             }
             catch { /* folder unreadable */ }
 
             MacroList.ItemsSource = null;
             MacroList.ItemsSource = _rows;
             StatusText.Text = _rows.Count == 0
-                ? "No saved macros yet — use Record Macro on the Developer tab."
+                ? "No saved macros yet — record one or write VB in the Visual Basic editor."
                 : $"{_rows.Count} macro(s) in library.";
+        }
+
+        private static string? SafeRead(string path)
+        {
+            try { return File.ReadAllText(path); } catch { return null; }
         }
 
         private Row? Selected => MacroList.SelectedItem as Row;
@@ -66,6 +85,15 @@ namespace WriterForge.Editor.Windows
         private void Run_Click(object sender, RoutedEventArgs e)
         {
             if (Selected is not { } row) { StatusText.Text = "Select a macro first."; return; }
+            if (row.IsVb)
+            {
+                if (row.VbCode is null) { StatusText.Text = "Could not read that macro."; return; }
+                var api = new MacroApi(_editor);
+                var (ok, message) = VbMacroHost.Run(row.VbCode, api);
+                StatusText.Text = ok ? $"Ran “{row.Name}”." : message;
+                if (!ok) MessageBox.Show(this, message, "Macro Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
             if (row.Actions.Count == 0) { StatusText.Text = "That macro has no actions."; return; }
             _editor.PlayMacro(row.Actions);
             StatusText.Text = $"Ran “{row.Name}” ({row.Actions.Count} action(s)).";
@@ -74,6 +102,13 @@ namespace WriterForge.Editor.Windows
         private void Edit_Click(object sender, RoutedEventArgs e)
         {
             if (Selected is not { } row) { StatusText.Text = "Select a macro first."; return; }
+            if (row.IsVb)
+            {
+                if (row.VbCode is null) { StatusText.Text = "Could not read that macro."; return; }
+                new VbEditorWindow(_editor, row.VbCode, row.Path) { Owner = this }.ShowDialog();
+                Refresh();
+                return;
+            }
             new MacroEditorWindow(row.Name, row.Actions) { Owner = this }.ShowDialog();
         }
 
@@ -89,19 +124,15 @@ namespace WriterForge.Editor.Windows
             var dlg = new OpenFileDialog
             {
                 Title = "Open Macro",
-                Filter = "WriterForge macro (*.wmacro)|*.wmacro",
+                Filter = "Macros (*.vbmacro;*.wmacro)|*.vbmacro;*.wmacro",
                 InitialDirectory = LibraryDirectory,
             };
             if (dlg.ShowDialog(this) != true) return;
-            var loaded = MacroRecorder.Load(dlg.FileName);
-            if (loaded is null) { StatusText.Text = "Could not read that macro file."; return; }
+            Directory.CreateDirectory(LibraryDirectory);
             var dest = Path.Combine(LibraryDirectory, Path.GetFileName(dlg.FileName));
             if (!string.Equals(dlg.FileName, dest, StringComparison.OrdinalIgnoreCase))
-            {
-                Directory.CreateDirectory(LibraryDirectory);
                 File.Copy(dlg.FileName, dest, overwrite: true);
-            }
-            StatusText.Text = $"Added “{loaded.Value.Name}” to the library.";
+            StatusText.Text = $"Added “{Path.GetFileNameWithoutExtension(dest)}” to the library.";
             Refresh();
         }
     }

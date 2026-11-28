@@ -2364,6 +2364,12 @@ namespace WriterForge.Editor.Controls
             MacroRecorder.Record(foreground ? "Color" : "Highlight", hex);
         }
 
+        /// <summary>Set font color from a hex string ("#RRGGBB") — macro API.</summary>
+        public void SetFontColorHex(string hex) { ApplyColour(hex, true); SyncToolbar(); }
+
+        /// <summary>Set highlight color from a hex string — macro API.</summary>
+        public void SetHighlightHex(string hex) { ApplyColour(hex, false); SyncToolbar(); }
+
         // ---------- Line spacing, paragraph spacing, indent ----------
 
         /// <summary>Set line spacing multiplier ("1", "1.15", "1.5", "2").</summary>

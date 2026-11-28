@@ -1670,10 +1670,8 @@ public partial class MainWindow : RibbonWindow
 
     private void MacroEditor_Click(object sender, RoutedEventArgs e)
     {
-        // No VBA engine — this opens the macro library where Edit shows the
-        // recorded action list as pseudo-code.
         if (!MacrosAllowed()) return;
-        new MacrosWindow(Editor) { Owner = this }.ShowDialog();
+        new VbEditorWindow(Editor) { Owner = this }.ShowDialog();
     }
 
     private void RecordMacro_Click(object sender, RoutedEventArgs e)

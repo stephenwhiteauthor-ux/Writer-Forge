@@ -620,7 +620,7 @@
             <!-- ================= DEVELOPER ================= -->
             <RibbonTab Header="Developer">
                 <RibbonGroup Header="Code">
-                    <RibbonButton Label="Visual Basic" ToolTip="Macro editor — WriterForge macros are recorded action lists, not VBA" Click="MacroEditor_Click"/>
+                    <RibbonButton Label="Visual Basic" ToolTip="Write and run Visual Basic macros (Alt+F11)" Click="MacroEditor_Click"/>
                     <StackPanel>
                         <RibbonButton Label="Macros..." ToolTip="Run, edit, and manage saved macros" Click="Macros_Click"/>
                         <RibbonButton x:Name="RecordMacroBtn" Label="Record Macro" ToolTip="Capture editing actions as a macro" Click="RecordMacro_Click"/>
