@@ -1785,12 +1785,14 @@ public partial class MainWindow : RibbonWindow
 
     private void MathNewInline_Click(object sender, RoutedEventArgs e)
     {
-        Editor.InsertMathEquation(false).Focus();
+        var m = Editor.InsertMathEquation(false);
+        m.Dispatcher.BeginInvoke(() => m.Focus());
     }
 
     private void MathNewDisplay_Click(object sender, RoutedEventArgs e)
     {
-        Editor.InsertMathEquation(true).Focus();
+        var m = Editor.InsertMathEquation(true);
+        m.Dispatcher.BeginInvoke(() => m.Focus());
     }
 
     private void MathSyntax_Click(object sender, RoutedEventArgs e)

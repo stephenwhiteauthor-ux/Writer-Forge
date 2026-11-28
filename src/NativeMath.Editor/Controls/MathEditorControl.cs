@@ -56,6 +56,7 @@ namespace NativeMath.Editor.Controls
         private readonly MathCanvas _canvas;
         private MathListAtom _root = new();
         private PlaceholderAtom? _slot;
+        private TextAtom? _textTarget;
         private MathSyntaxMode _syntax = MathSyntaxMode.UnicodeMath;
 
         static MathEditorControl()
@@ -79,6 +80,7 @@ namespace NativeMath.Editor.Controls
             AddLogicalChild(_canvas);
             _canvas.MouseLeftButtonDown += (_, _) => FocusSlot();
             Focusable = true;
+            IsTabStop = true;
             Latex = @"\frac{a}{b}";
         }
 
@@ -98,19 +100,24 @@ namespace NativeMath.Editor.Controls
                 e.Handled = true;
                 return;
             }
-            else if (e.Key == Key.Right && _slot is null)
+            else if (e.Key == Key.Right && _slot is null && _textTarget is null)
             {
                 ExitEquationRequested?.Invoke(this, EventArgs.Empty);
                 e.Handled = true;
                 return;
             }
-            else if (!char.IsControl(e.Key.ToString()[0]) && e.KeyboardDevice.Modifiers == ModifierKeys.None)
-            {
-                InputChar(e.Key.ToString()[0]);
-                e.Handled = true;
-                return;
-            }
             base.OnKeyDown(e);
+        }
+
+        /// <summary>Text input delivers the actual typed characters (digits, shifted symbols).</summary>
+        protected override void OnTextInput(TextCompositionEventArgs e)
+        {
+            if (!IsReadOnly && e.Text.Length > 0)
+            {
+                foreach (var ch in e.Text) InputChar(ch);
+                e.Handled = true;
+            }
+            base.OnTextInput(e);
         }
 
         private readonly MathRenderer _renderer = new();
@@ -173,6 +180,7 @@ namespace NativeMath.Editor.Controls
             {
                 _root = LatexParser.Parse(value);
                 _slot = FindFirstPlaceholder(_root) ?? _root.Branch(MathListAtom.Body).FirstOrDefault() as PlaceholderAtom;
+                _textTarget = null;
                 _lastInArray = false;
                 Invalidate();
                 RaiseSelectionChanged();
@@ -202,7 +210,10 @@ namespace NativeMath.Editor.Controls
 
         private void FocusSlot()
         {
-            if (_slot?.Parent is null) _slot = FindFirstPlaceholder(_root);
+            Focus();
+            CaretPosition(); // drops stale caret references
+            if (_textTarget is null && _slot is null)
+                _slot = FindFirstPlaceholder(_root);
             Invalidate();
         }
 
@@ -214,6 +225,7 @@ namespace NativeMath.Editor.Controls
             var idx = _slot is null ? -1 : slots.IndexOf(_slot);
             if (idx >= slots.Count - 1) return false;
             _slot = slots[idx + 1];
+            _textTarget = null;
             Invalidate();
             RaiseSelectionChanged();
             return true;
@@ -355,6 +367,7 @@ namespace NativeMath.Editor.Controls
 
         private void ReplaceTarget(MathAtom replacement)
         {
+            _textTarget = null;
             var (container, branch, index) = TargetSlot();
             if (container is null) { _root.Add(MathListAtom.Body, replacement); return; }
             var list = container.Branch(branch);
@@ -392,6 +405,7 @@ namespace NativeMath.Editor.Controls
             // fill remaining required branches with placeholders
             FillPlaceholders(wrapper);
             _slot = FindFirstPlaceholder(wrapper);
+            _textTarget = null;
         }
 
         private static void FillPlaceholders(MathAtom atom)
@@ -457,6 +471,7 @@ namespace NativeMath.Editor.Controls
             wrap.Add(MathListAtom.Body, paren);
             ReplaceTarget(wrap);
             _slot = FindFirstPlaceholder(wrap);
+            _textTarget = null;
         }
 
         /// <summary>Insert a LaTeX fragment at the end of the formula.</summary>
@@ -496,6 +511,7 @@ namespace NativeMath.Editor.Controls
             var atoms = LatexParser.Parse(latex).Branch(MathListAtom.Body);
             foreach (var a in atoms) _root.Add(MathListAtom.Body, a);
             _slot = FindFirstPlaceholder(_root);
+            _textTarget = null;
         }
 
         private void InsertMatrix(int rows, int cols, string lf = "", string rf = "", string kind = "array")
@@ -507,6 +523,7 @@ namespace NativeMath.Editor.Controls
                     arr.Cell(i, j).Add(new PlaceholderAtom());
             ReplaceTarget(arr);
             _slot = FindFirstPlaceholder(arr);
+            _textTarget = null;
         }
 
         private void InsertMatrixIdentity()
@@ -592,6 +609,7 @@ namespace NativeMath.Editor.Controls
                     break;
             }
             _slot = FindFirstPlaceholder(arr);
+            _textTarget = null;
             RaiseSelectionChanged();
         }
 
@@ -642,6 +660,43 @@ namespace NativeMath.Editor.Controls
 
         // ---------- linear input ----------
 
+        /// <summary>Locate an atom in the tree: returns the owning atom, the list
+        /// containing it (a named branch or an array cell), and its index.</summary>
+        private (MathAtom? owner, List<MathAtom>? list, int index) Locate(MathAtom caret)
+        {
+            foreach (var a in _root.SelfAndDescendants())
+            {
+                foreach (var list in a.Branches.Values)
+                {
+                    var idx = list.IndexOf(caret);
+                    if (idx >= 0) return (a, list, idx);
+                }
+                if (a is ArrayAtom arr)
+                    for (var r = 0; r < arr.Rows; r++)
+                        for (var c = 0; c < arr.Cols; c++)
+                        {
+                            var cell = arr.Cell(r, c);
+                            var idx = cell.IndexOf(caret);
+                            if (idx >= 0) return (arr, cell, idx);
+                        }
+            }
+            return (null, null, -1);
+        }
+
+        /// <summary>Position of the active caret (text target first, then slot);
+        /// stale references are dropped. Returns list=null when there is no caret.</summary>
+        private (MathAtom? owner, List<MathAtom>? list, int index) CaretPosition()
+        {
+            foreach (var caret in new MathAtom?[] { _textTarget, _slot })
+            {
+                if (caret is null) continue;
+                var hit = Locate(caret);
+                if (hit.list is not null) return hit;
+                if (ReferenceEquals(caret, _textTarget)) _textTarget = null; else _slot = null;
+            }
+            return (null, null, -1);
+        }
+
         /// <summary>Feed a typed character through the live input parser.</summary>
         public void InputChar(char c)
         {
@@ -655,14 +710,16 @@ namespace NativeMath.Editor.Controls
                     break;
                 default:
                     // UnicodeMath linear: / wraps previous atom into fraction, ^ _ scripts
-                    if (c == '/') { WrapLastIntoFraction(); return; }
-                    if (c == '^') { WrapLastIntoScript(ScriptLayout.Super); return; }
-                    if (c == '_') { WrapLastIntoScript(ScriptLayout.Sub); return; }
-                    AppendChar(c);
+                    if (c == '/') { WrapCaretAtom(() => new FractionAtom { Style = FractionStyle.Stacked }, FractionAtom.Num, FractionAtom.Den); }
+                    else if (c == '^') { WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Super }, ScriptsAtom.BaseB, ScriptsAtom.SupB); }
+                    else if (c == '_') { WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Sub }, ScriptsAtom.BaseB, ScriptsAtom.SubB); }
+                    else AppendChar(c);
                     break;
             }
             PushLatex();
             Invalidate();
+            RaiseSelectionChanged();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
         private readonly StringBuilder _latexBuffer = new();
@@ -691,41 +748,75 @@ namespace NativeMath.Editor.Controls
             _ => null,
         };
 
+        /// <summary>Wrap the caret atom (or the last root atom) in a new structural
+        /// atom, placing the old atom in <paramref name="innerBranch"/>.</summary>
+        private void WrapCaretAtom(Func<MathAtom> create, string innerBranch, string scriptBranch)
+        {
+            var (owner, list, idx) = CaretPosition();
+            MathAtom container;
+            List<MathAtom> targetList;
+            int targetIdx;
+            MathAtom inner;
+            if (list is not null && idx >= 0)
+            {
+                container = owner!; targetList = list; targetIdx = idx;
+                inner = list[idx];
+            }
+            else
+            {
+                var body = _root.Branch(MathListAtom.Body);
+                if (body.Count == 0)
+                {
+                    ExecuteCommand(innerBranch == FractionAtom.Num ? MathCommand.FractionStacked
+                        : scriptBranch == ScriptsAtom.SupB ? MathCommand.Superscript : MathCommand.Subscript);
+                    return;
+                }
+                container = _root; targetList = body; targetIdx = body.Count - 1;
+                inner = body[^1];
+            }
+            var wrapper = create();
+            targetList[targetIdx] = wrapper;
+            wrapper.Parent = container;
+            wrapper.Add(innerBranch, inner);
+            inner.Parent = wrapper;
+            if (wrapper is ScriptsAtom s && scriptBranch.Length > 0)
+                s.Add(scriptBranch, new PlaceholderAtom());
+            else if (wrapper is FractionAtom)
+                wrapper.Add(FractionAtom.Den, new PlaceholderAtom());
+            FillPlaceholders(wrapper);
+            _slot = FindFirstPlaceholder(wrapper);
+            _textTarget = null;
+        }
+
         private void AppendChar(char c)
         {
-            // append to active slot if it's a text placeholder, else append to root
+            var (owner, list, idx) = CaretPosition();
+            MathAtom? caret = _textTarget ?? (MathAtom?)_slot;
+            if (list is not null)
+            {
+                if (caret is TextAtom t) { t.Text += c; return; }
+                var ta = new TextAtom(c.ToString());
+                if (caret is PlaceholderAtom) list[idx] = ta;
+                else list.Insert(idx + 1, ta);
+                ta.Parent = owner;
+                _slot = null;
+                _textTarget = ta;
+                return;
+            }
+            // no caret: continue the trailing text run at root, else start one
             var body = _root.Branch(MathListAtom.Body);
             if (body.Count > 0 && body[^1] is TextAtom last)
+            {
                 last.Text += c;
+                _textTarget = last;
+            }
             else
-                _root.Add(MathListAtom.Body, new TextAtom(c.ToString()));
-        }
-
-        private void WrapLastIntoFraction()
-        {
-            var body = _root.Branch(MathListAtom.Body);
-            if (body.Count == 0) { ExecuteCommand(MathCommand.FractionStacked); return; }
-            var last = body[^1];
-            var f = new FractionAtom { Style = FractionStyle.Stacked };
-            f.Add(FractionAtom.Num, last);
-            f.Add(FractionAtom.Den, new PlaceholderAtom());
-            body[^1] = f;
-            f.Parent = _root;
-            _slot = FindFirstPlaceholder(f);
-        }
-
-        private void WrapLastIntoScript(ScriptLayout layout)
-        {
-            var body = _root.Branch(MathListAtom.Body);
-            if (body.Count == 0) { ExecuteCommand(layout == ScriptLayout.Super ? MathCommand.Superscript : MathCommand.Subscript); return; }
-            var last = body[^1];
-            var s = new ScriptsAtom { Layout = layout };
-            s.Add(ScriptsAtom.BaseB, last);
-            var branch = layout == ScriptLayout.Super ? ScriptsAtom.SupB : ScriptsAtom.SubB;
-            s.Add(branch, new PlaceholderAtom());
-            body[^1] = s;
-            s.Parent = _root;
-            _slot = FindFirstPlaceholder(s);
+            {
+                var ta = new TextAtom(c.ToString());
+                _root.Add(MathListAtom.Body, ta);
+                _textTarget = ta;
+            }
+            _slot = null;
         }
 
         // ---------- export ----------
@@ -741,6 +832,7 @@ namespace NativeMath.Editor.Controls
             {
                 _root = Parsing.MathMlImport.Parse(mathml);
                 _slot = FindFirstPlaceholder(_root);
+                _textTarget = null;
                 _lastInArray = false;
                 PushLatex();
                 Invalidate();

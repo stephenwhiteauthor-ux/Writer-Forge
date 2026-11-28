@@ -79,6 +79,12 @@ namespace NativeMath.Editor.Model
                 foreach (var c in list)
                     foreach (var d in c.SelfAndDescendants())
                         yield return d;
+            if (this is ArrayAtom arr)
+                foreach (var row in arr.Cells)
+                    foreach (var cell in row)
+                        foreach (var c in cell)
+                            foreach (var d in c.SelfAndDescendants())
+                                yield return d;
         }
 
         /// <summary>Flat list of atoms in reading order.</summary>

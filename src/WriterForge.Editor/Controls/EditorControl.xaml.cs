@@ -2904,7 +2904,10 @@ namespace WriterForge.Editor.Controls
         {
             var existing = ActiveMathControl();
             if (existing is not null) { existing.Focus(); return existing; }
-            return InsertMathEquation();
+            var m = InsertMathEquation();
+            // focus once the control is in the visual tree so typing reaches it
+            m.Dispatcher.BeginInvoke(() => m.Focus());
+            return m;
         }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)
