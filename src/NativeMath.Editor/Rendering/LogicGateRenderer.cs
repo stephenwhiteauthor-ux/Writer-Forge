@@ -19,7 +19,7 @@ namespace NativeMath.Editor.Rendering
             public int Column;
         }
 
-        private sealed class Input : Node { public required string Name; }
+        private sealed class Input : Node { public required string Name; public bool Negated; }
         private sealed class Gate : Node { public required string Type; } // and/or/xor/xnor/nand/nor/not/buf
 
         private sealed class Parser
@@ -29,6 +29,11 @@ namespace NativeMath.Editor.Rendering
             public string? OutputLabel;
 
             public Parser(string s) { _s = s; }
+
+            /// <True when the whole input was consumed (call after Parse).</summary>
+            public bool AtEnd() { Ws(); return _i >= _s.Length; }
+            /// <summary>Unparsed remainder (call after Parse).</summary>
+            public string Rest() => _s[_i..];
 
             private char Peek => _i < _s.Length ? _s[_i] : '\0';
             private void Ws() { while (_i < _s.Length && char.IsWhiteSpace(_s[_i])) _i++; }
@@ -187,7 +192,14 @@ namespace NativeMath.Editor.Rendering
                     foreach (var a in args) g.Inputs.Add(a);
                     return g;
                 }
-                return new Input { Name = id };
+                // trailing primes negate the input pin: A' or A′ (A'' = double negation)
+                var neg = false;
+                while (id.Length > 0 && id[^1] is '\'' or '′') { neg = !neg; id = id[..^1]; }
+                if (id.Length == 0) return null;
+                var uname = id.ToUpperInvariant();
+                if (uname is "TRUE") id = "1";
+                else if (uname is "FALSE") id = "0";
+                return new Input { Name = id, Negated = neg };
             }
 
             private static Node Bin(string t, Node l, Node r)
@@ -311,7 +323,7 @@ namespace NativeMath.Editor.Rendering
                             Node = n, CX = x + GateW / 2, CY = cy, BoxX = x,
                             InY0 = cy - (k - 1) * 9, InDy = k > 1 ? 18.0 / (k - 1) : 0,
                         });
-                        maxX = Math.Max(maxX, x + GateW);
+                        maxX = Math.Max(maxX, x + GateW + (Negated(g) ? BubbleR * 2 + 8 : 0));
                     }
                     else
                     {
@@ -359,19 +371,33 @@ namespace NativeMath.Editor.Rendering
             var ink = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x26));
             var pen = new Pen(ink, 1.1);
 
-            // wires first (under gates)
+            // fan-out counts → junction dots where one signal feeds several pins
+            var fanout = new Dictionary<Node, int>();
+            foreach (var p in nodes.Where(p => !p.IsInput))
+                foreach (var inp in ((Gate)p.Node).Inputs)
+                    fanout[inp] = fanout.TryGetValue(inp, out var c) ? c + 1 : 1;
+
+            // wires first (under gates) — orthogonal elbows
             foreach (var p in nodes.Where(p => !p.IsInput))
             {
                 var g = (Gate)p.Node;
                 for (var i = 0; i < g.Inputs.Count; i++)
                 {
-                    var childPlaced = nodes.FirstOrDefault(q => ReferenceEquals(q.Node, g.Inputs[i]));
+                    var child = g.Inputs[i];
+                    var childPlaced = nodes.FirstOrDefault(q => ReferenceEquals(q.Node, child));
                     if (childPlaced is null) continue;
                     var sx = childPlaced.IsInput ? childPlaced.PinX
                         : childPlaced.BoxX + GateW + (childPlaced.Node is Gate cg && Negated(cg) ? BubbleR * 2 + 4 : 6);
-                    var tx = p.BoxX;
-                    var ty = p.InY0 + i * p.InDy;
-                    dc.DrawLine(pen, new Point(ox + sx, oy + childPlaced.CY), new Point(ox + tx, oy + ty));
+                    var negPin = child is Input { Negated: true };
+                    var tx = p.BoxX - (negPin ? BubbleR + 4.5 : 0);
+                    var ty = oy + p.InY0 + i * p.InDy;
+                    var sy = oy + childPlaced.CY;
+                    var jog = sx + Math.Min(18, Math.Max(6, (tx - sx) * 0.35));
+                    dc.DrawLine(pen, new Point(ox + sx, sy), new Point(ox + jog, sy));
+                    dc.DrawLine(pen, new Point(ox + jog, sy), new Point(ox + jog, ty));
+                    dc.DrawLine(pen, new Point(ox + jog, ty), new Point(ox + tx, ty));
+                    if (fanout.TryGetValue(child, out var uses) && uses > 1)
+                        dc.DrawEllipse(ink, null, new Point(ox + sx, sy), 2, 2);
                 }
             }
 
@@ -420,6 +446,22 @@ namespace NativeMath.Editor.Rendering
             catch { return null; }
         }
 
+        /// <summary>Returns null when the expression fully parses, else a user-facing error.</summary>
+        public static string? Check(string expr)
+        {
+            Parser p;
+            Node? n;
+            try { p = new Parser(expr); n = p.Parse(); }
+            catch { return "Could not parse expression"; }
+            if (n is null) return "Empty expression";
+            if (!p.AtEnd())
+            {
+                var rest = p.Rest().Trim();
+                return $"Unexpected text: '{(rest.Length > 24 ? rest[..24] + "…" : rest)}'";
+            }
+            return null;
+        }
+
         // ---------------- gate drawing ----------------
 
         private static void DrawGate(DrawingContext dc, Gate g, double x, double y, Pen pen, Brush ink, bool iec, MathRenderer r)
@@ -431,8 +473,17 @@ namespace NativeMath.Editor.Rendering
             var nIn = Math.Max(1, g.Inputs.Count);
             var pinYs = Enumerable.Range(0, nIn).Select(i => cy - (nIn - 1) * 9 + i * (nIn > 1 ? 18.0 / (nIn - 1) : 0)).ToArray();
 
-            // input stubs
-            foreach (var py in pinYs) dc.DrawLine(pen, new Point(x - 6, py), new Point(x, py));
+            // input stubs; negated input pins get an inversion bubble at the gate edge
+            for (var i = 0; i < pinYs.Length; i++)
+            {
+                var py = pinYs[i];
+                if (i < g.Inputs.Count && g.Inputs[i] is Input { Negated: true })
+                {
+                    dc.DrawEllipse(ink, null, new Point(x - BubbleR - 1, py), BubbleR - 1, BubbleR - 1);
+                    dc.DrawLine(pen, new Point(x - 1.5, py), new Point(x, py));
+                }
+                else dc.DrawLine(pen, new Point(x - 6, py), new Point(x, py));
+            }
 
             if (iec && g.Type is "and" or "or" or "xor" or "nand" or "nor" or "xnor")
             {
@@ -445,6 +496,18 @@ namespace NativeMath.Editor.Rendering
                 };
                 var ft = r.Ft(label, new TextAtom(label, "upright"), MathStyle.Text, r.FontSize * 0.8, ink);
                 dc.DrawText(ft, new Point(cx - ft.Width / 2, cy - ft.Height / 2));
+                // IEC XOR/XNOR carry an extra curved line at the input edge
+                if (g.Type is "xor" or "xnor")
+                {
+                    var arc = new StreamGeometry();
+                    using (var ctx = arc.Open())
+                    {
+                        ctx.BeginFigure(new Point(x + 6, y + 4), true, false);
+                        ctx.QuadraticBezierTo(new Point(x + 12, cy), new Point(x + 6, y + h - 4), true, false);
+                    }
+                    arc.Freeze();
+                    dc.DrawGeometry(null, pen, arc);
+                }
                 if (Negated(g)) dc.DrawEllipse(ink, null, new Point(x + w + 4, cy), BubbleR - 1, BubbleR - 1);
                 dc.DrawLine(pen, new Point(x + w, cy), new Point(x + w + (Negated(g) ? BubbleR * 2 + 2 : 6), cy));
                 return;

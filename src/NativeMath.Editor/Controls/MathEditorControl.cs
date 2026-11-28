@@ -432,6 +432,10 @@ namespace NativeMath.Editor.Controls
             FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>Returns null when a logic-gate expression fully parses, else an error message.</summary>
+        public static string? ValidateLogicExpression(string expr)
+            => Rendering.LogicGateRenderer.Check(expr);
+
         /// <summary>Flip distinctive↔IEC style on the diagram under the caret.</summary>
         public void ToggleLogicDiagramStyle()
         {
