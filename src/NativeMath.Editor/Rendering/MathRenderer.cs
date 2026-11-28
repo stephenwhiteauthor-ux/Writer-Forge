@@ -356,11 +356,11 @@ namespace NativeMath.Editor.Rendering
             var glyphH = Math.Max(body.Height, FontSize);
 
             if (!d.InvisibleLeft)
-                DrawScaledGlyph(dc, d.Left, x, y + (glyphH - body.Height) / 2, glyphH, style);
+                DrawScaledGlyph(dc, d.Left, x, y, glyphH, style);
             var bodyX = x + (d.InvisibleLeft ? 0 : glyphH * 0.35);
             DrawSequence(dc, d.Branch(DelimiterAtom.BodyB), bodyX, y + (glyphH - body.Height) / 2, style);
             if (!d.InvisibleRight)
-                DrawScaledGlyph(dc, d.Right, bodyX + body.Width + glyphH * 0.05, y + (glyphH - body.Height) / 2, glyphH, style);
+                DrawScaledGlyph(dc, d.Right, bodyX + body.Width + glyphH * 0.05, y, glyphH, style);
         }
 
         private void DrawScaledGlyph(DrawingContext dc, string glyph, double x, double y, double targetH, MathStyle style)
