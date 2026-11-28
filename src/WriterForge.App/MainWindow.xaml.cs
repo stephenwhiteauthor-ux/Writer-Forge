@@ -303,22 +303,17 @@ public partial class MainWindow : RibbonWindow
                 ToolTip = latex,
                 Tag = latex,
             };
-            mi.Click += (_, _) =>
-            {
-                var m = Editor.MathTarget();
-                m.Latex = (string)mi.Tag!;
-                m.Focus();
-            };
+            mi.Click += (_, _) => Editor.InsertMathLatex((string)mi.Tag!);
             MathNewEqMenu.Items.Insert(3, mi);
         }
     }
 
     private void MathSaveGallery_Click(object sender, RoutedEventArgs e)
     {
-        var m = Editor.ActiveMathControl();
+        var m = Editor.MathWindowEditor ?? Editor.ActiveMathControl();
         if (m is null)
         {
-            MessageBox.Show(this, "Place the cursor inside an equation first.",
+            MessageBox.Show(this, "Insert or click an equation first.",
                 "Save Equation", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
@@ -1785,14 +1780,12 @@ public partial class MainWindow : RibbonWindow
 
     private void MathNewInline_Click(object sender, RoutedEventArgs e)
     {
-        var m = Editor.InsertMathEquation(false);
-        m.Dispatcher.BeginInvoke(() => m.Focus());
+        Editor.InsertMathEquation(false);
     }
 
     private void MathNewDisplay_Click(object sender, RoutedEventArgs e)
     {
-        var m = Editor.InsertMathEquation(true);
-        m.Dispatcher.BeginInvoke(() => m.Focus());
+        Editor.InsertMathEquation(true);
     }
 
     private void MathSyntax_Click(object sender, RoutedEventArgs e)
@@ -1846,7 +1839,7 @@ public partial class MainWindow : RibbonWindow
 
     private MathEditorControl MathActive()
     {
-        var m = Editor.ActiveMathControl() ?? Editor.MathTarget();
+        var m = Editor.MathWindowEditor ?? Editor.ActiveMathControl() ?? Editor.MathTarget();
         m.Focus();
         return m;
     }

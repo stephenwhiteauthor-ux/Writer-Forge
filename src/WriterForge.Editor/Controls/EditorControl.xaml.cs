@@ -2821,32 +2821,116 @@ namespace WriterForge.Editor.Controls
             return null;
         }
 
-        /// <summary>Insert a native math equation at the caret and return its editor.</summary>
-        public MathEditorControl InsertMathEquation(bool display = false, bool numbered = false)
+        /// <summary>Create a document equation control (preview rendering).</summary>
+        private static MathEditorControl CreateMathControl(bool display, bool numbered, int nextNumber = 0)
         {
             var m = new MathEditorControl
             {
                 DisplayMode = display ? NativeMath.Editor.Controls.MathDisplayMode.Display : NativeMath.Editor.Controls.MathDisplayMode.Inline,
+                MathFontSize = 18,
             };
             if (numbered && display)
             {
-                m.EquationNumber = NextMathEquationNumber();
+                m.EquationNumber = nextNumber > 0 ? nextNumber : 1;
                 m.NextEquationNumberHint = m.EquationNumber + 1;
             }
-            InsertInlineAtCaret(new InlineUIContainer(m));
-            NoteStructureChanged();
-            ActivateMath(m);
             return m;
         }
 
-        /// <summary>Route subsequent keystrokes into the given equation until exit.</summary>
-        private void ActivateMath(MathEditorControl m)
+        /// <summary>Insert a native math equation at the caret and open the editor window.</summary>
+        public MathEditorControl InsertMathEquation(bool display = false, bool numbered = false)
         {
-            if (_activeMath == m) return;
-            if (_activeMath is not null) _activeMath.ExitEquationRequested -= OnMathExitRequested;
-            _activeMath = m;
-            m.ExitEquationRequested += OnMathExitRequested;
-            m.Dispatcher.BeginInvoke(() => m.Focus());
+            var m = CreateMathControl(display, numbered, NextMathEquationNumber());
+            InsertInlineAtCaret(new InlineUIContainer(m));
+            NoteStructureChanged();
+            return OpenMathEditorFor(m, true);
+        }
+
+        /// <summary>Insert an equation from LaTeX directly (no editor window).</summary>
+        public MathEditorControl InsertMathLatex(string latex, bool display = false)
+        {
+            var m = CreateMathControl(display, false);
+            m.Latex = latex;
+            InsertInlineAtCaret(new InlineUIContainer(m));
+            NoteStructureChanged();
+            return m;
+        }
+
+        /// <summary>The equation editor window's control, if the window is open.</summary>
+        public MathEditorControl? MathWindowEditor =>
+            _mathWindow is { IsLoaded: true } ? _mathWindow.Editor : null;
+
+        /// <summary>Open the equation editor window for an existing document equation.</summary>
+        public void EditMathEquation(MathEditorControl m) => OpenMathEditorFor(m, false);
+
+        private MathEditWindow? _mathWindow;
+        private MathEditorControl? _mathWindowTarget;
+        private bool _mathWindowTargetIsNew;
+
+        private MathEditorControl OpenMathEditorFor(MathEditorControl target, bool isNew)
+        {
+            _mathWindowTarget = target;
+            _mathWindowTargetIsNew = isNew;
+            var w = EnsureMathWindow();
+            w.LoadFrom(target);
+            return w.Editor;
+        }
+
+        private MathEditWindow EnsureMathWindow()
+        {
+            if (_mathWindow is not null) return _mathWindow;
+            var w = new MathEditWindow();
+            w.Closed += MathWindow_Closed;
+            var owner = Window.GetWindow(this);
+            if (owner is not null) w.Owner = owner;
+            _mathWindow = w;
+            w.Show();
+            return w;
+        }
+
+        private void MathWindow_Closed(object? sender, EventArgs e)
+        {
+            var w = (MathEditWindow)sender!;
+            var accepted = w.Accepted;
+            var src = w.Editor;
+            var target = _mathWindowTarget;
+            var wasNew = _mathWindowTargetIsNew;
+            _mathWindow = null;
+            _mathWindowTarget = null;
+            _mathWindowTargetIsNew = false;
+            if (target is null) return;
+            if (accepted)
+            {
+                target.Latex = src.ToLatex();
+                target.DisplayMode = src.DisplayMode;
+                target.EquationNumber = src.EquationNumber;
+                target.NextEquationNumberHint = src.NextEquationNumberHint;
+                target.FrameEnabled = src.FrameEnabled;
+                target.LinearMode = src.LinearMode;
+                NoteStructureChanged();
+            }
+            else if (wasNew && IsEmptyEquation(target))
+            {
+                RemoveMathControl(target);
+                NoteStructureChanged();
+            }
+        }
+
+        private static bool IsEmptyEquation(MathEditorControl m)
+        {
+            var l = m.ToLatex().Trim();
+            return l.Length == 0 || l == @"\placeholder{}";
+        }
+
+        private void RemoveMathControl(MathEditorControl m)
+        {
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+                for (var i = p.Inlines.Count - 1; i >= 0; i--)
+                    if (p.Inlines.ElementAt(i) is InlineUIContainer c && c.Child == m)
+                    {
+                        ((System.Collections.IList)p.Inlines).Remove(c);
+                        return;
+                    }
         }
 
         /// <summary>Next available equation number across the document.</summary>
@@ -2926,6 +3010,11 @@ namespace WriterForge.Editor.Controls
             if (m is null)
             {
                 _activeMath = null;
+                return;
+            }
+            if (e.ClickCount == 2)
+            {
+                EditMathEquation(m);
                 return;
             }
             if (_activeMath != m)
@@ -3016,12 +3105,19 @@ namespace WriterForge.Editor.Controls
             };
         }
 
-        /// <summary>Math editor for ribbon commands: existing at caret, else a new inline one.</summary>
+        /// <summary>
+        /// Math editor for ribbon commands: the open editor window's control if any;
+        /// otherwise the equation at the caret (or a new one) loaded into the window.
+        /// </summary>
         public MathEditorControl MathTarget()
         {
-            var existing = ActiveMathControl();
-            if (existing is not null) { ActivateMath(existing); return existing; }
-            return InsertMathEquation();
+            if (MathWindowEditor is { } we) return we;
+            var existing = _activeMath ?? ActiveMathControl();
+            if (existing is not null) return OpenMathEditorFor(existing, false);
+            var m = CreateMathControl(false, false);
+            InsertInlineAtCaret(new InlineUIContainer(m));
+            NoteStructureChanged();
+            return OpenMathEditorFor(m, true);
         }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)
