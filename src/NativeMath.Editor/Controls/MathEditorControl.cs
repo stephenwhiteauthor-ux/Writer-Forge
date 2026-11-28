@@ -1800,6 +1800,20 @@ namespace NativeMath.Editor.Controls
             FormulaChanged?.Invoke(this, EventArgs.Empty);
         }
 
+        /// <summary>Replace the formula by parsing AsciiMath text into an atom tree.</summary>
+        public void LoadAsciiMath(string text)
+        {
+            _root = Parsing.AsciiMathParser.Parse(text);
+            _slot = FindFirstPlaceholder(_root);
+            _textTarget = null;
+            _caretOffset = 0;
+            _caretEnd = false;
+            _lastInArray = false;
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         /// <summary>Render the formula to a PNG byte array at the given DPI.</summary>
         public byte[] RenderToPng(int dpi = 300)
         {

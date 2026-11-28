@@ -36,9 +36,13 @@ namespace WriterForge.Editor.Windows
                 {
                     Preview.Latex = string.IsNullOrWhiteSpace(text) ? @"\placeholder{}" : text;
                 }
+                else if (syntax == "ascii")
+                {
+                    Preview.LoadAsciiMath(text);
+                }
                 else
                 {
-                    // ascii/unicode linear input goes through the same caret parser
+                    // unicode linear input goes through the caret parser
                     Preview.LoadLinear(text);
                 }
             }
