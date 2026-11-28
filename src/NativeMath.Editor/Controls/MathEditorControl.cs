@@ -104,7 +104,8 @@ namespace NativeMath.Editor.Controls
                     DeleteBackward();
                     return true;
                 case Key.Delete:
-                    return true; // no forward-delete yet — don't let the document eat the equation
+                    DeleteForward();
+                    return true;
                 case Key.Escape:
                     ExitEquationRequested?.Invoke(this, EventArgs.Empty);
                     return true;
@@ -934,9 +935,16 @@ namespace NativeMath.Editor.Controls
             _textTarget = null;
         }
 
-        /// <summary>Backspace: shrink the active text run, or remove it when empty.</summary>
+        /// <summary>Backspace: shrink the active text run, remove it when empty,
+        /// or dismantle an empty structure when the caret sits on a lone slot.</summary>
         private void DeleteBackward()
         {
+            if (_caretEnd)
+            {
+                var tail = EditableAtoms();
+                if (tail.Count == 0) return;
+                SetCaretAtom(tail[^1]);
+            }
             if (_textTarget is TextAtom t)
             {
                 if (t.Text.Length > 1)
@@ -945,20 +953,91 @@ namespace NativeMath.Editor.Controls
                 }
                 else
                 {
-                    var (owner, list, idx) = CaretPosition();
-                    if (list is not null && idx >= 0)
-                    {
-                        list.RemoveAt(idx);
-                        if (owner is not null) t.Parent = null;
-                    }
-                    _textTarget = null;
-                    _slot ??= FindFirstPlaceholder(_root);
+                    RemoveCaretAtom();
                 }
-                PushLatex();
-                Invalidate();
-                RaiseSelectionChanged();
-                FormulaChanged?.Invoke(this, EventArgs.Empty);
             }
+            else if (_slot is not null)
+            {
+                DeleteSlot();
+            }
+            PushLatex();
+            Invalidate();
+            RaiseSelectionChanged();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Delete key: remove the atom under the caret (slot or run).</summary>
+        private void DeleteForward()
+        {
+            if (_caretEnd) return;
+            if (_slot is not null) DeleteSlot();
+            else if (_textTarget is not null) RemoveCaretAtom();
+            else return;
+            PushLatex();
+            Invalidate();
+            RaiseSelectionChanged();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Remove the caret atom and park the caret where it was.</summary>
+        private void RemoveCaretAtom()
+        {
+            var caret = _textTarget ?? (MathAtom?)_slot;
+            if (caret is null) return;
+            var flat = EditableAtoms();
+            var pos = flat.IndexOf(caret);
+            var (owner, list, idx) = Locate(caret);
+            if (list is null || idx < 0) return;
+            list.RemoveAt(idx);
+            caret.Parent = null;
+            // keep a real slot in an emptied branch — ToLatex synthesizes
+            // \placeholder{} for display, but the caret needs an actual atom
+            if (list.Count == 0) list.Add(new PlaceholderAtom { Parent = owner });
+            var after = EditableAtoms();
+            if (after.Count == 0)
+            {
+                _slot = null; _textTarget = null; _caretEnd = false;
+                return;
+            }
+            SetCaretAtom(after[Math.Clamp(pos < 0 ? after.Count - 1 : pos, 0, after.Count - 1)]);
+        }
+
+        /// <summary>True when an atom contains nothing but empty placeholders.</summary>
+        private static bool IsEffectivelyEmpty(MathAtom a) =>
+            a.SelfAndDescendants().Skip(1).All(x =>
+                x is PlaceholderAtom || (x is TextAtom t && t.Text.Length == 0));
+
+        /// <summary>Delete a placeholder slot — or the whole structure when the
+        /// slot is the structure's only content (e.g. Backspace removes `( )`).</summary>
+        private void DeleteSlot()
+        {
+            var p = _slot;
+            if (p is null) return;
+            var (owner, list, idx) = Locate(p);
+            if (list is null || idx < 0) { _slot = null; return; }
+            if (owner is not null && owner != _root && IsEffectivelyEmpty(owner))
+            {
+                var flat = EditableAtoms();
+                var pos = flat.IndexOf(p);
+                var (go, gl, gi) = Locate(owner);
+                if (gl is not null && gi >= 0)
+                {
+                    gl.RemoveAt(gi);
+                    owner.Parent = null;
+                    var after = EditableAtoms();
+                    if (after.Count == 0) { _slot = null; _textTarget = null; _caretEnd = false; return; }
+                    SetCaretAtom(after[Math.Clamp(pos < 0 ? after.Count - 1 : pos, 0, after.Count - 1)]);
+                    return;
+                }
+            }
+            var flat2 = EditableAtoms();
+            var pos2 = flat2.IndexOf(p);
+            list.RemoveAt(idx);
+            p.Parent = null;
+            if (list.Count == 0) list.Add(new PlaceholderAtom { Parent = owner });
+            var after2 = EditableAtoms();
+            if (after2.Count == 0) { _slot = null; _textTarget = null; _caretEnd = false; return; }
+            SetCaretAtom(after2[Math.Clamp(pos2 < 0 ? after2.Count - 1 : pos2, 0, after2.Count - 1)]);
         }
 
         private void AppendChar(char c)
