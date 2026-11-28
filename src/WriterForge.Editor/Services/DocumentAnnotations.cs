@@ -51,6 +51,8 @@ namespace WriterForge.Editor.Services
             metadata.MathEquations = MathEquationService.Collect(document) is { Count: > 0 } eqs ? eqs : null;
 
             metadata.CodeBlocks = CodeBlockService.Collect(document) is { Count: > 0 } cbs ? cbs : null;
+
+            metadata.DirectoryTrees = TreeBlockService.Collect(document) is { Count: > 0 } trees ? trees : null;
         }
 
         /// <summary>
@@ -99,6 +101,9 @@ namespace WriterForge.Editor.Services
 
             if (metadata.CodeBlocks is { Count: > 0 } codeBlocks)
                 CodeBlockService.Apply(document, codeBlocks);
+
+            if (metadata.DirectoryTrees is { Count: > 0 } dirTrees)
+                TreeBlockService.Apply(document, dirTrees);
 
             return true;
         }

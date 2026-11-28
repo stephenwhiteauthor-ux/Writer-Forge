@@ -151,6 +151,7 @@ namespace WriterForge.Editor.Controls
             _bookmarks.Clear();
             _captionCounter = 0;
             ActiveCodeBlock = null;
+            ActiveTree = null;
             RefreshThemeStyles(markDirty: false);
             ThemeService.ApplySpacing(Document.Document, Metadata);
             SetDirty(false);
@@ -185,6 +186,7 @@ namespace WriterForge.Editor.Controls
                     ApplyImportedStyles();
                     _captionCounter = metadata.CodeBlocks?.Count(r => r.Caption.Length > 0) ?? 0;
                     ActiveCodeBlock = null;
+                    ActiveTree = null;
                 }
                 else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
                 {
@@ -223,6 +225,8 @@ namespace WriterForge.Editor.Controls
                 {
                     if (b is BlockUIContainer { Child: CodeBlockControl c })
                         c.Focused += (_, _) => ActiveCodeBlock = c;
+                    else if (b is BlockUIContainer { Child: DirectoryTreeControl t })
+                        t.Focused += (_, _) => ActiveTree = t;
                     else if (b is Section s) Walk(s.Blocks);
                     else if (b is List l) foreach (var i in l.ListItems) Walk(i.Blocks);
                 }
@@ -3153,6 +3157,80 @@ namespace WriterForge.Editor.Controls
         }
 
         public void SetCaptionLabel(string label) => _captionLabel = label;
+
+        /// <summary>The directory tree the user last clicked into, if any.</summary>
+        public DirectoryTreeControl? ActiveTree { get; private set; }
+
+        /// <summary>Insert a directory tree block after the caret's paragraph.</summary>
+        public DirectoryTreeControl InsertDirectoryTree(TreeNode? root = null)
+        {
+            root ??= new TreeNode { Name = "project", IsFolder = true };
+            // ensure a usable starter structure
+            if (root.Children.Count == 0)
+            {
+                var src = new TreeNode { Name = "src", IsFolder = true, Parent = root };
+                var main = new TreeNode { Name = "main.cs", IsFolder = false, Parent = src };
+                src.Children.Add(main);
+                var readme = new TreeNode { Name = "README.md", IsFolder = false, Parent = root };
+                root.Children.Add(src);
+                root.Children.Add(readme);
+            }
+            var tree = new DirectoryTreeControl { Root = root };
+            tree.Focused += (_, _) => ActiveTree = tree;
+
+            var container = new BlockUIContainer(tree);
+            var caretPara = CaretParagraph();
+            if (caretPara?.Parent is Section sec)
+                sec.Blocks.InsertAfter(caretPara, container);
+            else if (caretPara?.Parent is ListItem item)
+                item.Blocks.InsertAfter(caretPara, container);
+            else if (caretPara is not null)
+                Document.Document.Blocks.InsertAfter(caretPara, container);
+            else
+                Document.Document.Blocks.Add(container);
+
+            NoteStructureChanged();
+            Dispatcher.BeginInvoke(() => tree.Focus());
+            return tree;
+        }
+
+        // ---------------- tree node ops (act on ActiveTree.SelectedNode) ----------------
+
+        public void TreeIndent() { if (ActiveTree?.SelectedNode is { } n && DirectoryTree.IndentNode(n)) ActiveTree.Rebuild(); }
+        public void TreeOutdent() { if (ActiveTree?.SelectedNode is { } n && DirectoryTree.OutdentNode(n)) ActiveTree.Rebuild(); }
+        public void TreeAddFolder() { if (ActiveTree?.SelectedNode is { } n) { DirectoryTree.AddChild(n, "New Folder", true); ActiveTree.Rebuild(); } }
+        public void TreeAddFile() { if (ActiveTree?.SelectedNode is { } n) { DirectoryTree.AddChild(n, "New File", false); ActiveTree.Rebuild(); } }
+        public void TreeDelete() { if (ActiveTree?.SelectedNode is { } n && n.Parent is not null) { DirectoryTree.DeleteNode(n); ActiveTree.Rebuild(); } }
+        public void TreeMoveUp() { if (ActiveTree?.SelectedNode is { } n && DirectoryTree.MoveNode(n, -1)) ActiveTree.Rebuild(); }
+        public void TreeMoveDown() { if (ActiveTree?.SelectedNode is { } n && DirectoryTree.MoveNode(n, +1)) ActiveTree.Rebuild(); }
+        public void TreeSort() { if (ActiveTree?.SelectedNode is { } n) { DirectoryTree.SortChildren(n); ActiveTree.Rebuild(); } }
+
+        /// <summary>Parse pasted tree text into a block.</summary>
+        public DirectoryTreeControl InsertParsedTree(string text)
+            => InsertDirectoryTree(DirectoryTree.ParseTreeText(text));
+
+        /// <summary>Import a folder into a new tree block (depth-limited, ignore presets).</summary>
+        public DirectoryTreeControl InsertImportedTree(string folderPath, int maxDepth = 4)
+            => InsertDirectoryTree(DirectoryTree.ImportFolder(folderPath, maxDepth));
+
+        /// <summary>Plain-text rendering of the active tree (for copy).</summary>
+        public string? ActiveTreeText
+        {
+            get
+            {
+                var t = ActiveTree;
+                if (t is null) return null;
+                var sb = new System.Text.StringBuilder();
+                foreach (var r in DirectoryTree.Flatten(t.Root, t.Root.Name != "root" || t.Root.Children.Count == 0))
+                {
+                    var name = r.Node.IsFolder ? r.Node.Name + "/" : r.Node.Name;
+                    sb.Append(r.Prefix).Append(name);
+                    if (r.Node.Comment.Length > 0) sb.Append("   # ").Append(r.Node.Comment);
+                    sb.Append('\n');
+                }
+                return sb.ToString();
+            }
+        }
 
         /// <summary>The equation editor window's control, if the window is open.</summary>
         public MathEditorControl? MathWindowEditor =>

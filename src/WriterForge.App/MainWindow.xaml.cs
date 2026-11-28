@@ -2041,10 +2041,30 @@ public partial class MainWindow : RibbonWindow
     private void Keycap_Click(object sender, RoutedEventArgs e) => Editor.InsertKeycaps();
 
     private void TreeNewBlank_Click(object sender, RoutedEventArgs e)
-        => Editor.InsertCodeBlock(CodeBlockKind.Tree);
+        => Editor.InsertDirectoryTree();
 
-    private void TreeImportFolder_Click(object sender, RoutedEventArgs e) { /* phase C */ }
-    private void TreeParseText_Click(object sender, RoutedEventArgs e) { /* phase C */ }
+    private void TreeImportFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.FolderPickerWindow { Owner = this };
+        if (win.ShowDialog() == true && win.SelectedPath is { } path)
+            Editor.InsertImportedTree(path);
+    }
+
+    private void TreeParseText_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.TreePasteWindow { Owner = this };
+        if (win.ShowDialog() == true && win.ResultText is { } text)
+            Editor.InsertParsedTree(text);
+    }
+
+    private void TreeIndent_Click(object sender, RoutedEventArgs e) => Editor.TreeIndent();
+    private void TreeOutdent_Click(object sender, RoutedEventArgs e) => Editor.TreeOutdent();
+    private void TreeAddFolder_Click(object sender, RoutedEventArgs e) => Editor.TreeAddFolder();
+    private void TreeAddFile_Click(object sender, RoutedEventArgs e) => Editor.TreeAddFile();
+    private void TreeDelete_Click(object sender, RoutedEventArgs e) => Editor.TreeDelete();
+    private void TreeMoveUp_Click(object sender, RoutedEventArgs e) => Editor.TreeMoveUp();
+    private void TreeMoveDown_Click(object sender, RoutedEventArgs e) => Editor.TreeMoveDown();
+    private void TreeSort_Click(object sender, RoutedEventArgs e) => Editor.TreeSort();
 
     private void TreeStyle_Click(object sender, RoutedEventArgs e)
     {
@@ -2080,6 +2100,10 @@ public partial class MainWindow : RibbonWindow
 
     private void CodeCopyAs_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is MenuItem { Tag: string format }) Editor.CopyActiveCodeAs(format);
+        if (sender is not MenuItem { Tag: string format }) return;
+        if (format == "tree" && Editor.ActiveTreeText is { } treeText)
+            Clipboard.SetText(treeText);
+        else
+            Editor.CopyActiveCodeAs(format);
     }
 }

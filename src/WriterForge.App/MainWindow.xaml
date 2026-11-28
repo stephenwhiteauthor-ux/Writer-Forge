@@ -1301,23 +1301,23 @@
                         <StackPanel Orientation="Horizontal">
                             <local:MenuButton Label="New Directory Tree" ToolTip="Insert a visual project-structure tree">
                                 <MenuItem Header="Blank Tree Structure" Click="TreeNewBlank_Click"/>
-                                <MenuItem Header="Import from Folder..." Click="TreeImportFolder_Click" IsEnabled="False" ToolTip="Coming soon"/>
-                                <MenuItem Header="Parse from tree Text..." Click="TreeParseText_Click" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Import from Folder..." Click="TreeImportFolder_Click"/>
+                                <MenuItem Header="Parse from tree Text..." Click="TreeParseText_Click"/>
                             </local:MenuButton>
-                            <RibbonButton Label="Indent" ToolTip="Tab — move node deeper" IsEnabled="False"/>
-                            <RibbonButton Label="Outdent" ToolTip="Shift+Tab — move node up" IsEnabled="False"/>
-                            <RibbonButton Label="+Folder" ToolTip="Add child folder" IsEnabled="False"/>
-                            <RibbonButton Label="+File" ToolTip="Add child file" IsEnabled="False"/>
-                            <RibbonButton Label="Delete" ToolTip="Remove node" IsEnabled="False"/>
-                            <RibbonButton Label="Sort" ToolTip="Folders first, then A–Z" IsEnabled="False"/>
+                            <RibbonButton Label="Indent" ToolTip="Tab — move node deeper" Click="TreeIndent_Click"/>
+                            <RibbonButton Label="Outdent" ToolTip="Shift+Tab — move node up" Click="TreeOutdent_Click"/>
+                            <RibbonButton Label="+Folder" ToolTip="Add child folder" Click="TreeAddFolder_Click"/>
+                            <RibbonButton Label="+File" ToolTip="Add child file" Click="TreeAddFile_Click"/>
+                            <RibbonButton Label="Delete" ToolTip="Remove node" Click="TreeDelete_Click"/>
+                            <RibbonButton Label="Sort" ToolTip="Folders first, then A–Z" Click="TreeSort_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
                             <local:MenuButton Label="Render Style" ToolTip="Tree connector style">
                                 <MenuItem Header="Box-Drawing Monospace (├── └── │)" Click="TreeStyle_Click" Tag="box"/>
                                 <MenuItem Header="Clean Vector Elbow Lines" Click="TreeStyle_Click" Tag="vector" IsEnabled="False" ToolTip="Coming soon"/>
                             </local:MenuButton>
-                            <RibbonButton Label="Move ↑" ToolTip="Move node up" IsEnabled="False"/>
-                            <RibbonButton Label="Move ↓" ToolTip="Move node down" IsEnabled="False"/>
+                            <RibbonButton Label="Move ↑" ToolTip="Move node up" Click="TreeMoveUp_Click"/>
+                            <RibbonButton Label="Move ↓" ToolTip="Move node down" Click="TreeMoveDown_Click"/>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>
@@ -1375,7 +1375,7 @@
                         <StackPanel Orientation="Horizontal">
                             <local:MenuButton Label="Copy As" ToolTip="Copy the active listing to the clipboard">
                                 <MenuItem Header="Raw Runnable Code" Click="CodeCopyAs_Click" Tag="raw"/>
-                                <MenuItem Header="Plain Unicode Tree" Click="CodeCopyAs_Click" Tag="tree" IsEnabled="False" ToolTip="Coming soon"/>
+                                <MenuItem Header="Plain Unicode Tree" Click="CodeCopyAs_Click" Tag="tree"/>
                                 <MenuItem Header="Fenced Markdown" Click="CodeCopyAs_Click" Tag="markdown"/>
                                 <MenuItem Header="Vector SVG" Click="CodeCopyAs_Click" Tag="svg"/>
                                 <MenuItem Header="High-DPI PNG" Click="CodeCopyAs_Click" Tag="png"/>

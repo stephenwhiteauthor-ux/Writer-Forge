@@ -140,6 +140,17 @@ namespace WriterForge.Editor.Documents
         // ---------- Coding tab ----------
         /// <summary>Block-level code listings (RTF can't carry the editor control).</summary>
         public List<CodeBlockRecord>? CodeBlocks { get; set; }
+        /// <summary>Directory/architecture tree blocks.</summary>
+        public List<DirectoryTreeRecord>? DirectoryTrees { get; set; }
+    }
+
+    /// <summary>A directory tree block anchored before a paragraph.</summary>
+    public sealed class DirectoryTreeRecord
+    {
+        public int BeforeParagraph { get; set; }
+        /// <summary>TreeNode forest serialized as JSON.</summary>
+        public string NodesJson { get; set; } = "";
+        public string Caption { get; set; } = "";
     }
 
     /// <summary>A code listing anchored before a paragraph (AllParagraphs index).</summary>
