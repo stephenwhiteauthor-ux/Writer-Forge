@@ -87,6 +87,9 @@ namespace WriterForge.Editor.Controls
             Document.TextChanged += Document_TextChanged;
             Document.SelectionChanged += Document_SelectionChanged;
             Document.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
+            PreviewMouseLeftButtonDown += EditorControl_PreviewMouseLeftButtonDown;
+            PreviewTextInput += EditorControl_PreviewTextInput;
+            PreviewKeyDown += EditorControl_PreviewKeyDown;
             CommandManager.AddExecutedHandler(Document, OnDocumentCommandExecuted);
             Document.SizeChanged += (_, _) =>
             {
@@ -2832,7 +2835,18 @@ namespace WriterForge.Editor.Controls
             }
             InsertInlineAtCaret(new InlineUIContainer(m));
             NoteStructureChanged();
+            ActivateMath(m);
             return m;
+        }
+
+        /// <summary>Route subsequent keystrokes into the given equation until exit.</summary>
+        private void ActivateMath(MathEditorControl m)
+        {
+            if (_activeMath == m) return;
+            if (_activeMath is not null) _activeMath.ExitEquationRequested -= OnMathExitRequested;
+            _activeMath = m;
+            m.ExitEquationRequested += OnMathExitRequested;
+            m.Dispatcher.BeginInvoke(() => m.Focus());
         }
 
         /// <summary>Next available equation number across the document.</summary>
@@ -2899,15 +2913,68 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
         }
 
+        // ---------- active-equation keyboard routing ----------
+        // A MathEditorControl inside an InlineUIContainer can't reliably take
+        // keyboard focus inside a RichTextBox, so the editor intercepts input
+        // and forwards it to whichever equation the user last clicked.
+
+        private MathEditorControl? _activeMath;
+
+        private void EditorControl_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            var m = MathControlAt(e.OriginalSource);
+            if (m is null)
+            {
+                _activeMath = null;
+                return;
+            }
+            if (_activeMath != m)
+            {
+                if (_activeMath is not null) _activeMath.ExitEquationRequested -= OnMathExitRequested;
+                _activeMath = m;
+                m.ExitEquationRequested += OnMathExitRequested;
+            }
+            m.Activate();
+        }
+
+        private void OnMathExitRequested(object? sender, EventArgs e)
+        {
+            if (sender is MathEditorControl m)
+            {
+                m.ExitEquationRequested -= OnMathExitRequested;
+                if (_activeMath == m) _activeMath = null;
+            }
+        }
+
+        private static MathEditorControl? MathControlAt(object? source)
+        {
+            for (var d = source as DependencyObject; d is not null;
+                 d = VisualTreeHelper.GetParent(d) ?? LogicalTreeHelper.GetParent(d))
+                if (d is MathEditorControl m) return m;
+            return null;
+        }
+
+        private void EditorControl_PreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            if (_activeMath is { IsReadOnly: false })
+            {
+                foreach (var ch in e.Text) _activeMath.InputChar(ch);
+                e.Handled = true;
+            }
+        }
+
+        private void EditorControl_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (_activeMath is null) return;
+            if (_activeMath.HandleKey(e.Key)) e.Handled = true;
+        }
+
         /// <summary>Math editor for ribbon commands: existing at caret, else a new inline one.</summary>
         public MathEditorControl MathTarget()
         {
             var existing = ActiveMathControl();
-            if (existing is not null) { existing.Focus(); return existing; }
-            var m = InsertMathEquation();
-            // focus once the control is in the visual tree so typing reaches it
-            m.Dispatcher.BeginInvoke(() => m.Focus());
-            return m;
+            if (existing is not null) { ActivateMath(existing); return existing; }
+            return InsertMathEquation();
         }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)

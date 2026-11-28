@@ -87,25 +87,40 @@ namespace NativeMath.Editor.Controls
         protected override int VisualChildrenCount => 1;
         protected override Visual GetVisualChild(int index) => _canvas;
 
-        /// <summary>Keyboard input: printable chars feed the linear parser; Tab hops placeholders.</summary>
+        /// <summary>Host notifies the control the user clicked into it.</summary>
+        public void Activate() => FocusSlot();
+
+        /// <summary>
+        /// Route a key press from the host editor. Returns true when the key was
+        /// consumed (Tab between slots, Escape). Arrow keys request exit but
+        /// return false so the document caret can move normally.
+        /// </summary>
+        public bool HandleKey(Key key)
+        {
+            switch (key)
+            {
+                case Key.Tab: return TabToNextSlot();
+                case Key.Back:
+                case Key.Delete:
+                    return true; // no intra-formula delete yet — don't let the document eat the equation
+                case Key.Escape:
+                    ExitEquationRequested?.Invoke(this, EventArgs.Empty);
+                    return true;
+                case Key.Left:
+                case Key.Right:
+                case Key.Up:
+                case Key.Down:
+                    ExitEquationRequested?.Invoke(this, EventArgs.Empty);
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Keyboard input: Tab hops placeholders; text arrives via OnTextInput.</summary>
         protected override void OnKeyDown(KeyEventArgs e)
         {
-            if (e.Key == Key.Tab)
-            {
-                if (TabToNextSlot()) { e.Handled = true; return; }
-            }
-            else if (e.Key == Key.Escape)
-            {
-                ExitEquationRequested?.Invoke(this, EventArgs.Empty);
-                e.Handled = true;
-                return;
-            }
-            else if (e.Key == Key.Right && _slot is null && _textTarget is null)
-            {
-                ExitEquationRequested?.Invoke(this, EventArgs.Empty);
-                e.Handled = true;
-                return;
-            }
+            if (HandleKey(e.Key)) { e.Handled = true; return; }
             base.OnKeyDown(e);
         }
 
