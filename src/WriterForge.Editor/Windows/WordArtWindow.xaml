@@ -1,0 +1,55 @@
+<Window x:Class="WriterForge.Editor.Windows.WordArtWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="WordArt" Width="380" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel>
+            <TextBlock Text="Text:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <TextBox x:Name="TextBox"/>
+        </DockPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,10,0,0">
+            <TextBlock Text="Size:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <ComboBox x:Name="SizeBox" Width="90" SelectedIndex="1">
+                <ComboBoxItem Content="24 pt" Tag="24"/>
+                <ComboBoxItem Content="36 pt" Tag="36" IsSelected="True"/>
+                <ComboBoxItem Content="48 pt" Tag="48"/>
+                <ComboBoxItem Content="60 pt" Tag="60"/>
+                <ComboBoxItem Content="72 pt" Tag="72"/>
+            </ComboBox>
+            <TextBlock Text="Color:" VerticalAlignment="Center" Margin="16,0,8,0"/>
+            <ComboBox x:Name="ColorBox" Width="110" SelectedIndex="0">
+                <ComboBoxItem Content="Navy" Tag="#1F3B63"/>
+                <ComboBoxItem Content="Crimson" Tag="#DC143C"/>
+                <ComboBoxItem Content="Forest" Tag="#228B22"/>
+                <ComboBoxItem Content="Dark Slate" Tag="#2F4F4F"/>
+                <ComboBoxItem Content="Dark Orange" Tag="#FF8C00"/>
+                <ComboBoxItem Content="Purple" Tag="#4B0082"/>
+                <ComboBoxItem Content="Teal" Tag="#008080"/>
+                <ComboBoxItem Content="Black" Tag="#222222"/>
+            </ComboBox>
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+            <CheckBox x:Name="ShadowBox" Content="Shadow" IsChecked="True" VerticalAlignment="Center"/>
+            <CheckBox x:Name="ItalicBox" Content="Italic" VerticalAlignment="Center" Margin="16,0,0,0"/>
+        </StackPanel>
+
+        <TextBlock Grid.Row="3" Margin="0,12,0,0" Foreground="Gray" FontSize="11" TextWrapping="Wrap"
+                   Text="Inserts display text at the cursor. For gradient fills and outlines, use the WordArt presets on the Insert tab."/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" Width="80" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="OK" Width="80" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

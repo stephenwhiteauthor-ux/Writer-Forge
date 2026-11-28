@@ -15,6 +15,17 @@ namespace WriterForge.Editor.Services
         public bool SpellCheckEnabled { get; set; } = true;
         public bool GrammarCheckEnabled { get; set; } = true;
 
+        // Design defaults for new documents (set via Design → Set as Default).
+        public string? DefaultThemeName { get; set; }
+        public string? DefaultHeadingFont { get; set; }
+        public string? DefaultBodyFont { get; set; }
+        public string? DefaultAccentColor { get; set; }
+        public string? DefaultStyleSet { get; set; }
+        public string? DefaultSpacing { get; set; }
+
+        /// <summary>Saved Quick Parts (AutoText) snippets, app-wide.</summary>
+        public List<QuickPart> QuickParts { get; set; } = new();
+
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
 
@@ -49,5 +60,12 @@ namespace WriterForge.Editor.Services
                 // Settings persistence failure is non-fatal.
             }
         }
+    }
+
+    /// <summary>A named reusable text snippet (Word's Quick Parts / AutoText).</summary>
+    public sealed class QuickPart
+    {
+        public string Name { get; set; } = "";
+        public string Text { get; set; } = "";
     }
 }

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -8,11 +9,16 @@ namespace WriterForge.Editor.Windows
     {
         private const double DipsPerInch = 96.0;
 
-        public PageSetupWindow(string? header = null, string? footer = null)
+        public PageSetupWindow(string? header = null, string? footer = null,
+            string? verticalAlignment = null, double? gutterInches = null)
         {
             InitializeComponent();
             HeaderBox.Text = header ?? "";
             FooterBox.Text = footer ?? "";
+            if (verticalAlignment is not null)
+                ValignBox.SelectedIndex = ValignBox.Items.Cast<ComboBoxItem>()
+                    .ToList().FindIndex(i => (string)i.Tag == verticalAlignment) is var vi && vi >= 0 ? vi : 0;
+            if (gutterInches is > 0) GutterBox.Text = gutterInches.Value.ToString("0.##");
         }
 
         /// <summary>Page size in DIPs after OK.</summary>
@@ -26,6 +32,12 @@ namespace WriterForge.Editor.Windows
 
         /// <summary>Running footer text after OK (null when blank).</summary>
         public string? Footer { get; private set; }
+
+        /// <summary>Vertical alignment: "top" | "center" | "bottom".</summary>
+        public string Valign { get; private set; } = "top";
+
+        /// <summary>Gutter width in DIPs after OK (0 = none).</summary>
+        public double Gutter { get; private set; }
 
         private void Ok_Click(object sender, RoutedEventArgs e)
         {
@@ -46,6 +58,9 @@ namespace WriterForge.Editor.Windows
 
             Header = string.IsNullOrWhiteSpace(HeaderBox.Text) ? null : HeaderBox.Text.Trim();
             Footer = string.IsNullOrWhiteSpace(FooterBox.Text) ? null : FooterBox.Text.Trim();
+
+            Valign = (ValignBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "top";
+            Gutter = double.TryParse(GutterBox.Text, out var g) && g > 0 ? g * DipsPerInch : 0;
 
             DialogResult = true;
             Close();

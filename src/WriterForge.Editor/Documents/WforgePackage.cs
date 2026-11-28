@@ -14,6 +14,8 @@ namespace WriterForge.Editor.Documents
         public string StyleKey { get; set; } = "";
         /// <summary>Footnote/endnote id when the paragraph is a note (0 otherwise).</summary>
         public int FootnoteId { get; set; }
+        /// <summary>TOC inclusion level for non-heading paragraphs (0 = excluded).</summary>
+        public int TocLevel { get; set; }
     }
 
     /// <summary>Footnote marker location: paragraph ordinal + char offset + id.</summary>
@@ -56,6 +58,112 @@ namespace WriterForge.Editor.Documents
         public List<CustomStyleRecord>? CustomStyles { get; set; }
         /// <summary>Named bookmark positions (paragraph index + offset + context hint).</summary>
         public List<BookmarkRecord>? Bookmarks { get; set; }
+
+        // ---------- Design tab ----------
+        public string? ThemeName { get; set; }
+        public string? StyleSet { get; set; }
+        public string? HeadingFont { get; set; }
+        public string? BodyFont { get; set; }
+        /// <summary>Theme accent color, hex RRGGBB.</summary>
+        public string? AccentColor { get; set; }
+        public string? ParagraphSpacing { get; set; }
+        /// <summary>Page background color, hex RRGGBB (null = white).</summary>
+        public string? PageColor { get; set; }
+        public string? PageBorderColor { get; set; }
+        public double? PageBorderWidth { get; set; }
+        /// <summary>"single" | "double" | "dashed".</summary>
+        public string? PageBorderStyle { get; set; }
+        public string? WatermarkText { get; set; }
+        public string? WatermarkFont { get; set; }
+        public double? WatermarkSize { get; set; }
+        public string? WatermarkColor { get; set; }
+        /// <summary>"diagonal" | "horizontal".</summary>
+        public string? WatermarkLayout { get; set; }
+
+        // Page geometry (dips). Null = app defaults.
+        public double? PageWidth { get; set; }
+        public double? PageHeight { get; set; }
+        public double? MarginLeft { get; set; }
+        public double? MarginTop { get; set; }
+        public double? MarginRight { get; set; }
+        public double? MarginBottom { get; set; }
+
+        // ---------- References tab ----------
+        /// <summary>Bibliography sources saved with the document.</summary>
+        public List<SourceRecord>? Sources { get; set; }
+        /// <summary>"APA" | "MLA" | "Chicago" | "IEEE".</summary>
+        public string? BibliographyStyle { get; set; }
+        /// <summary>Marked index entries (term + position).</summary>
+        public List<IndexEntryRecord>? IndexEntries { get; set; }
+
+        // ---------- Page-level features ----------
+        /// <summary>Page number position: top-left|top-center|top-right|bottom-left|bottom-center|bottom-right (null = legacy footer).</summary>
+        public string? PageNumberPosition { get; set; }
+        /// <summary>decimal|lowerLetter|upperLetter|lowerRoman|upperRoman.</summary>
+        public string? PageNumberFormat { get; set; }
+        /// <summary>continuous|restart-page (null = off).</summary>
+        public string? LineNumbering { get; set; }
+        /// <summary>top|center|bottom (null/"top" = top).</summary>
+        public string? VerticalAlignment { get; set; }
+        /// <summary>Extra inside (left) margin for binding, in DIPs.</summary>
+        public double? Gutter { get; set; }
+        public bool DifferentOddEven { get; set; }
+        public bool DifferentFirstPage { get; set; }
+        public string? HeaderEven { get; set; }
+        public string? FooterEven { get; set; }
+        public string? HeaderFirst { get; set; }
+        public string? FooterFirst { get; set; }
+
+        /// <summary>Paragraph-anchored comments (Review tab).</summary>
+        public List<CommentRecord>? Comments { get; set; }
+
+        // ---------- Columns & sections (Layout tab) ----------
+        /// <summary>Document-wide column count (1 = single column).</summary>
+        public int Columns { get; set; } = 1;
+        /// <summary>Draw a vertical rule between columns.</summary>
+        public bool ColumnRule { get; set; }
+        /// <summary>Per-section layout overrides, applied after marked section breaks.</summary>
+        public List<SectionRecord>? Sections { get; set; }
+    }
+
+    /// <summary>Layout settings in effect after a section break marker.</summary>
+    public sealed class SectionRecord
+    {
+        /// <summary>nextPage | continuous | evenPage | oddPage.</summary>
+        public string BreakType { get; set; } = "nextPage";
+        public int Columns { get; set; } = 1;
+        public bool ColumnRule { get; set; }
+        public double? PageWidth { get; set; }
+        public double? PageHeight { get; set; }
+        public double? MarginLeft { get; set; }
+        public double? MarginTop { get; set; }
+        public double? MarginRight { get; set; }
+        public double? MarginBottom { get; set; }
+    }
+
+    /// <summary>A comment anchored to a paragraph (index into AllParagraphs order).</summary>
+    public sealed class CommentRecord
+    {
+        public int ParagraphIndex { get; set; }
+        public string Author { get; set; } = "";
+        public string Text { get; set; } = "";
+    }
+
+    /// <summary>A bibliographic source for citations/bibliography.</summary>
+    public sealed class SourceRecord
+    {
+        public string Tag { get; set; } = "";
+        public string Author { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string? Year { get; set; }
+    }
+
+    /// <summary>A marked index entry: term plus where it occurs.</summary>
+    public sealed class IndexEntryRecord
+    {
+        public string Term { get; set; } = "";
+        public int ParagraphIndex { get; set; }
+        public int Offset { get; set; }
     }
 
     /// <summary>A named bookmark: paragraph index, char offset, and a text hint for relocation.</summary>

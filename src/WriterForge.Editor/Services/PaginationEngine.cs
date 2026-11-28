@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Documents;
+using WriterForge.Editor.Documents;
 
 namespace WriterForge.Editor.Services
 {
@@ -7,26 +8,106 @@ namespace WriterForge.Editor.Services
     /// Paginates a FlowDocument into <see cref="PageModel"/>s. Line breaking is
     /// done by WPF's own layout engine via <see cref="DocumentMeasurer"/>;
     /// this class only flows measured lines onto fixed-size pages.
-    /// Footnotes are placed at the bottom of the page containing their marker
-    /// via an iterative reserve-and-repaginate pass.
+    /// Supports multi-column layouts (each column is a PageModel sharing a
+    /// SheetId) and section breaks with per-section page setup.
+    /// Footnotes are placed at the bottom of the column containing their
+    /// marker via an iterative reserve-and-repaginate pass.
     /// </summary>
     internal static class PaginationEngine
     {
         private const double DefaultPageWidth = 816;   // US Letter at 96dpi
         private const double DefaultPageHeight = 1056;
         private const double NoteGap = 6;
+        private const double ColumnGap = 28;           // ~0.75cm gutter between columns
 
-        public static List<PageModel> Paginate(FlowDocument document, string? header = null, string? footer = null)
+        /// <summary>Resolved page/column geometry for one layout region.</summary>
+        private sealed class LayoutSpec
+        {
+            public required double Width;
+            public required double Height;
+            public required Thickness Pad;
+            public int Columns = 1;
+            public bool ColumnRule;
+
+            public double ContentWidth => Width - Pad.Left - Pad.Right;
+            /// <summary>Width used for line measurement (column width when in columns).</summary>
+            public double MeasureWidth => Columns <= 1 ? ContentWidth
+                : (ContentWidth - (Columns - 1) * ColumnGap) / Columns;
+
+            /// <summary>Padding that carves column <paramref name="slot"/> out of the full page.</summary>
+            public Thickness ColumnPadding(int slot)
+            {
+                if (Columns <= 1) return Pad;
+                var cw = MeasureWidth;
+                var left = Pad.Left + slot * (cw + ColumnGap);
+                var right = Width - Pad.Left - slot * (cw + ColumnGap) - cw;
+                return new Thickness(left, Pad.Top, right, Pad.Bottom);
+            }
+        }
+
+        public static List<PageModel> Paginate(
+            FlowDocument document, string? header = null, string? footer = null,
+            DocumentMetadata? meta = null)
         {
             FootnoteService.Renumber(document);
 
-            var width = document.PageWidth > 0 ? document.PageWidth : DefaultPageWidth;
-            var height = document.PageHeight > 0 ? document.PageHeight : DefaultPageHeight;
-            var pad = document.PagePadding;
-            var contentWidth = width - pad.Left - pad.Right;
+            var docW = document.PageWidth > 0 ? document.PageWidth : DefaultPageWidth;
+            var docH = document.PageHeight > 0 ? document.PageHeight : DefaultPageHeight;
+            var docPad = document.PagePadding;
+            var records = meta?.Sections;
 
-            var measured = DocumentMeasurer.Measure(document, contentWidth);
-            var notes = NoteMeasures(document, measured);
+            LayoutSpec DocSpec() => new()
+            {
+                Width = docW, Height = docH, Pad = docPad,
+                Columns = Math.Clamp(meta?.Columns ?? 1, 1, 8),
+                ColumnRule = meta?.ColumnRule ?? false,
+            };
+
+            LayoutSpec? SpecFor(int recordIndex)
+            {
+                if (records is null || recordIndex < 1 || recordIndex > records.Count) return null;
+                var r = records[recordIndex - 1];
+                return new LayoutSpec
+                {
+                    Width = r.PageWidth is > 0 ? r.PageWidth.Value : docW,
+                    Height = r.PageHeight is > 0 ? r.PageHeight.Value : docH,
+                    Pad = new Thickness(
+                        r.MarginLeft ?? docPad.Left, r.MarginTop ?? docPad.Top,
+                        r.MarginRight ?? docPad.Right, r.MarginBottom ?? docPad.Bottom),
+                    Columns = Math.Clamp(r.Columns, 1, 8),
+                    ColumnRule = r.ColumnRule,
+                };
+            }
+
+            var docSpec = DocSpec();
+
+            // Measure the document once per distinct text width needed.
+            var widths = new SortedSet<double> { docSpec.MeasureWidth };
+            if (records is not null)
+                foreach (var r in records)
+                {
+                    var s = SpecFor(records.IndexOf(r) + 1);
+                    if (s is not null) widths.Add(s.MeasureWidth);
+                }
+            var measuredByWidth = new Dictionary<double, MeasuredDocument>();
+            foreach (var w in widths)
+                measuredByWidth[w] = DocumentMeasurer.Measure(document, w);
+
+            MeasuredDocument MeasureFor(double w)
+            {
+                if (measuredByWidth.TryGetValue(w, out var m)) return m;
+                var key = measuredByWidth.Keys.MinBy(k => Math.Abs(k - w));
+                return measuredByWidth[key];
+            }
+
+            var notesCache = new Dictionary<double, Dictionary<int, NoteMeasure>>();
+            Dictionary<int, NoteMeasure> NotesFor(double w)
+            {
+                if (!notesCache.TryGetValue(w, out var notes))
+                    notesCache[w] = notes = NoteMeasures(document, MeasureFor(w));
+                return notes;
+            }
+
             var numbers = NoteNumbers(document);
 
             // Iterate: reservations depend on which page each marker lands,
@@ -35,14 +116,14 @@ namespace WriterForge.Editor.Services
             List<PageModel> pages = new();
             for (var iter = 0; iter < 3; iter++)
             {
-                pages = PaginateCore(document, measured, width, height, pad,
-                    i => reservations.TryGetValue(i, out var r) ? r : 0);
-                var next = ComputeReservations(pages, notes);
+                pages = PaginateCore(document, MeasureFor, SpecFor, docSpec,
+                    records, i => reservations.TryGetValue(i, out var r) ? r : 0);
+                var next = ComputeReservations(pages, NotesFor);
                 if (SameReservations(reservations, next)) break;
                 reservations = next;
             }
 
-            AttachFootnotes(pages, notes, numbers);
+            AttachFootnotes(pages, NotesFor, numbers);
             foreach (var page in pages)
             {
                 page.Header = header;
@@ -54,21 +135,72 @@ namespace WriterForge.Editor.Services
         // ---------- core flow ----------
 
         private static List<PageModel> PaginateCore(
-            FlowDocument document, MeasuredDocument measured,
-            double width, double height, Thickness pad,
+            FlowDocument document,
+            Func<double, MeasuredDocument> measureFor,
+            Func<int, LayoutSpec?> specFor,
+            LayoutSpec docSpec,
+            IReadOnlyList<SectionRecord>? records,
             Func<int, double> reservedHeight)
         {
             var pages = new List<PageModel>();
+            var spec = docSpec;
+            var colSlot = 0;
+            var sheetCount = 0;
+            int? pendingParity = null; // 1 = want odd sheet number, 0 = want even
             PageModel? page = null;
             var y = 0.0;
 
             PageModel NewPage()
             {
+                // Odd/even section start: emit a blank sheet first if the next
+                // sheet's parity doesn't match (sheetId 0 = page 1 = odd).
+                if (pendingParity is { } want)
+                {
+                    pendingParity = null;
+                    if ((sheetCount % 2 == 0) != (want == 1))
+                    {
+                        pages.Add(new PageModel
+                        {
+                            Index = pages.Count,
+                            Size = new Size(spec.Width, spec.Height),
+                            Padding = spec.Pad,
+                            SheetPadding = spec.Pad,
+                            SheetId = sheetCount++,
+                            ColumnIndex = 0,
+                            SheetColumns = 1,
+                        });
+                    }
+                }
+
+                Thickness pad;
+                int cols, colIdx, sheetId;
+                if (spec.Columns > 1)
+                {
+                    pad = spec.ColumnPadding(colSlot);
+                    cols = spec.Columns;
+                    colIdx = colSlot;
+                    sheetId = sheetCount;
+                    colSlot++;
+                    if (colSlot >= spec.Columns) { colSlot = 0; sheetCount++; }
+                }
+                else
+                {
+                    pad = spec.Pad;
+                    cols = 1;
+                    colIdx = 0;
+                    sheetId = sheetCount;
+                    sheetCount++;
+                }
                 var p = new PageModel
                 {
                     Index = pages.Count,
-                    Size = new Size(width, height),
+                    Size = new Size(spec.Width, spec.Height),
                     Padding = pad,
+                    SheetPadding = spec.Pad,
+                    SheetId = sheetId,
+                    ColumnIndex = colIdx,
+                    SheetColumns = cols,
+                    DrawColumnRule = spec.ColumnRule && cols > 1 && colIdx < cols - 1,
                 };
                 pages.Add(p);
                 return p;
@@ -79,11 +211,43 @@ namespace WriterForge.Editor.Services
 
             foreach (var block in BlockTree.FlowBlocks(document))
             {
-                // Tables are atomic: they move whole to the next page rather
-                // than split (a table taller than a page overflows — rare).
+                // Section break marker: switch layout for subsequent content.
+                if (block is Paragraph marker && EditorTags.GetSectionBreak(marker) is > 0 and var bi
+                    && specFor(bi) is { } newSpec)
+                {
+                    var type = records is not null && bi - 1 < records.Count
+                        ? records[bi - 1].BreakType : "nextPage";
+                    // Zero-height anchor line so page-edit merge can relocate the marker.
+                    page ??= NewPage();
+                    page.Lines.Add(new LineModel
+                    {
+                        Paragraph = marker,
+                        Top = y,
+                        Height = 0,
+                        StartOffset = 0,
+                        Length = 0,
+                        Baseline = 0,
+                        IsLastInParagraph = true,
+                    });
+                    // All break types end the current page: the engine can't
+                    // reflow mid-page, so "continuous" behaves like nextPage.
+                    page = null;
+                    y = 0;
+                    spec = newSpec;
+                    colSlot = 0;
+                    sheetCount++;
+                    if (type is "evenPage" or "oddPage")
+                        pendingParity = type == "oddPage" ? 1 : 0;
+                    continue;
+                }
+
+                // Tables are atomic: they move whole to the next page/column
+                // rather than split (a table taller than a page overflows — rare).
                 if (block is Table table)
                 {
-                    if (!measured.ByTable.TryGetValue(table, out var tm)) continue;
+                    var tm = measureFor(spec.MeasureWidth).ByTable.TryGetValue(table, out var t)
+                        ? t : null;
+                    if (tm is null) continue;
                     if (PageHasContent(page) &&
                         y + tm.Height > page!.ContentHeight - reservedHeight(page.Index))
                     {
@@ -101,6 +265,7 @@ namespace WriterForge.Editor.Services
                 // Footnote paragraphs render in the page-bottom area, not the body flow.
                 // (Endnote paragraphs stay in the flow — they collect at the document end.)
                 if (EditorTags.GetStyleKey(para) == FootnoteService.FootnoteStyleKey) continue;
+                var measured = measureFor(spec.MeasureWidth);
                 if (!measured.ByParagraph.TryGetValue(para, out var pm)) continue;
 
                 // Space before: suppressed at the top of a fresh page.
@@ -114,7 +279,7 @@ namespace WriterForge.Editor.Services
                     if (PageHasContent(page) &&
                         y + lineHeight > page!.ContentHeight - reservedHeight(page.Index))
                     {
-                        page = null; // break to a new page
+                        page = null; // break to a new page/column
                         y = 0;
                     }
                     page ??= NewPage();
@@ -193,11 +358,12 @@ namespace WriterForge.Editor.Services
         }
 
         private static Dictionary<int, double> ComputeReservations(
-            List<PageModel> pages, Dictionary<int, NoteMeasure> notes)
+            List<PageModel> pages, Func<double, Dictionary<int, NoteMeasure>> notesFor)
         {
             var map = new Dictionary<int, double>();
             foreach (var page in pages)
             {
+                var notes = notesFor(page.ContentWidth);
                 var h = 0.0;
                 var any = false;
                 foreach (var id in PageMarkerIds(page))
@@ -216,10 +382,13 @@ namespace WriterForge.Editor.Services
         }
 
         private static void AttachFootnotes(
-            List<PageModel> pages, Dictionary<int, NoteMeasure> notes, Dictionary<int, int> numbers)
+            List<PageModel> pages,
+            Func<double, Dictionary<int, NoteMeasure>> notesFor,
+            Dictionary<int, int> numbers)
         {
             foreach (var page in pages)
             {
+                var notes = notesFor(page.ContentWidth);
                 var ids = PageMarkerIds(page);
                 if (ids.Count == 0) continue;
 

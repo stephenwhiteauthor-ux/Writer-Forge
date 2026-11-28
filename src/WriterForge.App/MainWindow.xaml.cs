@@ -39,6 +39,12 @@ public partial class MainWindow : RibbonWindow
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         PopulateStyleBox();
+        BuildDesignMenus();
+        BuildLayoutMenus();
+        BuildReferencesMenus();
+        PopulateClipboardMenu();
+        PopulateQuickPartsMenu();
+        OfficeClipboard.Changed += PopulateClipboardMenu;
         UpdateTitle();
         ApplySettings();
 
@@ -144,6 +150,8 @@ public partial class MainWindow : RibbonWindow
             SelectComboItem(FontBox, s.FontFamily);
             SelectComboItem(SizeBox, s.FontSize?.ToString("0.##", CultureInfo.InvariantCulture));
             TableTab.Visibility = s.InTable ? Visibility.Visible : Visibility.Collapsed;
+            MarksToggle.IsChecked = s.ShowMarks;
+            TrackChangesToggle.IsChecked = s.TrackingChanges;
         }
         finally
         {
@@ -178,6 +186,143 @@ public partial class MainWindow : RibbonWindow
     private void AlignCenter_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Center);
     private void AlignRight_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Right);
     private void AlignJustify_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Justify);
+    private void MarksToggle_Click(object sender, RoutedEventArgs e) =>
+        Editor.SetShowMarks(MarksToggle.IsChecked == true);
+
+    private void WordArtPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item && item.Tag is string preset)
+        {
+            var dlg = new TextInputWindow("WordArt", "Text:", "Your text here") { Owner = this };
+            if (dlg.ShowDialog() == true) Editor.InsertWordArt(dlg.Value, preset);
+        }
+    }
+
+    private void WordArtCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new WordArtWindow { Owner = this };
+        if (dlg.ShowDialog() == true)
+            Editor.InsertCustomWordArt(dlg.ArtText, dlg.Size, dlg.Color, dlg.Shadow, dlg.Italic);
+    }
+
+    private void DropCap_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item)
+        {
+            if (item.Tag as string == "remove") Editor.RemoveDropCap();
+            else Editor.ApplyDropCap();
+        }
+    }
+
+    private void SignatureLine_Click(object sender, RoutedEventArgs e) => Editor.InsertSignatureLine();
+
+    // ---------- Batch 3: clipboard, quick parts, comments, track changes, draw table ----------
+
+    private void PopulateClipboardMenu()
+    {
+        ClipboardRecentMenu.Items.Clear();
+        if (OfficeClipboard.Items.Count == 0)
+        {
+            ClipboardRecentMenu.Items.Add(new MenuItem { Header = "(empty — copy something first)", IsEnabled = false });
+            return;
+        }
+        for (var i = 0; i < OfficeClipboard.Items.Count; i++)
+        {
+            var index = i;
+            ClipboardRecentMenu.Items.Add(new MenuItem
+            {
+                Header = OfficeClipboard.Items[i].Preview,
+                ToolTip = $"Paste item {i + 1} from Office Clipboard",
+                Tag = index,
+            });
+        }
+        // Rebuild click handlers (MenuItem has no per-item Click in object initializer above).
+        foreach (MenuItem mi in ClipboardRecentMenu.Items)
+            if (mi.Tag is int idx) mi.Click += ClipboardItem_Click;
+    }
+
+    private void ClipboardItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem mi && mi.Tag is int index)
+            Editor.PasteClipboardItem(index);
+    }
+
+    private void PopulateQuickPartsMenu()
+    {
+        // Keep the first item (Save Selection...); rebuild the rest.
+        while (QuickPartsMenu.Items.Count > 1) QuickPartsMenu.Items.RemoveAt(1);
+        foreach (var part in _settings.QuickParts)
+        {
+            var mi = new MenuItem { Header = part.Name, ToolTip = part.Text.Length > 80 ? part.Text[..80] + "…" : part.Text };
+            mi.Click += (_, _) => Editor.InsertTextAtCaret(part.Text);
+            QuickPartsMenu.Items.Add(mi);
+        }
+        if (_settings.QuickParts.Count == 0)
+            QuickPartsMenu.Items.Add(new MenuItem { Header = "(no saved parts)", IsEnabled = false });
+    }
+
+    private void SaveQuickPart_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Editor.HasSelection)
+        {
+            MessageBox.Show("Select the text to save as a Quick Part first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dlg = new TextInputWindow("Save to Quick Part Gallery", "Name:", "New Quick Part") { Owner = this };
+        if (dlg.ShowDialog() != true || dlg.Value.Length == 0) return;
+        var text = Editor.GetSelectionPlainText();
+        var existing = _settings.QuickParts.FindIndex(p => p.Name == dlg.Value);
+        if (existing >= 0) _settings.QuickParts[existing].Text = text;
+        else _settings.QuickParts.Add(new QuickPart { Name = dlg.Value, Text = text });
+        _settings.Save();
+        PopulateQuickPartsMenu();
+    }
+
+    private void DrawTable_Click(object sender, RoutedEventArgs e) => Editor.BeginDrawTable();
+
+    private void ContinueNumbering_Click(object sender, RoutedEventArgs e) => Editor.ContinueNumbering();
+    private void RestartNumbering_Click(object sender, RoutedEventArgs e) => Editor.RestartNumbering();
+
+    private void SetNumberingValue_Click(object sender, RoutedEventArgs e)
+    {
+        var current = Editor.ListStartIndexAtCaret();
+        var dlg = new TextInputWindow("Set Numbering Value", "Start at:", current.ToString()) { Owner = this };
+        if (dlg.ShowDialog() == true && int.TryParse(dlg.Value, out var value) && value >= 0)
+            Editor.SetListStartIndex(value);
+    }
+
+    private void TrackChangesToggle_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.SetTrackChanges(TrackChangesToggle.IsChecked == true);
+    }
+
+    private void AcceptChanges_Click(object sender, RoutedEventArgs e) => Editor.AcceptAllChanges();
+
+    private void RejectChanges_Click(object sender, RoutedEventArgs e)
+    {
+        if (Editor.IsTrackingChanges &&
+            MessageBox.Show("Restore the document to the state when Track Changes was enabled?",
+                "Reject All Changes", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            Editor.RejectAllChanges();
+    }
+
+    private void NewComment_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("New Comment", "Comment:", "") { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Value.Length > 0)
+            Editor.AddComment(dlg.Value);
+    }
+
+    private void DeleteComment_Click(object sender, RoutedEventArgs e) => Editor.RemoveCommentAtCaret();
+    private void PrevComment_Click(object sender, RoutedEventArgs e) => Editor.NavigateComment(false);
+    private void NextComment_Click(object sender, RoutedEventArgs e) => Editor.NavigateComment(true);
+
+    private void ShowComments_Click(object sender, RoutedEventArgs e)
+    {
+        var summary = Editor.CommentsSummary();
+        MessageBox.Show(summary, "Comments", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
     private void ListStyle_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string tag } && Enum.TryParse<TextMarkerStyle>(tag, out var style))
@@ -274,18 +419,28 @@ public partial class MainWindow : RibbonWindow
             Editor.SetLineSpacing(tag);
     }
 
-    private void BeforeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    /// <summary>Commit a Layout-tab numeric box (indent/spacing, points) on Enter or focus loss.</summary>
+    private void LayoutValue_KeyDown(object sender, KeyEventArgs e)
     {
-        if (_syncingRibbon || Editor is null) return;
-        if (BeforeBox.SelectedItem is ComboBoxItem { Tag: string tag })
-            Editor.SetSpaceBefore(tag);
+        if (e.Key == Key.Enter && sender is TextBox box) CommitLayoutValue(box);
     }
 
-    private void AfterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    private void LayoutValue_LostFocus(object sender, RoutedEventArgs e)
     {
-        if (_syncingRibbon || Editor is null) return;
-        if (AfterBox.SelectedItem is ComboBoxItem { Tag: string tag })
-            Editor.SetSpaceAfter(tag);
+        if (sender is TextBox box) CommitLayoutValue(box);
+    }
+
+    private void CommitLayoutValue(TextBox box)
+    {
+        if (Editor is null) return;
+        var text = box.Text.Trim();
+        switch (box.Name)
+        {
+            case "IndentLeftBox": Editor.SetIndentLeft(text); break;
+            case "IndentRightBox": Editor.SetIndentRight(text); break;
+            case "BeforeBox": Editor.SetSpaceBefore(text); break;
+            case "AfterBox": Editor.SetSpaceAfter(text); break;
+        }
     }
 
     // ---------- Title / dirty state ----------
@@ -335,6 +490,7 @@ public partial class MainWindow : RibbonWindow
     {
         if (!ConfirmDiscard()) return;
         Editor.NewDocument();
+        Editor.ApplyDefaultDesign(_settings);
         _filePath = null;
         CloseBackstage();
         UpdateTitle();
@@ -542,6 +698,293 @@ public partial class MainWindow : RibbonWindow
             Editor.InsertTextAtCaret(sym);
     }
 
+    // ---------- Design tab ----------
+
+    private static MenuItem DesignItem(object header, object? tag, RoutedEventHandler? handler, bool enabled = true)
+    {
+        var item = new MenuItem { Header = header, Tag = tag, IsEnabled = enabled };
+        if (handler is not null) item.Click += handler;
+        return item;
+    }
+
+    private void BuildDesignMenus()
+    {
+        ThemesMenu.Items.Clear();
+        foreach (var t in ThemeService.Themes)
+            ThemesMenu.Items.Add(DesignItem($"{t.Name}   ({t.HeadingFont} / {t.BodyFont})", t.Name, ThemeMenuItem_Click));
+        ThemesMenu.Items.Add(new Separator());
+        ThemesMenu.Items.Add(DesignItem("Reset to Theme from Template", null, null, false));
+        ThemesMenu.Items.Add(DesignItem("Browse for Themes...", null, null, false));
+        ThemesMenu.Items.Add(DesignItem("Save Current Theme...", null, null, false));
+
+        StyleSetMenu.Items.Clear();
+        foreach (var s in ThemeService.StyleSets)
+            StyleSetMenu.Items.Add(DesignItem(s, s, StyleSetMenuItem_Click));
+        StyleSetMenu.Items.Add(new Separator());
+        StyleSetMenu.Items.Add(DesignItem("Reset to Default Style Set", "Basic (Simple)", StyleSetMenuItem_Click));
+        StyleSetMenu.Items.Add(DesignItem("Save as a New Style Set...", null, null, false));
+
+        ColorsMenu.Items.Clear();
+        foreach (var p in ThemeService.Palettes)
+        {
+            var header = new StackPanel { Orientation = Orientation.Horizontal };
+            header.Children.Add(new System.Windows.Shapes.Rectangle
+            {
+                Width = 12, Height = 12, Margin = new Thickness(0, 0, 6, 0),
+                Fill = ThemeService.ParseColor(p.Accent) ?? Brushes.Gray,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            header.Children.Add(new TextBlock { Text = p.Name, VerticalAlignment = VerticalAlignment.Center });
+            ColorsMenu.Items.Add(DesignItem(header, p.Accent, PaletteMenuItem_Click));
+        }
+        ColorsMenu.Items.Add(new Separator());
+        ColorsMenu.Items.Add(DesignItem("Customize Colors...", null, null, false));
+
+        FontsMenu.Items.Clear();
+        foreach (var f in ThemeService.FontPairs)
+            FontsMenu.Items.Add(DesignItem($"{f.Heading}  /  {f.Body}", f, FontPairMenuItem_Click));
+        FontsMenu.Items.Add(new Separator());
+        FontsMenu.Items.Add(DesignItem("Customize Fonts...", null, null, false));
+
+        SpacingMenu.Items.Clear();
+        foreach (var s in ThemeService.SpacingPresets)
+            SpacingMenu.Items.Add(DesignItem(s.Name, s.Name, SpacingMenuItem_Click));
+        SpacingMenu.Items.Add(new Separator());
+        SpacingMenu.Items.Add(DesignItem("Custom Paragraph Spacing...", null, null, false));
+
+        WatermarkMenu.Items.Clear();
+        foreach (var w in ThemeService.WatermarkPresets)
+            WatermarkMenu.Items.Add(DesignItem(w, w, WatermarkPreset_Click));
+        WatermarkMenu.Items.Add(new Separator());
+        WatermarkMenu.Items.Add(DesignItem("Custom Watermark...", null, WatermarkCustom_Click));
+        WatermarkMenu.Items.Add(DesignItem("Remove Watermark", null, WatermarkRemove_Click));
+
+        PageColorMenu.Items.Clear();
+        PageColorMenu.Items.Add(DesignItem("No Color", "#FFFFFF", PageColorMenuItem_Click));
+        PageColorMenu.Items.Add(new Separator());
+        var pageColors = new (string Name, string Hex)[]
+        {
+            ("White", "#FFFFFF"), ("Light Gray", "#F2F2F2"), ("Gray", "#D9D9D9"),
+            ("Navy", "#1F3864"), ("Blue", "#2E75B6"), ("Teal", "#0E6655"),
+            ("Green", "#375623"), ("Olive", "#BF8F00"), ("Orange", "#C55A11"),
+            ("Red", "#C00000"), ("Maroon", "#9E1B32"), ("Purple", "#7030A0"),
+            ("Cream", "#FFF2CC"), ("Yellow", "#FFEB9C"),
+        };
+        foreach (var (name, hex) in pageColors)
+        {
+            var header = new StackPanel { Orientation = Orientation.Horizontal };
+            header.Children.Add(new System.Windows.Shapes.Rectangle
+            {
+                Width = 12, Height = 12, Margin = new Thickness(0, 0, 6, 0),
+                Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
+                Stroke = Brushes.LightGray, StrokeThickness = 0.5,
+                VerticalAlignment = VerticalAlignment.Center,
+            });
+            header.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+            PageColorMenu.Items.Add(DesignItem(header, hex, PageColorMenuItem_Click));
+        }
+        PageColorMenu.Items.Add(new Separator());
+        PageColorMenu.Items.Add(DesignItem("Custom Color...", null, PageColorCustom_Click));
+
+        PageBorderMenu.Items.Clear();
+        var borders = new (string Name, string Spec)[]
+        {
+            ("None", ""),
+            ("Box — black 1 pt", "#000000|1|single"),
+            ("Box — black 3 pt", "#000000|3|single"),
+            ("Box — blue double", "#2E75B6|2.5|double"),
+            ("Box — gray dashed", "#7F7F7F|1|dashed"),
+            ("Box — red", "#C00000|1.5|single"),
+        };
+        foreach (var (name, spec) in borders)
+            PageBorderMenu.Items.Add(DesignItem(name, spec, PageBorderMenuItem_Click));
+        PageBorderMenu.Items.Add(new Separator());
+        PageBorderMenu.Items.Add(DesignItem("Custom Border...", null, PageBorderCustom_Click));
+    }
+
+    private void ThemeMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string name) Editor.ApplyTheme(name);
+    }
+    private void StyleSetMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string name) Editor.ApplyStyleSet(name);
+    }
+    private void PaletteMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string hex) Editor.SetAccentColor(hex);
+    }
+    private void FontPairMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is ThemeService.FontPairSpec f) Editor.SetThemeFonts(f.Heading, f.Body);
+    }
+    private void SpacingMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string name) Editor.ApplySpacingPreset(name);
+    }
+    private void WatermarkPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string text) Editor.SetWatermark(text);
+    }
+    private void WatermarkCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new WatermarkWindow { Owner = this };
+        if (dlg.ShowDialog() == true)
+            Editor.SetWatermark(dlg.Text, dlg.Font, dlg.Size, dlg.Color, dlg.Diagonal);
+    }
+    private void WatermarkRemove_Click(object sender, RoutedEventArgs e) => Editor.SetWatermark(null);
+    private void PageColorMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var hex = ((MenuItem)sender).Tag as string;
+        Editor.SetPageColor(hex is "#FFFFFF" ? null : hex);
+    }
+    private void PageColorCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("Page Color", "Enter a hex color (e.g. #FFF2CC):") { Owner = this };
+        if (dlg.ShowDialog() == true) Editor.SetPageColor(dlg.Value);
+    }
+    private void PageBorderMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var spec = ((MenuItem)sender).Tag as string ?? "";
+        if (spec.Length == 0) { Editor.SetPageBorder(null); return; }
+        var parts = spec.Split('|');
+        var w = parts.Length > 1 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var pw) ? pw : 1;
+        Editor.SetPageBorder(parts[0], w, parts.Length > 2 ? parts[2] : "single");
+    }
+    private void PageBorderCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("Page Border",
+            "Spec: #RRGGBB width_pt style — style: single | double | dashed (e.g. #2E75B6 2 double)",
+            "#000000 1 single") { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        var parts = dlg.Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length == 0) return;
+        var color = parts[0];
+        var width = parts.Length > 1 && double.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var w) ? w : 1;
+        var style = parts.Length > 2 ? parts[2] : "single";
+        Editor.SetPageBorder(color, width, style);
+    }
+    private void SetDesignDefault_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.SaveDesignAsDefault(_settings);
+        MessageBox.Show(this, "This design will be used for new documents.", "Default design saved",
+            MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    // ---------- Layout tab ----------
+
+    private void BuildLayoutMenus()
+    {
+        MarginMenu.Items.Clear();
+        foreach (var m in EditorControl.MarginPresets)
+            MarginMenu.Items.Add(DesignItem($"{m.Name}   ({m.T:0.##}\" T/B, {m.L:0.##}\" L/R)", m.Name, MarginMenuItem_Click));
+        MarginMenu.Items.Add(new Separator());
+        MarginMenu.Items.Add(DesignItem("Custom Margins...", null, null, false));
+
+        OrientationMenu.Items.Clear();
+        OrientationMenu.Items.Add(DesignItem("Portrait", "portrait", OrientationMenuItem_Click));
+        OrientationMenu.Items.Add(DesignItem("Landscape", "landscape", OrientationMenuItem_Click));
+
+        SizeMenu.Items.Clear();
+        foreach (var p in EditorControl.PageSizePresets)
+            SizeMenu.Items.Add(DesignItem(p.Label, p.Key, SizeMenuItem_Click));
+        SizeMenu.Items.Add(new Separator());
+        SizeMenu.Items.Add(DesignItem("More Paper Sizes...", null, null, false));
+
+        BreaksMenu.Items.Clear();
+        BreaksMenu.Items.Add(DesignItem("Page", null, BreaksPage_Click));
+        BreaksMenu.Items.Add(new Separator());
+        BreaksMenu.Items.Add(DesignItem("Column", null, null, false));
+        BreaksMenu.Items.Add(DesignItem("Text Wrapping", null, null, false));
+        BreaksMenu.Items.Add(new Separator());
+        BreaksMenu.Items.Add(DesignItem("Next Page (section)", "nextPage", SectionBreak_Click));
+        BreaksMenu.Items.Add(DesignItem("Continuous (section)", "continuous", SectionBreak_Click));
+        BreaksMenu.Items.Add(DesignItem("Even Page (section)", "evenPage", SectionBreak_Click));
+        BreaksMenu.Items.Add(DesignItem("Odd Page (section)", "oddPage", SectionBreak_Click));
+
+        ColumnsMenu.Items.Clear();
+        ColumnsMenu.Items.Add(DesignItem("One", 1, ColumnsMenuItem_Click));
+        ColumnsMenu.Items.Add(DesignItem("Two", 2, ColumnsMenuItem_Click));
+        ColumnsMenu.Items.Add(DesignItem("Three", 3, ColumnsMenuItem_Click));
+        ColumnsMenu.Items.Add(DesignItem("Four", 4, ColumnsMenuItem_Click));
+        ColumnsMenu.Items.Add(new Separator());
+        ColumnsMenu.Items.Add(DesignItem("Line between columns", "rule", ColumnsRule_Click));
+        ColumnsMenu.Items.Add(DesignItem("More Columns...", null, ColumnsMore_Click));
+    }
+
+    private void ColumnsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: int n }) Editor.SetColumns(n);
+    }
+
+    private void ColumnsRule_Click(object sender, RoutedEventArgs e)
+    {
+        var (count, rule) = Editor.GetColumnsState();
+        Editor.SetColumns(Math.Max(1, count), rule: !rule);
+    }
+
+    private void ColumnsMore_Click(object sender, RoutedEventArgs e)
+    {
+        var (count, rule) = Editor.GetColumnsState();
+        var dlg = new ColumnsWindow(count, rule) { Owner = this };
+        if (dlg.ShowDialog() == true)
+            Editor.SetColumns(dlg.ColumnCount, dlg.DrawRule);
+    }
+
+    private void SectionBreak_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { Tag: string type }) Editor.InsertSectionBreak(type);
+    }
+
+    private void MarginMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string name) Editor.ApplyMarginPreset(name);
+    }
+    private void OrientationMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string o) Editor.SetOrientation(o == "landscape");
+    }
+    private void SizeMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string key) Editor.SetPageSizePreset(key);
+    }
+    private void BreaksPage_Click(object sender, RoutedEventArgs e) => Editor.InsertPageBreak();
+
+    private void LineNumbers_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item)
+            Editor.SetLineNumbering(item.Tag as string);
+    }
+
+    private void PageNumber_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item && item.Tag is string pos)
+            Editor.SetPageNumber(pos, Editor.Metadata.PageNumberFormat ?? "decimal");
+    }
+
+    private void PageNumberFormat_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item && item.Tag is string fmt)
+            Editor.SetPageNumber(Editor.Metadata.PageNumberPosition, fmt);
+    }
+
+    private void PageNumberRemove_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.SetPageNumber(null);
+    }
+
+    private void DifferentOddEven_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item)
+            Editor.SetHeaderFooterVariants(item.IsChecked, Editor.Metadata.DifferentFirstPage);
+    }
+
+    private void DifferentFirstPage_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem item)
+            Editor.SetHeaderFooterVariants(Editor.Metadata.DifferentOddEven, item.IsChecked);
+    }
+
     private void InsertTableButton_Click(object sender, RoutedEventArgs e)
     {
         BuildTablePicker();
@@ -635,8 +1078,9 @@ public partial class MainWindow : RibbonWindow
 
     private void InsertToc_Click(object sender, RoutedEventArgs e)
     {
-        var count = Editor.InsertToc();
-        if (count == 0)
+        var kind = (sender as MenuItem)?.Tag as string ?? "toc";
+        var count = Editor.InsertToc(kind);
+        if (count == 0 && kind != "manual")
             MessageBox.Show("No headings found. Apply Heading 1–3 styles first.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
@@ -753,6 +1197,134 @@ public partial class MainWindow : RibbonWindow
     private void ConvertNotes_Click(object sender, RoutedEventArgs e) => Editor.ConvertNotes();
     private void RenumberNotes_Click(object sender, RoutedEventArgs e) => Editor.RenumberFootnotes();
 
+    // ---------- References tab ----------
+
+    private void BuildReferencesMenus()
+    {
+        TocMenu.Items.Clear();
+        TocMenu.Items.Add(DesignItem("Automatic Table 1 (Contents)", "contents", InsertToc_Click));
+        TocMenu.Items.Add(DesignItem("Automatic Table 2 (Table of Contents)", "toc", InsertToc_Click));
+        TocMenu.Items.Add(DesignItem("Manual Table", "manual", InsertToc_Click));
+        TocMenu.Items.Add(new Separator());
+        TocMenu.Items.Add(DesignItem("Custom Table of Contents...", null, null, false));
+        TocMenu.Items.Add(DesignItem("Remove Table of Contents", null, RemoveToc_Click));
+        TocMenu.Items.Add(DesignItem("Save Selection to TOC Gallery...", null, null, false));
+
+        CitationMenu.Items.Clear();
+        var sources = Editor.GetSources();
+        if (sources.Count == 0)
+        {
+            CitationMenu.Items.Add(DesignItem("(no sources — use Manage Sources)", null, null, false));
+        }
+        else
+        {
+            foreach (var s in sources)
+                CitationMenu.Items.Add(DesignItem($"{s.Author} ({s.Year ?? "n.d."}) — {s.Title}", s.Tag, CitationMenuItem_Click));
+        }
+        CitationMenu.Items.Add(new Separator());
+        CitationMenu.Items.Add(DesignItem("Add New Source...", null, ManageSources_Click));
+        CitationMenu.Items.Add(DesignItem("Add New Placeholder...", null, PlaceholderCitation_Click));
+
+        BibStyleMenu.Items.Clear();
+        foreach (var style in CitationService.Styles)
+            BibStyleMenu.Items.Add(DesignItem(style, style, BibStyleMenuItem_Click));
+
+        BibliographyMenu.Items.Clear();
+        BibliographyMenu.Items.Add(DesignItem("Bibliography", "bibliography", BibliographyMenuItem_Click));
+        BibliographyMenu.Items.Add(DesignItem("References", "references", BibliographyMenuItem_Click));
+        BibliographyMenu.Items.Add(DesignItem("Works Cited", "workscited", BibliographyMenuItem_Click));
+        BibliographyMenu.Items.Add(new Separator());
+        BibliographyMenu.Items.Add(DesignItem("Insert Bibliography (no heading)", "plain", BibliographyMenuItem_Click));
+    }
+
+    private void TocLevel0_Click(object sender, RoutedEventArgs e) => Editor.SetParagraphTocLevel(0);
+    private void TocLevel1_Click(object sender, RoutedEventArgs e) => Editor.SetParagraphTocLevel(1);
+    private void TocLevel2_Click(object sender, RoutedEventArgs e) => Editor.SetParagraphTocLevel(2);
+    private void TocLevel3_Click(object sender, RoutedEventArgs e) => Editor.SetParagraphTocLevel(3);
+
+    private void UpdateToc_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Editor.UpdateToc())
+            MessageBox.Show("No table of contents found. Insert one first.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void RemoveToc_Click(object sender, RoutedEventArgs e) => Editor.RemoveToc();
+
+    private void NextFootnote_Click(object sender, RoutedEventArgs e) => Editor.GotoNote(endnote: false, forward: true);
+    private void PrevFootnote_Click(object sender, RoutedEventArgs e) => Editor.GotoNote(endnote: false, forward: false);
+    private void NextEndnote_Click(object sender, RoutedEventArgs e) => Editor.GotoNote(endnote: true, forward: true);
+    private void PrevEndnote_Click(object sender, RoutedEventArgs e) => Editor.GotoNote(endnote: true, forward: false);
+    private void ShowNotes_Click(object sender, RoutedEventArgs e) => Editor.ShowNotes();
+
+    private void CitationMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string tag) Editor.InsertCitation(tag);
+    }
+    private void PlaceholderCitation_Click(object sender, RoutedEventArgs e) => Editor.InsertPlaceholderCitation();
+
+    private void ManageSources_Click(object sender, RoutedEventArgs e)
+    {
+        Editor.Metadata.Sources ??= new List<WriterForge.Editor.Documents.SourceRecord>();
+        new SourcesWindow(Editor.Metadata.Sources) { Owner = this }.ShowDialog();
+        BuildReferencesMenus();
+    }
+
+    private void BibStyleMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (((MenuItem)sender).Tag is string style) Editor.BibliographyStyle = style;
+    }
+    private void BibliographyMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        var kind = ((MenuItem)sender).Tag as string ?? "bibliography";
+        var count = Editor.InsertBibliography(kind);
+        if (count == 0)
+            MessageBox.Show("No sources. Use Manage Sources to add some first.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void CaptionFigure_Click(object sender, RoutedEventArgs e) => Editor.InsertCaption("Figure");
+    private void CaptionTable_Click(object sender, RoutedEventArgs e) => Editor.InsertCaption("Table");
+    private void CaptionEquation_Click(object sender, RoutedEventArgs e) => Editor.InsertCaption("Equation");
+    private void CaptionCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("Caption", "Label (e.g. Figure, Map, Chart):") { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Value.Length > 0) Editor.InsertCaption(dlg.Value);
+    }
+    private void TofFigures_Click(object sender, RoutedEventArgs e) => ShowTofResult(Editor.InsertTableOfFigures("Figure"));
+    private void TofTables_Click(object sender, RoutedEventArgs e) => ShowTofResult(Editor.InsertTableOfFigures("Table"));
+    private void TofEquations_Click(object sender, RoutedEventArgs e) => ShowTofResult(Editor.InsertTableOfFigures("Equation"));
+    private void ShowTofResult(int count)
+    {
+        if (count == 0)
+            MessageBox.Show("No captions with that label found.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void UpdateTof_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Editor.UpdateTableOfFigures())
+            MessageBox.Show("No table of figures found. Insert one first.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void CrossRef_Click(object sender, RoutedEventArgs e)
+    {
+        var items = Editor.GetCrossReferenceItems();
+        if (items.Count == 0)
+        {
+            MessageBox.Show("No headings, captions, or bookmarks to reference.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dlg = new CrossReferenceWindow(items) { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.Selected is { } text)
+            Editor.InsertTextAtCaret(text);
+    }
+    private void MarkIndex_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Editor.MarkIndexEntry())
+            MessageBox.Show("Select the term to index first.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+    private void InsertIndex_Click(object sender, RoutedEventArgs e)
+    {
+        var count = Editor.InsertIndex();
+        if (count == 0)
+            MessageBox.Show("No index entries. Select a term and use Mark Entry first.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void SaveStyle_Click(object sender, RoutedEventArgs e)
     {
         if (!Editor.SaveSelectionAsStyle())
@@ -808,7 +1380,7 @@ public partial class MainWindow : RibbonWindow
         if (flowDocument is null) return;
 
         var printable = PrintableDocument.Compose(
-            Editor.DocumentSurface.Document, Editor.Metadata.Header, Editor.Metadata.Footer);
+            Editor.DocumentSurface.Document, Editor.Metadata);
         var paginator = ((System.Windows.Documents.IDocumentPaginatorSource)printable).DocumentPaginator;
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() == true)
@@ -829,15 +1401,19 @@ public partial class MainWindow : RibbonWindow
         var flowDocument = Editor.DocumentSurface.Document;
         if (flowDocument is null) return;
         var printable = PrintableDocument.Compose(
-            Editor.DocumentSurface.Document, Editor.Metadata.Header, Editor.Metadata.Footer);
+            Editor.DocumentSurface.Document, Editor.Metadata);
         new PrintPreviewWindow(printable) { Owner = this }.ShowDialog();
     }
 
     private void PageSetup_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new PageSetupWindow(Editor.Metadata.Header, Editor.Metadata.Footer) { Owner = this };
-        if (dialog.ShowDialog() == true)
-            Editor.ApplyPageSetup(dialog.PageSize, dialog.Margins, dialog.Header, dialog.Footer);
+        var dialog = new PageSetupWindow(
+            Editor.Metadata.Header, Editor.Metadata.Footer,
+            Editor.Metadata.VerticalAlignment, Editor.Metadata.Gutter) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        Editor.ApplyPageSetup(dialog.PageSize, dialog.Margins, dialog.Header, dialog.Footer);
+        Editor.SetGutter(dialog.Gutter);
+        Editor.SetVerticalAlignment(dialog.Valign);
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();

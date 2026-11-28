@@ -1,0 +1,33 @@
+<Window x:Class="WriterForge.Editor.Windows.ColumnsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Columns" Width="300" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock Text="Number of columns:" VerticalAlignment="Center" Margin="0,0,12,0"/>
+            <ComboBox x:Name="PresetBox" Width="90" SelectedIndex="0">
+                <ComboBoxItem Content="One" Tag="1"/>
+                <ComboBoxItem Content="Two" Tag="2"/>
+                <ComboBoxItem Content="Three" Tag="3"/>
+                <ComboBoxItem Content="Four" Tag="4"/>
+                <ComboBoxItem Content="Five" Tag="5"/>
+                <ComboBoxItem Content="Six" Tag="6"/>
+                <ComboBoxItem Content="Seven" Tag="7"/>
+                <ComboBoxItem Content="Eight" Tag="8"/>
+            </ComboBox>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+            <CheckBox x:Name="RuleBox" Content="Line between columns"/>
+        </StackPanel>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Cancel" Width="80" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="OK" Width="80" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

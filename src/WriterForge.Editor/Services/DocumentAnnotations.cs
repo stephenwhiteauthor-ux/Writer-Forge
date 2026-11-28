@@ -24,8 +24,9 @@ namespace WriterForge.Editor.Services
                 var p = paragraphs[i];
                 var key = EditorTags.GetStyleKey(p);
                 var noteId = EditorTags.GetFootnoteId(p);
-                if (key is not null || noteId != 0)
-                    styles.Add(new ParaStyleRecord { Index = i, StyleKey = key ?? "", FootnoteId = noteId });
+                var tocLevel = EditorTags.GetTocLevel(p);
+                if (key is not null || noteId != 0 || tocLevel != 0)
+                    styles.Add(new ParaStyleRecord { Index = i, StyleKey = key ?? "", FootnoteId = noteId, TocLevel = tocLevel });
             }
             metadata.ParagraphStyles = styles.Count > 0 ? styles : null;
 
@@ -68,6 +69,7 @@ namespace WriterForge.Editor.Services
                     var p = paragraphs[s.Index];
                     if (s.StyleKey.Length > 0) EditorTags.SetStyleKey(p, s.StyleKey);
                     if (s.FootnoteId != 0) EditorTags.SetFootnoteId(p, s.FootnoteId);
+                    if (s.TocLevel != 0) EditorTags.SetTocLevel(p, s.TocLevel);
                 }
             }
 

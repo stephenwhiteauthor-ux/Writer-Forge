@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.Windows.Documents;
 
 namespace WriterForge.Editor.Services
@@ -81,6 +82,33 @@ namespace WriterForge.Editor.Services
             foreach (TableCell cell in row.Cells)
             foreach (var p in WalkBlocks(cell.Blocks))
                 yield return p;
+        }
+
+        /// <summary>Every inline in every paragraph (incl. table cells), document order.</summary>
+        public static IEnumerable<Inline> AllInlines(FlowDocument document)
+        {
+            var paragraphs = AllParagraphs(document).Concat(
+                FlowTables(document).SelectMany(CellParagraphs));
+            foreach (var para in paragraphs)
+            foreach (var inline in WalkInlines(para.Inlines))
+                yield return inline;
+        }
+
+        private static IEnumerable<Inline> WalkInlines(IEnumerable<Inline> inlines)
+        {
+            foreach (var inline in inlines)
+            {
+                yield return inline;
+                switch (inline)
+                {
+                    case Span span:
+                        foreach (var i in WalkInlines(span.Inlines)) yield return i;
+                        break;
+                    case InlineUIContainer container when container.Child is TextBlock tb:
+                        foreach (var i in WalkInlines(tb.Inlines)) yield return i;
+                        break;
+                }
+            }
         }
     }
 }

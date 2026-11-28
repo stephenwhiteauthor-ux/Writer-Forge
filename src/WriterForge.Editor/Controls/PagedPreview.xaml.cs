@@ -8,34 +8,67 @@ using WriterForge.Editor.Services;
 namespace WriterForge.Editor.Controls
 {
     /// <summary>
-    /// Paginated view: renders <see cref="PageModel"/>s as page sheets with
-    /// headers, footers, page numbers and page-bottom footnotes. In editable
-    /// mode each page body is a RichTextBox slice; edits are merged back into
-    /// the master document by the host.
+    /// Paginated view: renders <see cref="PageModel"/>s grouped into sheets.
+    /// Multi-column layouts produce several PageModels per sheet (one per
+    /// column); each column gets its own editable body slice.
+    /// In editable mode edits are merged back into the master document by the host.
     /// </summary>
     public partial class PagedPreview : UserControl
     {
         private FlowDocument? _source;
         private readonly List<RichTextBox> _bodyEditors = new();
-        private readonly List<TextBox> _headerBoxes = new();
-        private readonly List<TextBox> _footerBoxes = new();
+        private readonly List<(TextBox Box, string Slot)> _headerBoxes = new();
+        private readonly List<(TextBox Box, string Slot)> _footerBoxes = new();
+        private readonly Dictionary<string, string> _headerBySlot = new();
+        private readonly Dictionary<string, string> _footerBySlot = new();
         private bool _editable;
         private bool _hfSync;
-        private string _headerText = "";
-        private string _footerText = "";
+        private int _lineCounter;
 
         /// <summary>Raised when any page-body editor's text changes.</summary>
         public event EventHandler? PagesEdited;
 
-        /// <summary>Raised when a page header/footer is edited: (header, footer) raw text.</summary>
-        public event Action<string?, string?>? HeaderFooterEdited;
+        /// <summary>Raised when a page header/footer is edited: (slot, header, footer).</summary>
+        public event Action<string, string?, string?>? HeaderFooterEdited;
+
+        // ---------- Page chrome (Design tab) ----------
+        /// <summary>Page background color (null = white).</summary>
+        public Brush? PageColor { get; set; }
+        public string? WatermarkText { get; set; }
+        public string? WatermarkFont { get; set; }
+        /// <summary>Watermark font size in px; 0 = auto-fit.</summary>
+        public double WatermarkSize { get; set; }
+        public Brush? WatermarkBrush { get; set; }
+        public bool WatermarkDiagonal { get; set; } = true;
+        public Brush? PageBorderBrush { get; set; }
+        /// <summary>Page border width in px.</summary>
+        public double PageBorderThickness { get; set; }
+        /// <summary>"single" | "double" | "dashed".</summary>
+        public string PageBorderStyle { get; set; } = "single";
+
+        // ---------- Page-level features ----------
+        /// <summary>top-left|top-center|top-right|bottom-left|bottom-center|bottom-right (null = legacy footer).</summary>
+        public string? PageNumberPosition { get; set; }
+        public string PageNumberFormat { get; set; } = "decimal";
+        /// <summary>"continuous" | "restart-page" | null.</summary>
+        public string? LineNumberingMode { get; set; }
+        /// <summary>"top" | "center" | "bottom".</summary>
+        public string VerticalAlignmentMode { get; set; } = "top";
+        public string? HeaderOdd { get; set; }
+        public string? FooterOdd { get; set; }
+        public string? HeaderEven { get; set; }
+        public string? FooterEven { get; set; }
+        public string? HeaderFirst { get; set; }
+        public string? FooterFirst { get; set; }
+        public bool DifferentOddEven { get; set; }
+        public bool DifferentFirstPage { get; set; }
 
         public PagedPreview()
         {
             InitializeComponent();
         }
 
-        /// <summary>Render the given pages. Slices are rebuilt from the live document.</summary>
+        /// <summary>Render the given pages (column-pages grouped into sheets).</summary>
         internal void ShowPages(
             IReadOnlyList<PageModel> pages, FlowDocument source,
             IReadOnlyDictionary<Paragraph, int> ordinals, bool editable)
@@ -45,11 +78,33 @@ namespace WriterForge.Editor.Controls
             _bodyEditors.Clear();
             _headerBoxes.Clear();
             _footerBoxes.Clear();
-            _headerText = pages.Count > 0 ? pages[0].Header ?? "" : "";
-            _footerText = pages.Count > 0 ? pages[0].Footer ?? "" : "";
+            _lineCounter = 0;
+
+            _headerBySlot["odd"] = HeaderOdd ?? "";
+            _headerBySlot["even"] = HeaderEven ?? HeaderOdd ?? "";
+            _headerBySlot["first"] = HeaderFirst ?? HeaderOdd ?? "";
+            _footerBySlot["odd"] = FooterOdd ?? "";
+            _footerBySlot["even"] = FooterEven ?? FooterOdd ?? "";
+            _footerBySlot["first"] = FooterFirst ?? FooterOdd ?? "";
+
             PagesPanel.Children.Clear();
-            for (var i = 0; i < pages.Count; i++)
-                PagesPanel.Children.Add(BuildPage(pages[i], pages.Count, i, ordinals));
+
+            // Group consecutive column-pages into sheets.
+            var sheets = new List<List<PageModel>>();
+            var current = new List<PageModel>();
+            foreach (var p in pages)
+            {
+                if (current.Count > 0 && p.SheetId != current[0].SheetId)
+                {
+                    sheets.Add(current);
+                    current = new List<PageModel>();
+                }
+                current.Add(p);
+            }
+            if (current.Count > 0) sheets.Add(current);
+
+            for (var i = 0; i < sheets.Count; i++)
+                PagesPanel.Children.Add(BuildSheet(sheets[i], i, sheets.Count, ordinals));
         }
 
         /// <summary>The body-slice documents of all pages, in page order.</summary>
@@ -94,15 +149,24 @@ namespace WriterForge.Editor.Controls
             }
         }
 
-        private UIElement BuildPage(
-            PageModel page, int pageCount, int index,
+        /// <summary>Header/footer slot for a page: first | even | odd.</summary>
+        private string SlotFor(int index) =>
+            index == 0 && DifferentFirstPage ? "first"
+            : index % 2 == 1 && DifferentOddEven ? "even"
+            : "odd";
+
+        private UIElement BuildSheet(
+            List<PageModel> columns, int sheetIndex, int sheetCount,
             IReadOnlyDictionary<Paragraph, int> ordinals)
         {
+            var first = columns[0];
+            var size = first.Size;
+            var slot = SlotFor(sheetIndex);
             var border = new Border
             {
-                Width = page.Size.Width,
-                Height = page.Size.Height,
-                Background = Brushes.White,
+                Width = size.Width,
+                Height = size.Height,
+                Background = PageColor ?? Brushes.White,
                 BorderBrush = new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
                 BorderThickness = new Thickness(1),
                 Margin = new Thickness(0, 0, 0, 28),
@@ -116,31 +180,132 @@ namespace WriterForge.Editor.Controls
                 },
             };
 
-            var grid = new Grid { Margin = page.Padding };
+            var grid = new Grid { Margin = first.SheetPadding };
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // header
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // body
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // footnotes
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // footer
 
+            var sheetContentWidth = size.Width - first.SheetPadding.Left - first.SheetPadding.Right;
             var headerBox = new TextBox
             {
-                Text = page.Header ?? "",
+                Text = _headerBySlot.TryGetValue(slot, out var hv) ? hv : "",
                 FontSize = 10,
                 Foreground = Brushes.Gray,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
                 Padding = new Thickness(0),
                 TextAlignment = TextAlignment.Center,
-                Width = page.ContentWidth,
+                Width = sheetContentWidth,
             };
             headerBox.TextChanged += HeaderBox_TextChanged;
-            _headerBoxes.Add(headerBox);
+            _headerBoxes.Add((headerBox, slot));
             Grid.SetRow(headerBox, 0);
             grid.Children.Add(headerBox);
 
+            // Body: one canvas column per column-page.
+            var bodyCanvas = new Canvas { ClipToBounds = true };
+            var bodyHeight = size.Height - first.SheetPadding.Top - first.SheetPadding.Bottom;
+            foreach (var cp in columns)
+            {
+                var host = BuildColumnBody(cp, ordinals);
+                var left = cp.Padding.Left - first.SheetPadding.Left;
+                host.Width = Math.Max(1, cp.ContentWidth);
+                host.Height = bodyHeight;
+                Canvas.SetLeft(host, left);
+                bodyCanvas.Children.Add(host);
+            }
+            Grid.SetRow(bodyCanvas, 1);
+            grid.Children.Add(bodyCanvas);
+
+            var footerPanel = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 4, 0, 2),
+            };
+            var footerBox = new TextBox
+            {
+                Text = _footerBySlot.TryGetValue(slot, out var fv) ? fv : "",
+                Width = sheetContentWidth * 0.5,
+                FontSize = 10,
+                Foreground = Brushes.Gray,
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                TextAlignment = TextAlignment.Center,
+            };
+            footerBox.TextChanged += FooterBox_TextChanged;
+            _footerBoxes.Add((footerBox, slot));
+            footerPanel.Children.Add(footerBox);
+            if (PageNumberPosition is null)
+            {
+                var numText = _footerBySlot.TryGetValue(slot, out var ftv) && ftv.Length > 0
+                    ? $"    —    Page {sheetIndex + 1} of {sheetCount}"
+                    : $"Page {sheetIndex + 1} of {sheetCount}";
+                footerPanel.Children.Add(new TextBlock
+                {
+                    Text = numText,
+                    FontSize = 10,
+                    Foreground = Brushes.Gray,
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+            }
+            Grid.SetRow(footerPanel, 2);
+            grid.Children.Add(footerPanel);
+
+            var pageGrid = new Grid();
+            if (!string.IsNullOrWhiteSpace(WatermarkText))
+                pageGrid.Children.Add(BuildWatermark(first));
+            pageGrid.Children.Add(grid);
+
+            // Per-column line numbers + column rules.
+            var overlay = new Canvas { IsHitTestVisible = false };
+            if (LineNumberingMode is not null || columns.Any(c => c.DrawColumnRule))
+            {
+                if (LineNumberingMode == "restart-page") _lineCounter = 0;
+                foreach (var cp in columns)
+                {
+                    if (LineNumberingMode is not null)
+                        AddLineNumbers(overlay, cp, first.SheetPadding);
+                    if (cp.DrawColumnRule)
+                    {
+                        // Rule sits mid-gutter: column text ends, ~14px gap, next column.
+                        var rx = cp.Padding.Left + cp.ContentWidth + 14 - first.SheetPadding.Left;
+                        overlay.Children.Add(new System.Windows.Shapes.Rectangle
+                        {
+                            Width = 1,
+                            Height = size.Height - first.SheetPadding.Top - first.SheetPadding.Bottom,
+                            Fill = Brushes.LightGray,
+                        }.Also(r =>
+                        {
+                            Canvas.SetLeft(r, rx);
+                            Canvas.SetTop(r, first.SheetPadding.Top);
+                        }));
+                    }
+                }
+                pageGrid.Children.Add(overlay);
+            }
+
+            var pageNum = BuildPageNumber(first, sheetIndex, sheetCount, slot);
+            if (pageNum is not null) pageGrid.Children.Add(pageNum);
+            if (PageBorderBrush is not null && PageBorderThickness > 0)
+                pageGrid.Children.Add(BuildPageBorder());
+
+            border.Child = pageGrid;
+            return border;
+        }
+
+        /// <summary>Body host (editable RTB or viewer) plus optional footnote area for one column.</summary>
+        private FrameworkElement BuildColumnBody(
+            PageModel cp, IReadOnlyDictionary<Paragraph, int> ordinals)
+        {
             var sliceDoc = _source is null
                 ? new FlowDocument()
-                : PageSlicer.SliceBody(page, _source, ordinals);
+                : PageSlicer.SliceBody(cp, _source, ordinals);
+
+            var cell = new Grid();
+            cell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            cell.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             FrameworkElement bodyHost;
             if (_editable)
@@ -172,10 +337,11 @@ namespace WriterForge.Editor.Controls
                     Background = Brushes.Transparent,
                 };
             }
-            Grid.SetRow(bodyHost, 1);
-            grid.Children.Add(bodyHost);
+            ApplyVerticalAlignment(bodyHost, cp);
+            Grid.SetRow(bodyHost, 0);
+            cell.Children.Add(bodyHost);
 
-            if (page.Footnotes.Count > 0 && _source is not null)
+            if (cp.Footnotes.Count > 0 && _source is not null)
             {
                 var notesHost = new StackPanel();
                 notesHost.Children.Add(new Border
@@ -186,52 +352,126 @@ namespace WriterForge.Editor.Controls
                 });
                 notesHost.Children.Add(new FlowDocumentScrollViewer
                 {
-                    Document = PageSlicer.SliceFootnotes(page),
+                    Document = PageSlicer.SliceFootnotes(cp),
                     VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
                     HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
                     Focusable = false,
                     Background = Brushes.Transparent,
-                    Height = page.FootnoteAreaHeight - 6,
+                    Height = Math.Max(0, cp.FootnoteAreaHeight - 6),
                 });
-                Grid.SetRow(notesHost, 2);
-                grid.Children.Add(notesHost);
+                Grid.SetRow(notesHost, 1);
+                cell.Children.Add(notesHost);
             }
+            return cell;
+        }
 
-            var footerPanel = new StackPanel
+        private void AddLineNumbers(Canvas overlay, PageModel cp, Thickness sheetPad)
+        {
+            var x = Math.Max(2, cp.Padding.Left - sheetPad.Left - 22);
+            foreach (var line in cp.Lines)
             {
-                Orientation = Orientation.Horizontal,
+                _lineCounter++;
+                var tb = new TextBlock
+                {
+                    Text = _lineCounter.ToString(),
+                    FontSize = 9,
+                    Foreground = Brushes.Gray,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(tb, x);
+                Canvas.SetTop(tb, cp.Padding.Top - sheetPad.Top + line.Top + 1);
+                overlay.Children.Add(tb);
+            }
+        }
+
+        /// <summary>Size the body host to its laid-out content for center/bottom alignment.</summary>
+        private void ApplyVerticalAlignment(FrameworkElement bodyHost, PageModel page)
+        {
+            if (VerticalAlignmentMode == "top" || page.Lines.Count == 0) return;
+            var used = page.Lines.Max(l => l.Top + l.Height);
+            var available = page.ContentHeight - page.FootnoteAreaHeight;
+            bodyHost.Height = Math.Min(used, Math.Max(1, available));
+            bodyHost.VerticalAlignment = VerticalAlignmentMode switch
+            {
+                "center" => VerticalAlignment.Center,
+                "bottom" => VerticalAlignment.Bottom,
+                _ => VerticalAlignment.Top,
+            };
+        }
+
+        private UIElement? BuildPageNumber(PageModel page, int index, int pageCount, string slot)
+        {
+            if (PageNumberPosition is null) return null;
+            if (index == 0 && DifferentFirstPage) return null; // Word suppresses it on page 1
+            var n = PageNumbers.Format(index + 1, PageNumberFormat);
+            var size = page.Size;
+            var pad = page.SheetPadding;
+            var (halign, valign, margin) = PageNumberPosition switch
+            {
+                "top-left" => (HorizontalAlignment.Left, VerticalAlignment.Top, new Thickness(pad.Left, 5, 0, 0)),
+                "top-center" => (HorizontalAlignment.Center, VerticalAlignment.Top, new Thickness(0, 5, 0, 0)),
+                "top-right" => (HorizontalAlignment.Right, VerticalAlignment.Top, new Thickness(0, 5, pad.Right, 0)),
+                "bottom-left" => (HorizontalAlignment.Left, VerticalAlignment.Bottom, new Thickness(pad.Left, 0, 0, 5)),
+                "bottom-right" => (HorizontalAlignment.Right, VerticalAlignment.Bottom, new Thickness(0, 0, pad.Right, 5)),
+                _ => (HorizontalAlignment.Center, VerticalAlignment.Bottom, new Thickness(0, 0, 0, 5)),
+            };
+            var tb = new TextBlock
+            {
+                Text = n,
+                FontSize = 10,
+                Foreground = Brushes.Gray,
+                HorizontalAlignment = halign,
+                VerticalAlignment = valign,
+                Margin = margin,
+                IsHitTestVisible = false,
+            };
+            return tb;
+        }
+
+        private UIElement BuildWatermark(PageModel page)
+        {
+            var size = WatermarkSize > 0 ? WatermarkSize : page.Size.Width / 7;
+            var text = new TextBlock
+            {
+                Text = WatermarkText,
+                FontSize = size,
+                FontWeight = FontWeights.Bold,
+                Foreground = WatermarkBrush ?? Brushes.Gray,
+                Opacity = 0.18,
+                IsHitTestVisible = false,
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 4, 0, 2),
-            };
-            var footerBox = new TextBox
-            {
-                Text = page.Footer ?? "",
-                Width = page.ContentWidth * 0.5,
-                FontSize = 10,
-                Foreground = Brushes.Gray,
-                Background = Brushes.Transparent,
-                BorderThickness = new Thickness(0),
-                Padding = new Thickness(0),
-                TextAlignment = TextAlignment.Center,
-            };
-            footerBox.TextChanged += FooterBox_TextChanged;
-            _footerBoxes.Add(footerBox);
-            footerPanel.Children.Add(footerBox);
-            var numText = page.Footer is { Length: > 0 }
-                ? $"    —    Page {index + 1} of {pageCount}"
-                : $"Page {index + 1} of {pageCount}";
-            footerPanel.Children.Add(new TextBlock
-            {
-                Text = numText,
-                FontSize = 10,
-                Foreground = Brushes.Gray,
                 VerticalAlignment = VerticalAlignment.Center,
-            });
-            Grid.SetRow(footerPanel, 3);
-            grid.Children.Add(footerPanel);
+            };
+            if (!string.IsNullOrWhiteSpace(WatermarkFont))
+                text.FontFamily = new FontFamily(WatermarkFont);
+            if (WatermarkDiagonal)
+                text.LayoutTransform = new RotateTransform(-45);
+            return text;
+        }
 
-            border.Child = grid;
-            return border;
+        private UIElement BuildPageBorder()
+        {
+            var t = PageBorderThickness;
+            var brush = PageBorderBrush!;
+            return PageBorderStyle switch
+            {
+                "double" => new Grid
+                {
+                    Children =
+                    {
+                        new Border { BorderBrush = brush, BorderThickness = new Thickness(t * 2), IsHitTestVisible = false },
+                        new Border { BorderBrush = brush, BorderThickness = new Thickness(t), Margin = new Thickness(t * 2), IsHitTestVisible = false },
+                    },
+                },
+                "dashed" => new System.Windows.Shapes.Rectangle
+                {
+                    Stroke = brush,
+                    StrokeThickness = t,
+                    StrokeDashArray = new DoubleCollection { 4, 3 },
+                    IsHitTestVisible = false,
+                },
+                _ => new Border { BorderBrush = brush, BorderThickness = new Thickness(t), IsHitTestVisible = false },
+            };
         }
 
         private static string? Norm(string? s) =>
@@ -240,27 +480,34 @@ namespace WriterForge.Editor.Controls
         private void HeaderBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_hfSync || sender is not TextBox box) return;
-            _headerText = box.Text;
+            var slot = _headerBoxes.FirstOrDefault(h => ReferenceEquals(h.Box, box)).Slot ?? "odd";
+            _headerBySlot[slot] = box.Text;
             _hfSync = true;
             try
             {
-                foreach (var b in _headerBoxes) b.Text = _headerText;
+                foreach (var (b, s) in _headerBoxes.Where(h => h.Slot == slot)) b.Text = box.Text;
             }
             finally { _hfSync = false; }
-            HeaderFooterEdited?.Invoke(Norm(_headerText), Norm(_footerText));
+            HeaderFooterEdited?.Invoke(slot, Norm(_headerBySlot[slot]), Norm(_footerBySlot.GetValueOrDefault(slot)));
         }
 
         private void FooterBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (_hfSync || sender is not TextBox box) return;
-            _footerText = box.Text;
+            var slot = _footerBoxes.FirstOrDefault(f => ReferenceEquals(f.Box, box)).Slot ?? "odd";
+            _footerBySlot[slot] = box.Text;
             _hfSync = true;
             try
             {
-                foreach (var b in _footerBoxes) b.Text = _footerText;
+                foreach (var (b, s) in _footerBoxes.Where(f => f.Slot == slot)) b.Text = box.Text;
             }
             finally { _hfSync = false; }
-            HeaderFooterEdited?.Invoke(Norm(_headerText), Norm(_footerText));
+            HeaderFooterEdited?.Invoke(slot, Norm(_headerBySlot.GetValueOrDefault(slot)), Norm(_footerBySlot[slot]));
         }
+    }
+
+    internal static class PagedPreviewExtensions
+    {
+        public static T Also<T>(this T self, Action<T> act) { act(self); return self; }
     }
 }

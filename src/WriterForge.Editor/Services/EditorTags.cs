@@ -55,6 +55,74 @@ namespace WriterForge.Editor.Services
 
         public static int GetSourceOrdinal(DependencyObject element) =>
             element.GetValue(SourceOrdinalProperty) is int id ? id : -1;
+
+        /// <summary>
+        /// Marks a paragraph as part of a generated table of contents:
+        /// 1 = entry, 2 = title. Used by Update/Remove Table of Contents.
+        /// </summary>
+        public static readonly DependencyProperty TocEntryProperty =
+            DependencyProperty.RegisterAttached(
+                "TocEntry",
+                typeof(int),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(0));
+
+        public static void SetTocEntry(DependencyObject element, int value) =>
+            element.SetValue(TocEntryProperty, value);
+
+        public static int GetTocEntry(DependencyObject element) =>
+            element.GetValue(TocEntryProperty) is int id ? id : 0;
+
+        /// <summary>
+        /// TOC level for a body paragraph that should appear in the TOC without
+        /// a Heading style (0 = not included, 1–3 = level). Persisted per paragraph.
+        /// </summary>
+        public static readonly DependencyProperty TocLevelProperty =
+            DependencyProperty.RegisterAttached(
+                "TocLevel",
+                typeof(int),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(0));
+
+        public static void SetTocLevel(DependencyObject element, int value) =>
+            element.SetValue(TocLevelProperty, value);
+
+        public static int GetTocLevel(DependencyObject element) =>
+            element.GetValue(TocLevelProperty) is int id ? id : 0;
+
+        /// <summary>
+        /// Marks a table as a drop-cap layout (letter cell + text cell) so the
+        /// drop cap can be removed or detected later.
+        /// </summary>
+        public static readonly DependencyProperty DropCapProperty =
+            DependencyProperty.RegisterAttached(
+                "DropCap",
+                typeof(bool),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetDropCap(DependencyObject element, bool value) =>
+            element.SetValue(DropCapProperty, value);
+
+        public static bool GetDropCap(DependencyObject element) =>
+            element.GetValue(DropCapProperty) is true;
+
+        /// <summary>
+        /// Marks a paragraph as a section-break marker. Value = index into
+        /// <c>DocumentMetadata.Sections</c> + 1 (0 = no break).
+        /// </summary>
+        public static readonly DependencyProperty SectionBreakProperty =
+            DependencyProperty.RegisterAttached(
+                "SectionBreak",
+                typeof(int),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(0));
+
+        public static void SetSectionBreak(DependencyObject element, int value) =>
+            element.SetValue(SectionBreakProperty, value);
+
+        public static int GetSectionBreak(DependencyObject element) =>
+            element.GetValue(SectionBreakProperty) is int id ? id : 0;
     }
 
     /// <summary>Shared brushes/decoration helpers for spell and grammar proof underlines.</summary>

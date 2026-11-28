@@ -1,0 +1,50 @@
+<Window x:Class="WriterForge.Editor.Windows.WatermarkWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Watermark" Width="380" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <StackPanel Margin="16">
+        <TextBlock Text="Text:" Margin="0,0,0,2"/>
+        <TextBox x:Name="TextBox"/>
+        <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/><ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Font" Margin="0,0,0,2"/>
+                <ComboBox x:Name="FontBox" IsEditable="True" Text="Georgia">
+                    <ComboBoxItem Content="Georgia"/><ComboBoxItem Content="Calibri"/>
+                    <ComboBoxItem Content="Cambria"/><ComboBoxItem Content="Arial"/>
+                    <ComboBoxItem Content="Times New Roman"/><ComboBoxItem Content="Verdana"/>
+                </ComboBox>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <TextBlock Text="Size" Margin="0,0,0,2"/>
+                <TextBox x:Name="SizeBox" Text="48"/>
+            </StackPanel>
+            <StackPanel Grid.Column="4">
+                <TextBlock Text="Color" Margin="0,0,0,2"/>
+                <ComboBox x:Name="ColorBox" SelectedIndex="0">
+                    <ComboBoxItem Tag="#BBBBBB">Gray</ComboBoxItem>
+                    <ComboBoxItem Tag="#C00000">Red</ComboBoxItem>
+                    <ComboBoxItem Tag="#2E75B6">Blue</ComboBoxItem>
+                    <ComboBoxItem Tag="#375623">Green</ComboBoxItem>
+                    <ComboBoxItem Tag="#7030A0">Purple</ComboBoxItem>
+                    <ComboBoxItem Tag="#000000">Black</ComboBoxItem>
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+            <RadioButton x:Name="DiagRadio" Content="Diagonal" IsChecked="True" Margin="0,0,16,0"/>
+            <RadioButton x:Name="HorizRadio" Content="Horizontal"/>
+            <CheckBox x:Name="SemiCheck" Content="Semitransparent" IsChecked="True"
+                      Margin="16,0,0,0" VerticalAlignment="Center"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Cancel" Width="80" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="OK" Width="80" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+    </StackPanel>
+</Window>

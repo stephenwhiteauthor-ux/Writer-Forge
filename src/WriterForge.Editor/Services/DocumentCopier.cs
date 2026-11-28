@@ -60,6 +60,8 @@ namespace WriterForge.Editor.Services
             if (styleKey is not null) EditorTags.SetStyleKey(dst, styleKey);
             var fid = EditorTags.GetFootnoteId(src);
             if (fid != 0) EditorTags.SetFootnoteId(dst, fid);
+            var sb = EditorTags.GetSectionBreak(src);
+            if (sb != 0) EditorTags.SetSectionBreak(dst, sb);
         }
 
         private static Inline? CopyInline(Inline src) => src switch

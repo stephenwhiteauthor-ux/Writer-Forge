@@ -10,6 +10,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <GroupBox Header="Paper" Padding="8">
@@ -39,7 +40,20 @@
             </StackPanel>
         </GroupBox>
 
-        <GroupBox Grid.Row="2" Header="Header / Footer" Padding="8">
+        <GroupBox Grid.Row="2" Header="Layout" Padding="8">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Vertical alignment:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="ValignBox" Width="110" SelectedIndex="0">
+                    <ComboBoxItem Content="Top" Tag="top"/>
+                    <ComboBoxItem Content="Center" Tag="center"/>
+                    <ComboBoxItem Content="Bottom" Tag="bottom"/>
+                </ComboBox>
+                <TextBlock Text="Gutter (in):" VerticalAlignment="Center" Margin="16,0,4,0"/>
+                <TextBox x:Name="GutterBox" Width="50" Text="0"/>
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Grid.Row="3" Header="Header / Footer" Padding="8">
             <StackPanel>
                 <DockPanel Margin="0,0,0,6">
                     <TextBlock Text="Header:" Width="60" VerticalAlignment="Center"/>
@@ -54,10 +68,10 @@
             </StackPanel>
         </GroupBox>
 
-        <TextBlock Grid.Row="3" TextWrapping="Wrap" Foreground="Gray" FontSize="11" Margin="0,12,0,0"
-                   Text="Full header/footer regions with logos and fields require the paginated document view, planned for a later version."/>
+        <TextBlock Grid.Row="4" TextWrapping="Wrap" Foreground="Gray" FontSize="11" Margin="0,12,0,0"
+                   Text="Gutter adds extra space on the left (binding edge). Vertical alignment applies in Print Layout view."/>
 
-        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Cancel" Width="80" Margin="0,0,8,0" IsCancel="True"/>
             <Button Content="OK" Width="80" IsDefault="True" Click="Ok_Click"/>
         </StackPanel>

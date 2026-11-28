@@ -35,8 +35,16 @@ namespace WriterForge.Editor.Controls
         private readonly DispatcherTimer _pageEditTimer;
         private bool _pageViewEditable;
         private bool _previewRebuilding;
+        /// <summary>Theme-generated styles for the six built-in paragraph styles.</summary>
+        private Dictionary<string, Style> _builtInStyles = new();
         private bool _outlineView;
         private readonly HashSet<Paragraph> _outlineCollapsed = new();
+        private bool _showMarks;
+        private ScrollViewer? _docScrollViewer;
+        private readonly DispatcherTimer _marksTimer = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(250),
+        };
 
         /// <summary>Raised when outline view is toggled (for ribbon sync).</summary>
         public event Action<bool>? OutlineViewChanged;
@@ -77,6 +85,15 @@ namespace WriterForge.Editor.Controls
             Document.TextChanged += Document_TextChanged;
             Document.SelectionChanged += Document_SelectionChanged;
             Document.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
+            CommandManager.AddExecutedHandler(Document, OnDocumentCommandExecuted);
+            Document.SizeChanged += (_, _) =>
+            {
+                if (_showMarks)
+                {
+                    _marksTimer.Stop();
+                    _marksTimer.Start();
+                }
+            };
             Loaded += (_, _) => { SyncToolbar(); UpdateStatus(); };
 
             _proofTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
@@ -88,18 +105,25 @@ namespace WriterForge.Editor.Controls
 
             _pageEditTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
             _pageEditTimer.Tick += (_, _) => { _pageEditTimer.Stop(); FlushPageEdits(); };
+
+            _marksTimer.Tick += (_, _) => { _marksTimer.Stop(); RefreshMarks(); };
             PagePreview.PagesEdited += (_, _) =>
             {
                 if (_previewRebuilding) return;
                 _pageEditTimer.Stop();
                 _pageEditTimer.Start();
             };
-            PagePreview.HeaderFooterEdited += (h, f) =>
+            PagePreview.HeaderFooterEdited += (slot, h, f) =>
             {
-                Metadata.Header = h;
-                Metadata.Footer = f;
+                switch (slot)
+                {
+                    case "even": Metadata.HeaderEven = h; Metadata.FooterEven = f; break;
+                    case "first": Metadata.HeaderFirst = h; Metadata.FooterFirst = f; break;
+                    default: Metadata.Header = h; Metadata.Footer = f; break;
+                }
                 SetDirty(true);
             };
+            _builtInStyles = ThemeService.BuildStyles(Metadata);
         }
 
         /// <summary>Access to the underlying document for services (spell check, stats, export).</summary>
@@ -120,6 +144,8 @@ namespace WriterForge.Editor.Controls
             }
             Metadata = new DocumentMetadata();
             _bookmarks.Clear();
+            RefreshThemeStyles(markDirty: false);
+            ThemeService.ApplySpacing(Document.Document, Metadata);
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
@@ -138,6 +164,15 @@ namespace WriterForge.Editor.Controls
                     RestoreCustomStyles(metadata);
                     Document.Document = document;
                     Metadata = metadata;
+                    if (metadata.PageWidth is > 0 && metadata.PageHeight is > 0)
+                    {
+                        Document.Document.PageWidth = metadata.PageWidth.Value;
+                        Document.Document.PageHeight = metadata.PageHeight.Value;
+                        var gutter = metadata.Gutter ?? 0;
+                        Document.Document.PagePadding = new Thickness(
+                            (metadata.MarginLeft ?? 96) + gutter, metadata.MarginTop ?? 96,
+                            metadata.MarginRight ?? 96, metadata.MarginBottom ?? 96);
+                    }
                     _bookmarks.Clear();
                     if (metadata.Bookmarks is { } bms) _bookmarks.AddRange(bms);
                     ApplyImportedStyles();
@@ -161,6 +196,9 @@ namespace WriterForge.Editor.Controls
             {
                 _suspendDirty = false;
             }
+            RefreshThemeStyles(markDirty: false);
+            ThemeService.ApplySpacing(Document.Document, Metadata);
+            RefreshCommentHighlights();
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
@@ -201,7 +239,11 @@ namespace WriterForge.Editor.Controls
             var title = !string.IsNullOrWhiteSpace(Metadata.Title)
                 ? Metadata.Title
                 : Path.GetFileNameWithoutExtension(path);
-            PdfExportService.Export(Document.Document, path, title, Metadata.Header, Metadata.Footer);
+            PdfExportService.Export(Document.Document, path, title, Metadata.Header, Metadata.Footer,
+                Metadata.PageColor, Metadata.WatermarkText, Metadata.WatermarkFont,
+                Metadata.WatermarkSize, Metadata.WatermarkColor, Metadata.WatermarkLayout,
+                Metadata.PageBorderColor, Metadata.PageBorderWidth, Metadata.PageBorderStyle,
+                Metadata.PageNumberPosition);
         }
 
         private void SetDirty(bool dirty)
@@ -213,9 +255,21 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Events ----------
 
+        /// <summary>Record clipboard history after Copy/Cut executes.</summary>
+        private void OnDocumentCommandExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (e.Command == ApplicationCommands.Copy || e.Command == ApplicationCommands.Cut)
+                OfficeClipboard.Record();
+        }
+
         private void Document_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (!_suspendDirty) SetDirty(true);
+            if (_showMarks)
+            {
+                _marksTimer.Stop();
+                _marksTimer.Start();
+            }
             UpdateStatus();
             _proofTimer.Stop();
             _proofTimer.Start();
@@ -296,6 +350,7 @@ namespace WriterForge.Editor.Controls
             Document.Visibility = (on || _outlineView) ? Visibility.Collapsed : Visibility.Visible;
             PagePreview.Visibility = on && !_outlineView ? Visibility.Visible : Visibility.Collapsed;
             Ruler.Visibility = (on || _outlineView) || !_ruler ? Visibility.Collapsed : Visibility.Visible;
+            if (_showMarks) RefreshMarks();
             if (on) UpdatePageCount();
             else if (_ruler && !_outlineView) DrawRuler();
         }
@@ -310,12 +365,694 @@ namespace WriterForge.Editor.Controls
             Document.Visibility = (on || _pageView) ? Visibility.Collapsed : Visibility.Visible;
             PagePreview.Visibility = _pageView && !on ? Visibility.Visible : Visibility.Collapsed;
             Ruler.Visibility = (on || _pageView) || !_ruler ? Visibility.Collapsed : Visibility.Visible;
+            if (_showMarks) RefreshMarks();
             OutlineViewChanged?.Invoke(on);
             if (on) RefreshOutline();
             else if (_ruler && !_pageView) DrawRuler();
         }
 
         public bool IsOutlineView => _outlineView;
+
+        // ---------- Formatting marks (show/hide ¶) ----------
+
+        /// <summary>True when formatting marks (¶ · →) are overlaid on the draft view.</summary>
+        public bool ShowFormattingMarks => _showMarks;
+
+        public void SetShowMarks(bool on)
+        {
+            if (_showMarks == on) return;
+            _showMarks = on;
+            if (on) RefreshMarks();
+            else ClearMarks();
+            SyncToolbar();
+        }
+
+        private void ClearMarks()
+        {
+            MarksCanvas.Children.Clear();
+            MarksCanvas.Visibility = Visibility.Collapsed;
+        }
+
+        private ScrollViewer? FindDocScrollViewer()
+        {
+            if (_docScrollViewer is not null) return _docScrollViewer;
+            _docScrollViewer = FindScrollViewer(Document);
+            if (_docScrollViewer is not null)
+                _docScrollViewer.ScrollChanged += (_, _) =>
+                {
+                    _marksTimer.Stop();
+                    _marksTimer.Start();
+                };
+            return _docScrollViewer;
+        }
+
+        private static ScrollViewer? FindScrollViewer(DependencyObject root)
+        {
+            if (root is ScrollViewer sv) return sv;
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var found = FindScrollViewer(VisualTreeHelper.GetChild(root, i));
+                if (found is not null) return found;
+            }
+            return null;
+        }
+
+        /// <summary>Redraw the ¶/·/→ overlay for the currently visible draft viewport.</summary>
+        private void RefreshMarks()
+        {
+            if (!_showMarks || _pageView || _outlineView || Document.Document is null)
+            {
+                ClearMarks();
+                return;
+            }
+            var sv = FindDocScrollViewer();
+            if (sv is null || sv.ViewportHeight <= 0)
+            {
+                ClearMarks();
+                return;
+            }
+
+            var pad = Document.Padding;
+            var visible = new Rect(
+                sv.HorizontalOffset - pad.Left,
+                sv.VerticalOffset - pad.Top,
+                Math.Max(1, sv.ViewportWidth),
+                Math.Max(1, sv.ViewportHeight));
+            var marks = FormattingMarksService.Collect(Document.Document, visible);
+
+            MarksCanvas.Children.Clear();
+            if (marks.Count == 0)
+            {
+                MarksCanvas.Visibility = Visibility.Collapsed;
+                return;
+            }
+            var brush = new SolidColorBrush(Color.FromRgb(0x99, 0x99, 0x99));
+            brush.Freeze();
+            foreach (var m in marks)
+            {
+                var tb = new TextBlock
+                {
+                    Text = m.Glyph,
+                    FontSize = 10,
+                    Foreground = brush,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(tb, pad.Left + m.X - sv.HorizontalOffset);
+                Canvas.SetTop(tb, pad.Top + m.Y - sv.VerticalOffset);
+                MarksCanvas.Children.Add(tb);
+            }
+            MarksCanvas.Visibility = Visibility.Visible;
+        }
+
+        // ---------- Drop caps ----------
+
+        /// <summary>True when the caret sits inside a drop-cap table.</summary>
+        public bool CaretHasDropCap()
+        {
+            for (var d = Document.CaretPosition.Paragraph as DependencyObject;
+                 d is not null; d = ParentOf(d))
+            {
+                if (d is Table t) return EditorTags.GetDropCap(t);
+            }
+            return false;
+        }
+
+        private static DependencyObject? ParentOf(DependencyObject d) => d switch
+        {
+            TextElement te => te.Parent,
+            FrameworkElement fe => fe.Parent,
+            _ => null,
+        };
+
+        /// <summary>
+        /// Wrap the caret paragraph in a borderless two-cell table: a large
+        /// initial letter on the left and the remaining text on the right.
+        /// </summary>
+        public bool ApplyDropCap()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null || para.Parent is ListItem || EditorTags.GetStyleKey(para) is { } k && k.StartsWith("Heading"))
+                return false;
+            var text = new TextRange(para.ContentStart, para.ContentEnd).Text;
+            var first = text.TrimStart().FirstOrDefault();
+            if (first == '\0' || char.IsWhiteSpace(first)) return false;
+
+            var bodySize = para.FontSize > 0 ? para.FontSize : Document.FontSize;
+            var letterSize = bodySize * 3.2;
+
+            var letterPara = new Paragraph(new Run(first.ToString())
+            {
+                FontSize = letterSize,
+                FontWeight = FontWeights.Bold,
+            }) { Margin = new Thickness(0) };
+            var letterCell = new TableCell { Blocks = { letterPara } };
+
+            var rest = text.TrimStart()[1..];
+            var restPara = new Paragraph { Margin = para.Margin };
+            CopyParaChrome(para, restPara);
+            restPara.Inlines.Add(new Run(rest));
+            var textCell = new TableCell { Blocks = { restPara } };
+
+            var row = new TableRow { Cells = { letterCell, textCell } };
+            var table = new Table
+            {
+                RowGroups = { new TableRowGroup { Rows = { row } } },
+                CellSpacing = 0,
+                Margin = para.Margin,
+            };
+            EditorTags.SetDropCap(table, true);
+
+            var blocks = ParentBlocksOf(para);
+            if (blocks is null) return false;
+            var next = NextSibling(blocks, para);
+            var prev = PrevSibling(blocks, para);
+            blocks.Remove(para);
+            if (next is not null) blocks.InsertBefore(next, table);
+            else if (prev is not null) blocks.InsertAfter(prev, table);
+            else blocks.Add(table);
+            NoteStructureChanged();
+            SyncToolbar();
+            return true;
+        }
+
+        private static void CopyParaChrome(Paragraph src, Paragraph dst)
+        {
+            dst.FontFamily = src.FontFamily;
+            dst.FontSize = src.FontSize;
+            dst.FontStyle = src.FontStyle;
+            dst.FontWeight = src.FontWeight;
+            dst.Foreground = src.Foreground;
+            dst.TextAlignment = src.TextAlignment;
+            dst.LineHeight = src.LineHeight;
+            dst.LineStackingStrategy = src.LineStackingStrategy;
+        }
+
+        private static Block? NextSibling(BlockCollection blocks, Block target)
+        {
+            var seen = false;
+            foreach (var b in blocks)
+            {
+                if (seen) return b;
+                if (ReferenceEquals(b, target)) seen = true;
+            }
+            return null;
+        }
+
+        private static Block? PrevSibling(BlockCollection blocks, Block target)
+        {
+            Block? prev = null;
+            foreach (var b in blocks)
+            {
+                if (ReferenceEquals(b, target)) return prev;
+                prev = b;
+            }
+            return null;
+        }
+
+        /// <summary>Remove the drop cap at the caret, restoring a plain paragraph.</summary>
+        public bool RemoveDropCap()
+        {
+            for (var d = Document.CaretPosition.Paragraph as DependencyObject;
+                 d is not null; d = ParentOf(d))
+            {
+                if (d is not Table table || !EditorTags.GetDropCap(table)) continue;
+                var cell = table.RowGroups.SelectMany(g => g.Rows).SelectMany(r => r.Cells).LastOrDefault();
+                var blocks = ParentBlocksOf(table);
+                if (cell is null || blocks is null) return false;
+                var cellBlocks = cell.Blocks.ToList();
+                var prev = PrevSibling(blocks, table);
+                var next = NextSibling(blocks, table);
+                blocks.Remove(table);
+                Block? anchor = prev;
+                foreach (var b in cellBlocks)
+                {
+                    if (anchor is not null) { blocks.InsertAfter(anchor, b); anchor = b; }
+                    else if (next is not null) { blocks.InsertBefore(next, b); }
+                    else { blocks.Add(b); anchor = b; }
+                }
+                NoteStructureChanged();
+                SyncToolbar();
+                return true;
+            }
+            return false;
+        }
+
+        // ---------- Signature line ----------
+
+        /// <summary>Insert a signature line (rule with × ends) plus caption at the caret.</summary>
+        public void InsertSignatureLine()
+        {
+            var line = new Paragraph(new Run("×____________________________×"))
+            {
+                TextAlignment = TextAlignment.Center,
+                Margin = new Thickness(0, 24, 0, 0),
+            };
+            var caption = new Paragraph(new Run("Signature"))
+            {
+                TextAlignment = TextAlignment.Center,
+                FontSize = 10,
+                Foreground = Brushes.Gray,
+                Margin = new Thickness(0, 2, 0, 12),
+            };
+            var caret = Document.CaretPosition;
+            var para = caret.Paragraph;
+            if (para is null)
+            {
+                Document.Document.Blocks.Add(line);
+                Document.Document.Blocks.Add(caption);
+                Document.CaretPosition = caption.ContentEnd;
+            }
+            else
+            {
+                var blocks = ParentBlocksOf(para);
+                if (blocks is null) return;
+                var tailText = new TextRange(caret, para.ContentEnd).Text;
+                new TextRange(caret, para.ContentEnd).Text = "";
+
+                blocks.InsertAfter(para, line);
+                blocks.InsertAfter(line, caption);
+                if (!string.IsNullOrWhiteSpace(tailText))
+                {
+                    var rest = new Paragraph { Margin = para.Margin };
+                    CopyParaChrome(para, rest);
+                    rest.Inlines.Add(new Run(tailText));
+                    blocks.InsertAfter(caption, rest);
+                }
+                Document.CaretPosition = caption.ContentEnd;
+            }
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        // ---------- WordArt ----------
+
+        /// <summary>Insert styled display text as an inline graphic at the caret.</summary>
+        public void InsertWordArt(string text, string preset)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var (size, brush, shadow, italic) = WordArtStyle(preset);
+            var tb = new TextBlock
+            {
+                Text = text,
+                FontSize = size,
+                FontWeight = FontWeights.Bold,
+                FontStyle = italic ? FontStyles.Italic : FontStyles.Normal,
+                Foreground = brush,
+                Effect = shadow
+                    ? new System.Windows.Media.Effects.DropShadowEffect
+                    {
+                        Color = Colors.Black, Opacity = 0.4, BlurRadius = 6, ShadowDepth = 2,
+                    }
+                    : null,
+            };
+            var container = new InlineUIContainer(tb);
+            InsertInlineAtCaret(container);
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>Custom WordArt with explicit size, colors and shadow.</summary>
+        public void InsertCustomWordArt(string text, double size, string colorHex, bool shadow, bool italic)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            var brush = ThemeService.ParseColor(colorHex) ?? Brushes.DarkSlateGray;
+            var tb = new TextBlock
+            {
+                Text = text,
+                FontSize = size,
+                FontWeight = FontWeights.Bold,
+                FontStyle = italic ? FontStyles.Italic : FontStyles.Normal,
+                Foreground = brush,
+                Effect = shadow
+                    ? new System.Windows.Media.Effects.DropShadowEffect
+                    {
+                        Color = Colors.Black, Opacity = 0.4, BlurRadius = 6, ShadowDepth = 2,
+                    }
+                    : null,
+            };
+            InsertInlineAtCaret(new InlineUIContainer(tb));
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        private static (double Size, Brush Brush, bool Shadow, bool Italic) WordArtStyle(string preset) =>
+            preset switch
+            {
+                "gradient-blue" => (40, GradientBrush("#1E62D0", "#7EC0EE"), true, false),
+                "gradient-silver" => (40, GradientBrush("#8A8A8A", "#F2F2F2"), false, false),
+                "gradient-gold" => (40, GradientBrush("#B8860B", "#F5D97A"), true, false),
+                "gradient-purple" => (40, GradientBrush("#5B2C8A", "#C99BF0"), true, false),
+                "gradient-red" => (40, GradientBrush("#A01818", "#F0907A"), true, false),
+                "gradient-teal" => (40, GradientBrush("#0E6E6E", "#8FE3D4"), true, false),
+                "solid-navy" => (36, Freeze(Brushes.Navy), true, false),
+                "solid-crimson" => (36, Freeze(Brushes.Crimson), true, false),
+                "solid-forest" => (36, Freeze(Brushes.ForestGreen), false, false),
+                "outline" => (36, Brushes.White, true, false),
+                "shadow-heavy" => (40, Freeze(new SolidColorBrush(Color.FromRgb(0x33, 0x33, 0x33))), true, true),
+                _ => (36, Freeze(new SolidColorBrush(Color.FromRgb(0x1F, 0x3B, 0x63))), true, false),
+            };
+
+        private static Brush GradientBrush(string a, string b)
+        {
+            var brush = new LinearGradientBrush(HexColor(a), HexColor(b), 90);
+            brush.Freeze();
+            return brush;
+        }
+
+        private static Color HexColor(string hex)
+        {
+            try { return (Color)ColorConverter.ConvertFromString(hex); }
+            catch { return Color.FromRgb(0x1F, 0x3B, 0x63); }
+        }
+
+        private static Brush Freeze(Brush b) { b.Freeze(); return b; }
+
+        // ---------- Office Clipboard ----------
+
+        /// <summary>Paste a history entry (restores its RTF/text onto the clipboard first).</summary>
+        public bool PasteClipboardItem(int index)
+        {
+            var item = OfficeClipboard.Items.ElementAtOrDefault(index);
+            if (item is null || !OfficeClipboard.Restore(item)) return false;
+            Document.Focus();
+            Document.Paste();
+            return true;
+        }
+
+        /// <summary>Selected text for "Save Selection to Quick Part".</summary>
+        public string GetSelectionPlainText() => Document.Selection.Text;
+
+        /// <summary>True when the selection is non-empty.</summary>
+        public bool HasSelection => !Document.Selection.IsEmpty;
+
+        // ---------- Comments ----------
+
+        private readonly HashSet<Paragraph> _commentParas = new();
+        private static readonly SolidColorBrush CommentHighlight = CreateFrozenBrush(0xFF, 0xF2, 0xCC);
+
+        /// <summary>Comment records stored in document metadata.</summary>
+        public IReadOnlyList<CommentRecord> Comments => Metadata.Comments ?? (IReadOnlyList<CommentRecord>)Array.Empty<CommentRecord>();
+
+        private List<CommentRecord> CommentList => Metadata.Comments ??= new List<CommentRecord>();
+
+        /// <summary>Add a comment on the caret's paragraph. Returns the record index or -1.</summary>
+        public int AddComment(string text, string? author = null)
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null) return -1;
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var index = paras.IndexOf(para);
+            if (index < 0) return -1;
+            var record = new CommentRecord
+            {
+                ParagraphIndex = index,
+                Author = string.IsNullOrWhiteSpace(author) ? Environment.UserName : author,
+                Text = text,
+            };
+            CommentList.Add(record);
+            RefreshCommentHighlights();
+            SetDirty(true);
+            return CommentList.Count - 1;
+        }
+
+        /// <summary>Remove the comment at the given record index.</summary>
+        public void RemoveComment(int index)
+        {
+            if (index < 0 || index >= CommentList.Count) return;
+            CommentList.RemoveAt(index);
+            RefreshCommentHighlights();
+            SetDirty(true);
+        }
+
+        /// <summary>Remove the comment anchored at the caret's paragraph, if any.</summary>
+        public void RemoveCommentAtCaret()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null) return;
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var index = paras.IndexOf(para);
+            var recIndex = CommentList.FindIndex(c => c.ParagraphIndex == index);
+            if (recIndex >= 0) RemoveComment(recIndex);
+        }
+
+        /// <summary>Move the caret to the next/previous commented paragraph.</summary>
+        public bool NavigateComment(bool forward)
+        {
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var caretIndex = Document.CaretPosition.Paragraph is { } p ? paras.IndexOf(p) : -1;
+            var ordered = CommentList
+                .Select(c => c.ParagraphIndex)
+                .Where(i => i >= 0 && i < paras.Count)
+                .Distinct()
+                .OrderBy(i => i)
+                .ToList();
+            if (ordered.Count == 0) return false;
+            int target;
+            if (forward)
+                target = ordered.FirstOrDefault(i => i > caretIndex, ordered[0]);
+            else
+                target = ordered.LastOrDefault(i => i < caretIndex, ordered[^1]);
+            if (target < 0 || target >= paras.Count) return false;
+            var tp = paras[target];
+            Document.CaretPosition = tp.ContentStart;
+            tp.BringIntoView();
+            return true;
+        }
+
+        /// <summary>Re-apply comment highlights from metadata (indices may have shifted).</summary>
+        private void RefreshCommentHighlights()
+        {
+            foreach (var p in _commentParas) p.ClearValue(TextElement.BackgroundProperty);
+            _commentParas.Clear();
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            foreach (var c in CommentList)
+            {
+                if (c.ParagraphIndex < 0 || c.ParagraphIndex >= paras.Count) continue;
+                var p = paras[c.ParagraphIndex];
+                p.SetValue(TextElement.BackgroundProperty, CommentHighlight);
+                _commentParas.Add(p);
+            }
+        }
+
+        /// <summary>All comment texts for a "show comments" summary.</summary>
+        public string CommentsSummary()
+        {
+            if (CommentList.Count == 0) return "No comments.";
+            return string.Join("\n", CommentList.Select((c, i) =>
+                $"[{i + 1}] {c.Author}: {c.Text}"));
+        }
+
+        // ---------- Track changes (baseline diff) ----------
+
+        private FlowDocument? _trackBaseline;
+        private bool _tracking;
+
+        /// <summary>True while track-changes baseline capture is active.</summary>
+        public bool IsTrackingChanges => _tracking;
+
+        /// <summary>
+        /// Toggle change tracking. Turning on snapshots the document; edits
+        /// proceed normally and Accept/Reject compare against the snapshot.
+        /// </summary>
+        public void SetTrackChanges(bool on)
+        {
+            if (on == _tracking) return;
+            _tracking = on;
+            _trackBaseline = on ? DocumentCopier.Copy(Document.Document) : null;
+            SyncToolbar();
+        }
+
+        /// <summary>(added, removed, modified) paragraph counts vs the baseline.</summary>
+        public (int Added, int Removed, int Modified) TrackedChangesSummary()
+        {
+            if (!_tracking || _trackBaseline is null) return (0, 0, 0);
+            var before = ParagraphTexts(_trackBaseline).ToList();
+            var after = ParagraphTexts(Document.Document).ToList();
+            // LCS-free approximation: multiset diff by text.
+            var remaining = new Dictionary<string, int>();
+            foreach (var t in before) remaining[t] = remaining.GetValueOrDefault(t) + 1;
+            var added = 0;
+            foreach (var t in after)
+            {
+                if (remaining.TryGetValue(t, out var n) && n > 0) remaining[t] = n - 1;
+                else added++;
+            }
+            var removed = remaining.Values.Sum();
+            return (added, removed, 0);
+        }
+
+        private static IEnumerable<string> ParagraphTexts(FlowDocument doc) =>
+            BlockTree.AllParagraphs(doc).Select(p => PlainText(p));
+
+        /// <summary>Accept all changes: the current document becomes the new baseline.</summary>
+        public void AcceptAllChanges()
+        {
+            if (!_tracking) return;
+            _trackBaseline = DocumentCopier.Copy(Document.Document);
+            SetDirty(true);
+        }
+
+        /// <summary>Reject all changes: restore the document to the tracking baseline.</summary>
+        public void RejectAllChanges()
+        {
+            if (!_tracking || _trackBaseline is null) return;
+            var restore = DocumentCopier.Copy(_trackBaseline);
+            _suspendDirty = true;
+            try
+            {
+                Document.Document.Blocks.Clear();
+                foreach (var b in restore.Blocks) Document.Document.Blocks.Add(b);
+                Document.Document.PageWidth = restore.PageWidth;
+                Document.Document.PageHeight = restore.PageHeight;
+                Document.Document.PagePadding = restore.PagePadding;
+            }
+            finally { _suspendDirty = false; }
+            RefreshCommentHighlights();
+            NoteStructureChanged();
+            SyncToolbar();
+            SetDirty(true);
+        }
+
+        // ---------- Draw table ----------
+
+        private bool _drawTableMode;
+        private Point _drawStart;
+        private Border? _drawPreview;
+
+        /// <summary>True while the draw-table overlay is active.</summary>
+        public bool IsDrawTableMode => _drawTableMode;
+
+        /// <summary>Enter drag-to-draw table mode (overlay grid over the editor).</summary>
+        public void BeginDrawTable()
+        {
+            _drawTableMode = true;
+            DrawTableOverlay.Visibility = Visibility.Visible;
+            DrawTableOverlay.CaptureMouse();
+        }
+
+        /// <summary>Leave draw-table mode without inserting.</summary>
+        public void CancelDrawTable()
+        {
+            _drawTableMode = false;
+            DrawTableOverlay.Visibility = Visibility.Collapsed;
+            DrawTableOverlay.ReleaseMouseCapture();
+            if (_drawPreview is not null)
+            {
+                DrawTableCanvas.Children.Remove(_drawPreview);
+                _drawPreview = null;
+            }
+        }
+
+        private void DrawTableOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_drawTableMode) return;
+            _drawStart = e.GetPosition(DrawTableCanvas);
+            _drawPreview = new Border
+            {
+                BorderBrush = new SolidColorBrush(Color.FromRgb(0x44, 0x7F, 0xD8)),
+                BorderThickness = new Thickness(1),
+                Background = new SolidColorBrush(Color.FromArgb(0x33, 0x44, 0x7F, 0xD8)),
+            };
+            DrawTableCanvas.Children.Add(_drawPreview);
+            e.Handled = true;
+        }
+
+        private void DrawTableOverlay_MouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_drawTableMode || _drawPreview is null || e.LeftButton != MouseButtonState.Pressed) return;
+            var cell = 24.0;
+            var cur = e.GetPosition(DrawTableCanvas);
+            var c0 = Math.Min(_drawStart.X, cur.X);
+            var r0 = Math.Min(_drawStart.Y, cur.Y);
+            var cols = Math.Max(1, (int)Math.Ceiling(Math.Abs(cur.X - _drawStart.X) / cell));
+            var rows = Math.Max(1, (int)Math.Ceiling(Math.Abs(cur.Y - _drawStart.Y) / cell));
+            Canvas.SetLeft(_drawPreview, c0);
+            Canvas.SetTop(_drawPreview, r0);
+            _drawPreview.Width = cols * cell;
+            _drawPreview.Height = rows * cell;
+        }
+
+        private void DrawTableOverlay_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape) { CancelDrawTable(); e.Handled = true; }
+        }
+
+        private void DrawTableOverlay_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_drawTableMode || _drawPreview is null) return;
+            var cell = 24.0;
+            var cols = Math.Max(1, (int)Math.Round(_drawPreview.Width / cell));
+            var rows = Math.Max(1, (int)Math.Round(_drawPreview.Height / cell));
+            CancelDrawTable();
+            if (cols >= 1 && rows >= 1) InsertTable(rows, cols);
+            e.Handled = true;
+        }
+
+        // ---------- Numbering ----------
+
+        /// <summary>Set the list's start number (Word's "Set Numbering Value").</summary>
+        public void SetListStartIndex(int value)
+        {
+            var list = ListAtCaret();
+            if (list is null || value < 0) return;
+            list.StartIndex = value;
+            SetDirty(true);
+        }
+
+        /// <summary>Current list start index at the caret (1 when not in a list).</summary>
+        public int ListStartIndexAtCaret()
+        {
+            var list = ListAtCaret();
+            return list?.StartIndex ?? 1;
+        }
+
+        /// <summary>Split the caret's list so numbering restarts at 1 from this item.</summary>
+        public bool RestartNumbering()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            var list = ListAtCaret();
+            var blocks = para is null ? null : ParentBlocksOf(para);
+            if (para is null || list is null || blocks is null) return false;
+
+            var items = list.ListItems.Cast<ListItem>().ToList();
+            var itemIndex = items.FindIndex(li => BlockTree.WalkBlocks(li.Blocks).Contains(para));
+            if (itemIndex <= 0) return false; // already first — nothing to restart
+
+            var tailItems = items.Skip(itemIndex).ToList();
+            foreach (var li in tailItems) list.ListItems.Remove(li);
+            var newList = new List { MarkerStyle = list.MarkerStyle, StartIndex = 1 };
+            foreach (var li in tailItems) newList.ListItems.Add(li);
+            blocks.InsertAfter(list, newList);
+            NoteStructureChanged();
+            SyncToolbar();
+            return true;
+        }
+
+        /// <summary>Merge the caret's list into a preceding compatible list (continue numbering).</summary>
+        public bool ContinueNumbering()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            var list = ListAtCaret();
+            var blocks = para is null ? null : ParentBlocksOf(para);
+            if (para is null || list is null || blocks is null) return false;
+            var prev = PrevSibling(blocks, list);
+            if (prev is not List prevList || prevList.MarkerStyle != list.MarkerStyle) return false;
+            foreach (ListItem li in list.ListItems.Cast<ListItem>().ToList())
+            {
+                list.ListItems.Remove(li);
+                prevList.ListItems.Add(li);
+            }
+            blocks.Remove(list);
+            NoteStructureChanged();
+            SyncToolbar();
+            return true;
+        }
+
+        private List? ListAtCaret()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            return para is null ? null : BlockTree.ParentList(para);
+        }
 
         // ---------- Zoom ----------
 
@@ -345,9 +1082,10 @@ namespace WriterForge.Editor.Controls
         {
             try
             {
-                var pages = PaginationEngine.Paginate(Document.Document, Metadata.Header, Metadata.Footer);
+                var pages = PaginationEngine.Paginate(Document.Document, Metadata.Header, Metadata.Footer, Metadata);
+                var sheetCount = pages.Select(p => p.SheetId).Distinct().Count();
                 var footnotes = pages.Sum(p => p.Footnotes.Count);
-                PageCountText.Text = $"Pages: {pages.Count}" + (footnotes > 0 ? $"    Notes: {footnotes}" : "");
+                PageCountText.Text = $"Pages: {sheetCount}" + (footnotes > 0 ? $"    Notes: {footnotes}" : "");
                 if (_pageView)
                 {
                     var ordinals = BlockTree.AllParagraphs(Document.Document)
@@ -805,6 +1543,8 @@ namespace WriterForge.Editor.Controls
                 Numbers = list?.MarkerStyle is TextMarkerStyle.Decimal or TextMarkerStyle.LowerRoman
                     or TextMarkerStyle.UpperRoman or TextMarkerStyle.LowerLatin or TextMarkerStyle.UpperLatin,
                 InTable = TableContextAtCaret() is not null,
+                ShowMarks = _showMarks,
+                TrackingChanges = _tracking,
             });
         }
 
@@ -854,7 +1594,8 @@ namespace WriterForge.Editor.Controls
 
         private void ApplyParagraphStyle(string key)
         {
-            if (FindResource(key) is Style style)
+            var style = _builtInStyles.TryGetValue(key, out var s) ? s : FindResource(key) as Style;
+            if (style is not null)
             {
                 ApplyProperty(Paragraph.StyleProperty, style);
                 ApplyProperty(EditorTags.StyleKeyProperty, key);
@@ -867,8 +1608,9 @@ namespace WriterForge.Editor.Controls
             foreach (var paragraph in BlockTree.AllParagraphs(Document.Document))
             {
                 var key = EditorTags.GetStyleKey(paragraph);
-                if (key is not null && FindResource(key) is Style style)
-                    paragraph.Style = style;
+                if (key is null) continue;
+                var style = _builtInStyles.TryGetValue(key, out var s) ? s : FindResource(key) as Style;
+                if (style is not null) paragraph.Style = style;
             }
         }
 
@@ -1105,6 +1847,105 @@ namespace WriterForge.Editor.Controls
                 var m = EffectiveMargin(p);
                 p.Margin = new Thickness(Math.Max(0, m.Left + delta), m.Top, m.Right, m.Bottom);
             }
+        }
+
+        // ---------- Layout tab: page setup presets & absolute indents ----------
+
+        private const double DipPerInch = 96.0;
+
+        /// <summary>Standard paper sizes in DIPs (portrait).</summary>
+        public static readonly (string Key, string Label, double W, double H)[] PageSizePresets =
+        {
+            ("letter", "Letter (8.5 × 11 in)", 8.5 * DipPerInch, 11 * DipPerInch),
+            ("tabloid", "Tabloid (11 × 17 in)", 11 * DipPerInch, 17 * DipPerInch),
+            ("legal", "Legal (8.5 × 14 in)", 8.5 * DipPerInch, 14 * DipPerInch),
+            ("statement", "Statement (5.5 × 8.5 in)", 5.5 * DipPerInch, 8.5 * DipPerInch),
+            ("executive", "Executive (7.25 × 10.5 in)", 7.25 * DipPerInch, 10.5 * DipPerInch),
+            ("a3", "A3 (29.7 × 42 cm)", 11.69 * DipPerInch, 16.54 * DipPerInch),
+            ("a4", "A4 (21 × 29.7 cm)", 8.27 * DipPerInch, 11.69 * DipPerInch),
+            ("a5", "A5 (14.8 × 21 cm)", 5.83 * DipPerInch, 8.27 * DipPerInch),
+            ("b4", "B4 JIS (25.7 × 36.4 cm)", 10.12 * DipPerInch, 14.33 * DipPerInch),
+            ("b5", "B5 JIS (18.2 × 25.7 cm)", 7.17 * DipPerInch, 10.12 * DipPerInch),
+            ("env10", "Envelope #10 (9.5 × 4.125 in)", 4.125 * DipPerInch, 9.5 * DipPerInch),
+            ("envdl", "Envelope DL (110 × 220 mm)", 4.33 * DipPerInch, 8.66 * DipPerInch),
+            ("envc5", "Envelope C5 (162 × 229 mm)", 6.38 * DipPerInch, 9.02 * DipPerInch),
+        };
+
+        /// <summary>Margin presets in inches (T, B, L, R). "mirrored" approximates Normal.</summary>
+        public static readonly (string Name, double T, double B, double L, double R)[] MarginPresets =
+        {
+            ("Normal", 1, 1, 1, 1),
+            ("Narrow", 0.5, 0.5, 0.5, 0.5),
+            ("Moderate", 1, 1, 0.75, 0.75),
+            ("Wide", 1, 1, 2, 2),
+            ("Mirrored", 1, 1, 1, 1),   // inside/outside mirroring not supported
+            ("Office 2003", 1, 1, 1.25, 1.25),
+        };
+
+        private (Size Size, Thickness Pad) CurrentPageGeometry() =>
+            (new Size(
+                Document.Document.PageWidth > 0 ? Document.Document.PageWidth : 816,
+                Document.Document.PageHeight > 0 ? Document.Document.PageHeight : 1056),
+             Document.Document.PagePadding);
+
+        /// <summary>Apply a named margin preset, keeping current page size.</summary>
+        public void ApplyMarginPreset(string name)
+        {
+            var preset = MarginPresets.FirstOrDefault(m => m.Name == name);
+            if (preset.Name is null) return;
+            var (size, _) = CurrentPageGeometry();
+            ApplyPageSetup(size, new Thickness(
+                preset.L * DipPerInch, preset.T * DipPerInch,
+                preset.R * DipPerInch, preset.B * DipPerInch),
+                Metadata.Header, Metadata.Footer);
+        }
+
+        /// <summary>Swap page width/height for landscape (or back to portrait).</summary>
+        public void SetOrientation(bool landscape)
+        {
+            var (size, pad) = CurrentPageGeometry();
+            var isLandscape = size.Width > size.Height;
+            if (landscape == isLandscape) return;
+            ApplyPageSetup(new Size(size.Height, size.Width), pad,
+                Metadata.Header, Metadata.Footer);
+        }
+
+        /// <summary>Apply a standard paper size (keeps current orientation).</summary>
+        public void SetPageSizePreset(string key)
+        {
+            var preset = PageSizePresets.FirstOrDefault(p => p.Key == key);
+            if (preset.Key is null) return;
+            var (_, pad) = CurrentPageGeometry();
+            var w = preset.W; var h = preset.H;
+            var (size, _) = CurrentPageGeometry();
+            if (size.Width > size.Height) (w, h) = (h, w); // keep landscape
+            ApplyPageSetup(new Size(w, h), pad, Metadata.Header, Metadata.Footer);
+        }
+
+        /// <summary>Set absolute left/right indent in points ("" = auto).</summary>
+        public void SetIndentLeft(string tag) => PlayAbsoluteIndent(true, tag);
+        public void SetIndentRight(string tag) => PlayAbsoluteIndent(false, tag);
+
+        private void PlayAbsoluteIndent(bool left, string tag)
+        {
+            if (Document?.Document is null) return;
+            const double dipPerPoint = 96.0 / 72.0;
+            double? points = double.TryParse(tag, out var pt) ? pt : null;
+            foreach (var p in SelectedParagraphs())
+            {
+                if (points is null)
+                {
+                    p.Margin = new Thickness(double.NaN);
+                    continue;
+                }
+                var m = EffectiveMargin(p);
+                var value = points.Value * dipPerPoint;
+                p.Margin = left
+                    ? new Thickness(value, m.Top, m.Right, m.Bottom)
+                    : new Thickness(m.Left, m.Top, value, m.Bottom);
+            }
+            NoteStructureChanged();
+            SyncToolbar();
         }
 
         private List<Paragraph> SelectedParagraphs()
@@ -1380,7 +2221,9 @@ namespace WriterForge.Editor.Controls
             {
                 Document.Document.PageWidth = pageSize.Width;
                 Document.Document.PageHeight = pageSize.Height;
-                Document.Document.PagePadding = margins;
+                var gutter = Metadata.Gutter ?? 0;
+                Document.Document.PagePadding = new Thickness(
+                    margins.Left + gutter, margins.Top, margins.Right, margins.Bottom);
             }
             finally
             {
@@ -1388,18 +2231,371 @@ namespace WriterForge.Editor.Controls
             }
             Metadata.Header = string.IsNullOrWhiteSpace(header) ? null : header.Trim();
             Metadata.Footer = string.IsNullOrWhiteSpace(footer) ? null : footer.Trim();
+            Metadata.PageWidth = pageSize.Width;
+            Metadata.PageHeight = pageSize.Height;
+            Metadata.MarginLeft = margins.Left;
+            Metadata.MarginTop = margins.Top;
+            Metadata.MarginRight = margins.Right;
+            Metadata.MarginBottom = margins.Bottom;
+            // If the caret sits inside a section, update that section's overrides too.
+            if (ActiveSectionRecord() is { } rec)
+            {
+                rec.PageWidth = pageSize.Width;
+                rec.PageHeight = pageSize.Height;
+                rec.MarginLeft = margins.Left;
+                rec.MarginTop = margins.Top;
+                rec.MarginRight = margins.Right;
+                rec.MarginBottom = margins.Bottom;
+            }
             SetDirty(true);
             _pageTimer.Stop();
             _pageTimer.Start();
         }
 
+        // ---------- Design tab (themes, style sets, page background) ----------
+
+        /// <summary>Rebuild built-in styles from metadata and re-apply to styled paragraphs.</summary>
+        private void RefreshThemeStyles(bool markDirty = true)
+        {
+            _builtInStyles = ThemeService.BuildStyles(Metadata);
+            foreach (var para in BlockTree.AllParagraphs(Document.Document))
+            {
+                var key = EditorTags.GetStyleKey(para);
+                if (key is not null && _builtInStyles.TryGetValue(key, out var style))
+                    para.Style = style;
+            }
+            Document.FontFamily = new FontFamily(ThemeService.BodyFontFor(Metadata));
+            SyncPageChrome();
+            if (markDirty) SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Push page-background settings (color, watermark, border) to the preview.</summary>
+        private void SyncPageChrome()
+        {
+            var pageBrush = ThemeService.ParseColor(Metadata.PageColor);
+            PagePreview.PageColor = pageBrush;
+            PagePreview.WatermarkText = Metadata.WatermarkText;
+            PagePreview.WatermarkFont = Metadata.WatermarkFont;
+            PagePreview.WatermarkSize = Metadata.WatermarkSize ?? 0;
+            PagePreview.WatermarkBrush = ThemeService.ParseColor(Metadata.WatermarkColor);
+            PagePreview.WatermarkDiagonal = !string.Equals(Metadata.WatermarkLayout, "horizontal", StringComparison.OrdinalIgnoreCase);
+            PagePreview.PageBorderBrush = ThemeService.ParseColor(Metadata.PageBorderColor);
+            PagePreview.PageBorderThickness = Metadata.PageBorderWidth ?? 0;
+            PagePreview.PageBorderStyle = Metadata.PageBorderStyle ?? "single";
+            PagePreview.PageNumberPosition = Metadata.PageNumberPosition;
+            PagePreview.PageNumberFormat = Metadata.PageNumberFormat ?? "decimal";
+            PagePreview.LineNumberingMode = Metadata.LineNumbering;
+            PagePreview.VerticalAlignmentMode = Metadata.VerticalAlignment ?? "top";
+            PagePreview.HeaderOdd = Metadata.Header;
+            PagePreview.FooterOdd = Metadata.Footer;
+            PagePreview.HeaderEven = Metadata.HeaderEven;
+            PagePreview.FooterEven = Metadata.FooterEven;
+            PagePreview.HeaderFirst = Metadata.HeaderFirst;
+            PagePreview.FooterFirst = Metadata.FooterFirst;
+            PagePreview.DifferentOddEven = Metadata.DifferentOddEven;
+            PagePreview.DifferentFirstPage = Metadata.DifferentFirstPage;
+            Document.Background = pageBrush ?? Brushes.White;
+        }
+
+        /// <summary>Apply a built-in theme (font pair + accent reset).</summary>
+        public void ApplyTheme(string name)
+        {
+            var theme = ThemeService.Themes.FirstOrDefault(t => t.Name == name);
+            if (theme is null) return;
+            Metadata.ThemeName = theme.Name;
+            Metadata.HeadingFont = theme.HeadingFont;
+            Metadata.BodyFont = theme.BodyFont;
+            Metadata.StyleSet = null;
+            RefreshThemeStyles();
+        }
+
+        /// <summary>Apply a style set ("Basic (Simple)" resets to base).</summary>
+        public void ApplyStyleSet(string name)
+        {
+            Metadata.StyleSet = name == "Basic (Simple)" ? null : name;
+            RefreshThemeStyles();
+        }
+
+        /// <summary>Set heading/body fonts independently of a theme.</summary>
+        public void SetThemeFonts(string headingFont, string bodyFont)
+        {
+            Metadata.HeadingFont = headingFont;
+            Metadata.BodyFont = bodyFont;
+            Metadata.ThemeName = null;
+            RefreshThemeStyles();
+        }
+
+        /// <summary>Set the theme accent color (drives heading rules + hyperlinks).</summary>
+        public void SetAccentColor(string hex)
+        {
+            Metadata.AccentColor = hex;
+            var brush = ThemeService.ParseColor(hex);
+            if (brush is not null)
+            {
+                foreach (var link in BlockTree.AllInlines(Document.Document).OfType<Hyperlink>())
+                    link.Foreground = brush;
+            }
+            RefreshThemeStyles();
+        }
+
+        /// <summary>Apply a paragraph-spacing preset document-wide.</summary>
+        public void ApplySpacingPreset(string name)
+        {
+            Metadata.ParagraphSpacing = name == "Default" ? null : name;
+            ThemeService.ApplySpacing(Document.Document, Metadata);
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Set the page background color (null/empty = white).</summary>
+        public void SetPageColor(string? hex)
+        {
+            Metadata.PageColor = string.IsNullOrWhiteSpace(hex) ? null : hex;
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Set a text watermark (null text removes it).</summary>
+        public void SetWatermark(string? text, string? font = null, double size = 0,
+            string? color = null, bool diagonal = true, bool semitransparent = true)
+        {
+            Metadata.WatermarkText = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+            Metadata.WatermarkFont = font;
+            Metadata.WatermarkSize = size > 0 ? size : null;
+            Metadata.WatermarkColor = color;
+            Metadata.WatermarkLayout = diagonal ? "diagonal" : "horizontal";
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Set the page border (null color removes it).</summary>
+        public void SetPageBorder(string? colorHex, double widthPt = 1, string style = "single")
+        {
+            Metadata.PageBorderColor = string.IsNullOrWhiteSpace(colorHex) ? null : colorHex;
+            Metadata.PageBorderWidth = widthPt;
+            Metadata.PageBorderStyle = style;
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        // ---------- Page-level features (numbers, lines, alignment, headers) ----------
+
+        /// <summary>Set the page-number position (null = legacy "Page X of Y" footer) and format.</summary>
+        public void SetPageNumber(string? position, string format = "decimal")
+        {
+            Metadata.PageNumberPosition = position;
+            Metadata.PageNumberFormat = format;
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Set margin line numbering: "continuous" | "restart-page" | null = off.</summary>
+        public void SetLineNumbering(string? mode)
+        {
+            Metadata.LineNumbering = mode;
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Vertical alignment of page content: "top" | "center" | "bottom".</summary>
+        public void SetVerticalAlignment(string? mode)
+        {
+            Metadata.VerticalAlignment = mode;
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Set the binding gutter (extra left margin), in DIPs.</summary>
+        public void SetGutter(double? dips)
+        {
+            var oldGutter = Metadata.Gutter ?? 0;
+            Metadata.Gutter = dips is > 0 ? dips : null;
+            var w = Document.Document.PageWidth > 0 ? Document.Document.PageWidth : 816;
+            var h = Document.Document.PageHeight > 0 ? Document.Document.PageHeight : 1056;
+            var pad = Document.Document.PagePadding;
+            var rawLeft = Math.Max(0, pad.Left - oldGutter);
+            ApplyPageSetup(new Size(w, h),
+                new Thickness(rawLeft, pad.Top, pad.Right, pad.Bottom),
+                Metadata.Header, Metadata.Footer);
+        }
+
+        /// <summary>Toggle different odd/even and first-page headers/footers.</summary>
+        public void SetHeaderFooterVariants(bool differentOddEven, bool differentFirstPage)
+        {
+            Metadata.DifferentOddEven = differentOddEven;
+            Metadata.DifferentFirstPage = differentFirstPage;
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        // ---------- Columns & section breaks (Layout tab) ----------
+
+        /// <summary>The SectionRecord in effect at the caret, or null before the first break.</summary>
+        private SectionRecord? ActiveSectionRecord()
+        {
+            if (Metadata.Sections is not { Count: > 0 } sections) return null;
+            var caretPara = Document.CaretPosition.Paragraph;
+            SectionRecord? active = null;
+            foreach (var b in BlockTree.FlowBlocks(Document.Document))
+            {
+                if (ReferenceEquals(b, caretPara)) break;
+                if (b is Paragraph p && EditorTags.GetSectionBreak(p) is > 0 and var v
+                    && v - 1 < sections.Count)
+                    active = sections[v - 1];
+            }
+            return active;
+        }
+
+        /// <summary>
+        /// Set the column count (1 = single) and column-rule flag for the
+        /// section at the caret (or the whole document before the first break).
+        /// </summary>
+        public void SetColumns(int count, bool rule = false)
+        {
+            count = Math.Clamp(count, 1, 8);
+            Metadata.Columns = count;
+            Metadata.ColumnRule = rule && count > 1;
+            if (ActiveSectionRecord() is { } rec)
+            {
+                rec.Columns = count;
+                rec.ColumnRule = Metadata.ColumnRule;
+            }
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
+        /// <summary>Current column state for ribbon checkmarks.</summary>
+        public (int Count, bool Rule) GetColumnsState()
+        {
+            var rec = ActiveSectionRecord();
+            return rec is not null ? (rec.Columns, rec.ColumnRule) : (Metadata.Columns, Metadata.ColumnRule);
+        }
+
+        /// <summary>
+        /// Insert a section break at the caret. The current page geometry and
+        /// column settings are snapshotted into a new <see cref="SectionRecord"/>
+        /// so later sections can diverge; <paramref name="breakType"/> is
+        /// nextPage | continuous | evenPage | oddPage.
+        /// </summary>
+        public void InsertSectionBreak(string breakType = "nextPage")
+        {
+            var caret = Document.CaretPosition;
+            if (caret.Paragraph is null) return;
+
+            Metadata.Sections ??= new List<SectionRecord>();
+            var rec = new SectionRecord
+            {
+                BreakType = breakType,
+                Columns = Metadata.Columns,
+                ColumnRule = Metadata.ColumnRule,
+                PageWidth = Metadata.PageWidth,
+                PageHeight = Metadata.PageHeight,
+                MarginLeft = Metadata.MarginLeft,
+                MarginTop = Metadata.MarginTop,
+                MarginRight = Metadata.MarginRight,
+                MarginBottom = Metadata.MarginBottom,
+            };
+            Metadata.Sections.Add(rec);
+
+            // Split at the caret, then insert a dedicated empty marker paragraph
+            // between the head and tail so no real text is swallowed by the marker.
+            caret.InsertParagraphBreak();
+            if (caret.Paragraph is not { } tail) { NoteStructureChanged(); return; }
+
+            var siblings = tail.Parent switch
+            {
+                FlowDocument d => d.Blocks,
+                Section s => s.Blocks,
+                ListItem li => li.Blocks,
+                _ => null,
+            };
+            if (siblings is null) { NoteStructureChanged(); return; }
+
+            var marker = new Paragraph { FontSize = 1 };
+            EditorTags.SetSectionBreak(marker, Metadata.Sections.Count);
+            var blocks = siblings.Cast<Block>().ToList();
+            var idx = blocks.IndexOf(tail);
+            if (idx > 0) siblings.InsertAfter(blocks[idx - 1], marker);
+            else siblings.InsertBefore(tail, marker);
+
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>Remove the section break at the caret's paragraph, if any.</summary>
+        public void RemoveSectionBreak()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null || EditorTags.GetSectionBreak(para) == 0) return;
+            var siblings = para.Parent switch
+            {
+                FlowDocument d => d.Blocks,
+                Section s => s.Blocks,
+                ListItem li => li.Blocks,
+                _ => null,
+            };
+            siblings?.Remove(para);
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>Current design values for the ribbon galleries.</summary>
+        public (string? Theme, string? StyleSet, string? HeadingFont, string? BodyFont,
+                string? Accent, string? Spacing, string? PageColor, string? Watermark) GetDesignState() =>
+            (Metadata.ThemeName, Metadata.StyleSet, Metadata.HeadingFont, Metadata.BodyFont,
+             Metadata.AccentColor, Metadata.ParagraphSpacing, Metadata.PageColor, Metadata.WatermarkText);
+
+        /// <summary>Apply the user's saved default design to a fresh document.</summary>
+        public void ApplyDefaultDesign(AppSettings settings)
+        {
+            if (settings.DefaultThemeName is not null) Metadata.ThemeName = settings.DefaultThemeName;
+            if (settings.DefaultHeadingFont is not null) Metadata.HeadingFont = settings.DefaultHeadingFont;
+            if (settings.DefaultBodyFont is not null) Metadata.BodyFont = settings.DefaultBodyFont;
+            if (settings.DefaultAccentColor is not null) Metadata.AccentColor = settings.DefaultAccentColor;
+            if (settings.DefaultStyleSet is not null) Metadata.StyleSet = settings.DefaultStyleSet;
+            if (settings.DefaultSpacing is not null) Metadata.ParagraphSpacing = settings.DefaultSpacing;
+            RefreshThemeStyles(markDirty: false);
+            ThemeService.ApplySpacing(Document.Document, Metadata);
+        }
+
+        /// <summary>Lock the current design as the default for new documents.</summary>
+        public void SaveDesignAsDefault(AppSettings settings)
+        {
+            settings.DefaultThemeName = Metadata.ThemeName;
+            settings.DefaultHeadingFont = Metadata.HeadingFont;
+            settings.DefaultBodyFont = Metadata.BodyFont;
+            settings.DefaultAccentColor = Metadata.AccentColor;
+            settings.DefaultStyleSet = Metadata.StyleSet;
+            settings.DefaultSpacing = Metadata.ParagraphSpacing;
+            settings.Save();
+        }
+
         /// <summary>Run the pagination engine; returns page/footnote counts for diagnostics.</summary>
         public string GetPaginationDebug()
         {
-            var pages = PaginationEngine.Paginate(Document.Document);
+            var pages = PaginationEngine.Paginate(Document.Document, Metadata.Header, Metadata.Footer, Metadata);
+            var sheets = pages.Select(p => p.SheetId).Distinct().Count();
             var footnotes = pages.Sum(p => p.Footnotes.Count);
             var lines = pages.Sum(p => p.Lines.Count);
-            return $"Pages: {pages.Count}    Lines: {lines}    Page-footnotes: {footnotes}";
+            return $"Pages: {sheets}    Lines: {lines}    Page-footnotes: {footnotes}";
         }
 
         /// <summary>Run the writing-analysis pass over the document.</summary>
@@ -1837,6 +3033,13 @@ namespace WriterForge.Editor.Controls
             if (e.Key == Key.Escape && _painterActive)
             {
                 CancelFormatPainter();
+                e.Handled = true;
+                return;
+            }
+            if ((e.Key == Key.D8 || e.Key == Key.NumPad8) &&
+                Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+            {
+                SetShowMarks(!_showMarks);
                 e.Handled = true;
                 return;
             }
@@ -2473,8 +3676,14 @@ namespace WriterForge.Editor.Controls
         /// <summary>Remove the document header or footer text.</summary>
         public void RemoveHeaderFooter(bool header)
         {
-            if (header) Metadata.Header = null;
-            else Metadata.Footer = null;
+            if (header)
+            {
+                Metadata.Header = Metadata.HeaderEven = Metadata.HeaderFirst = null;
+            }
+            else
+            {
+                Metadata.Footer = Metadata.FooterEven = Metadata.FooterFirst = null;
+            }
             NoteStructureChanged();
         }
 
@@ -2571,6 +3780,7 @@ namespace WriterForge.Editor.Controls
         private void NoteStructureChanged()
         {
             SetDirty(true);
+            if (CommentList.Count > 0) RefreshCommentHighlights();
             _pageTimer.Stop();
             _pageTimer.Start();
         }
@@ -2859,6 +4069,481 @@ namespace WriterForge.Editor.Controls
         {
             FootnoteService.ConvertAll(Document.Document);
             SetDirty(true);
+        }
+
+        // ---------- References: note navigation ----------
+
+        /// <summary>Jump the caret to the next/previous footnote or endnote marker.</summary>
+        public bool GotoNote(bool endnote, bool forward)
+        {
+            var notes = FootnoteService.Collect(Document.Document);
+            var endnoteIds = BlockTree.AllParagraphs(Document.Document)
+                .Where(p => EditorTags.GetStyleKey(p) == FootnoteService.EndnoteStyleKey)
+                .Select(p => EditorTags.GetFootnoteId(p))
+                .ToHashSet();
+            var markers = notes
+                .Where(f => f.Marker is not null && endnoteIds.Contains(f.Id) == endnote)
+                .Select(f => f.Marker!)
+                .ToList();
+            if (markers.Count == 0) return false;
+
+            var caret = Document.CaretPosition;
+            Run? target = null;
+            if (forward)
+                target = markers.FirstOrDefault(m => m.ContentStart.CompareTo(caret) > 0) ?? markers[0];
+            else
+                target = markers.LastOrDefault(m => m.ContentStart.CompareTo(caret) < 0) ?? markers[^1];
+            Document.CaretPosition = target.ContentEnd;
+            target.BringIntoView();
+            return true;
+        }
+
+        /// <summary>Toggle the caret between a note marker and its note paragraph.</summary>
+        public bool ShowNotes()
+        {
+            var caretPara = Document.CaretPosition.Paragraph;
+            if (caretPara is not null && FootnoteService.IsNoteParagraph(caretPara))
+            {
+                var id = EditorTags.GetFootnoteId(caretPara);
+                var marker = DocumentTextMap.EnumerateRuns(Document.Document)
+                    .FirstOrDefault(r => EditorTags.GetFootnoteId(r) == id);
+                if (marker is null) return false;
+                Document.CaretPosition = marker.ContentEnd;
+                marker.BringIntoView();
+                return true;
+            }
+            var note = BlockTree.AllParagraphs(Document.Document)
+                .FirstOrDefault(FootnoteService.IsNoteParagraph);
+            if (note is null) return false;
+            Document.CaretPosition = note.ContentStart;
+            note.BringIntoView();
+            return true;
+        }
+
+        // ---------- References: table of contents ----------
+
+        /// <summary>
+        /// Insert a table of contents. kind: "contents" | "toc" | "manual".
+        /// Entries come from Heading styles plus paragraphs tagged with a TOC
+        /// level (Add Text). Page numbers come from the pagination engine.
+        /// </summary>
+        public int InsertToc(string kind)
+        {
+            var title = kind == "contents" ? "Contents"
+                : kind == "manual" ? "Table of Contents" : "Table of Contents";
+            var blocks = BuildTocBlocks(title, kind == "manual");
+            if (blocks.Count <= 1 && kind != "manual") return 0;
+            InsertBlocksAtCaret(blocks);
+            return blocks.Count - 1;
+        }
+
+        private List<Block> BuildTocBlocks(string title, bool manual)
+        {
+            var pageMap = BuildPageMap();
+            var entries = new List<(int Level, string Text, Paragraph Para)>();
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                var text = PlainText(p).Trim();
+                if (text.Length == 0) continue;
+                var hLevel = StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p));
+                var tLevel = EditorTags.GetTocLevel(p);
+                if (hLevel > 0) entries.Add((Math.Min(hLevel, 3), text, p));
+                else if (tLevel > 0) entries.Add((Math.Min(tLevel, 3), text, p));
+            }
+
+            var titlePara = new Paragraph(new Run(title) { FontSize = 20, FontWeight = FontWeights.Bold });
+            EditorTags.SetTocEntry(titlePara, 2);
+            var blocks = new List<Block> { titlePara };
+            if (manual)
+            {
+                var hint = new Paragraph(new Run("(Type your table of contents entries here.)") { FontStyle = FontStyles.Italic, Foreground = Brushes.Gray });
+                EditorTags.SetTocEntry(hint, 1);
+                blocks.Add(hint);
+                return blocks;
+            }
+            var contentWidth = TocContentWidth();
+            foreach (var (level, text, para) in entries)
+            {
+                var page = pageMap.TryGetValue(para, out var pg) ? pg.ToString() : "";
+                var entry = new Paragraph
+                {
+                    Margin = new Thickness((level - 1) * 24, 2, 0, 2),
+                };
+                EditorTags.SetTocEntry(entry, 1);
+                AddLeaderPage(entry, text, page, (level - 1) * 24, contentWidth);
+                blocks.Add(entry);
+            }
+            return blocks;
+        }
+
+        /// <summary>Content width in DIPs for leader estimates.</summary>
+        private double TocContentWidth() =>
+            (Document.Document.PageWidth > 0 ? Document.Document.PageWidth : 816)
+            - Document.Document.PagePadding.Left - Document.Document.PagePadding.Right;
+
+        /// <summary>Append entry text, a dot leader, and the page number.</summary>
+        private static void AddLeaderPage(Paragraph entry, string text, string page, int indent, double contentWidth)
+        {
+            entry.Inlines.Add(new Run(text));
+            var used = (text.Length + page.Length + 2) * 7.0;
+            var dots = Math.Max(3, (int)((contentWidth - indent - used) / 3.5));
+            entry.Inlines.Add(new Run(new string('·', dots) + " " + page)
+            {
+                Foreground = Brushes.Gray,
+            });
+        }
+
+        private Dictionary<Paragraph, int> BuildPageMap()
+        {
+            var map = new Dictionary<Paragraph, int>();
+            var pages = PaginationEngine.Paginate(Document.Document, Metadata.Header, Metadata.Footer, Metadata);
+            // Map each sheet (SheetId) to its 1-based page number; column-pages
+            // share a sheet so a paragraph reports the sheet it lands on.
+            var sheetNumbers = new Dictionary<int, int>();
+            var next = 0;
+            foreach (var p in pages)
+                if (!sheetNumbers.ContainsKey(p.SheetId)) sheetNumbers[p.SheetId] = ++next;
+            for (var i = 0; i < pages.Count; i++)
+            foreach (var line in pages[i].Lines)
+                map.TryAdd(line.Paragraph, sheetNumbers[pages[i].SheetId]);
+            return map;
+        }
+
+        private void InsertBlocksAtCaret(List<Block> blocks)
+        {
+            var caretParagraph = Document.CaretPosition.Paragraph;
+            var parent = caretParagraph is null ? null : ParentBlocksOf(caretParagraph);
+            if (parent is null)
+            {
+                foreach (var b in blocks) Document.Document.Blocks.Add(b);
+            }
+            else
+            {
+                foreach (var b in blocks) parent.InsertBefore(caretParagraph!, b);
+            }
+        }
+
+        /// <summary>All paragraphs tagged as TOC/TOF entries or titles, in order.</summary>
+        private static List<Paragraph> TaggedParagraphs(FlowDocument doc, params int[] kinds) =>
+            BlockTree.AllParagraphs(doc)
+                .Where(p => kinds.Contains(EditorTags.GetTocEntry(p)))
+                .ToList();
+
+        /// <summary>Rebuild the table of contents in place. False when none exists.</summary>
+        public bool UpdateToc()
+        {
+            var existing = TaggedParagraphs(Document.Document, 1, 2);
+            if (existing.Count == 0) return false;
+            var anchor = TocAnchor(existing);
+            RemoveTagged(1, 2);
+            var blocks = BuildTocBlocks("Contents", false);
+            InsertBlocksAfter(anchor, blocks);
+            SetDirty(true);
+            return true;
+        }
+
+        /// <summary>Delete the table of contents block.</summary>
+        public bool RemoveToc()
+        {
+            if (TaggedParagraphs(Document.Document, 1, 2).Count == 0) return false;
+            var anchor = TocAnchor(TaggedParagraphs(Document.Document, 1, 2));
+            RemoveTagged(1, 2);
+            NoteStructureChanged();
+            SetDirty(true);
+            return true;
+        }
+
+        /// <summary>Block preceding the TOC region (null = start of its collection).</summary>
+        private static Block? TocAnchor(List<Paragraph> tocParas)
+        {
+            var first = tocParas[0];
+            var col = ParentBlocksOf(first);
+            if (col is null) return null;
+            Block? prev = null;
+            foreach (var b in col)
+            {
+                if (ReferenceEquals(b, first)) return prev;
+                prev = b;
+            }
+            return prev;
+        }
+
+        private void RemoveTagged(params int[] kinds)
+        {
+            foreach (var p in TaggedParagraphs(Document.Document, kinds)
+                         .GroupBy(ParentBlocksOf).Where(g => g.Key is not null))
+            {
+                foreach (var para in p.ToList())
+                    p.Key!.Remove(para);
+            }
+        }
+
+        /// <summary>Insert blocks after <paramref name="anchor"/> (or at collection start when null).</summary>
+        private void InsertBlocksAfter(Block? anchor, List<Block> blocks)
+        {
+            var col = anchor is null ? null : ParentBlocksOf(anchor);
+            if (anchor is not null && col is null) col = Document.Document.Blocks;
+            if (col is null)
+            {
+                foreach (var b in blocks) Document.Document.Blocks.Add(b);
+                return;
+            }
+            if (anchor is null)
+            {
+                // Insert at start of this collection: before its first block.
+                var first = col.FirstOrDefault();
+                foreach (var b in blocks)
+                    if (first is not null) col.InsertBefore(first, b); else col.Add(b);
+                return;
+            }
+            Block? next = null;
+            var found = false;
+            foreach (var b in col)
+            {
+                if (found) { next = b; break; }
+                if (ReferenceEquals(b, anchor)) found = true;
+            }
+            foreach (var b in blocks)
+                if (next is not null) col.InsertBefore(next, b); else col.Add(b);
+        }
+
+        /// <summary>Set the caret paragraph's TOC inclusion level (0 = exclude, 1–3).</summary>
+        public void SetParagraphTocLevel(int level)
+        {
+            foreach (var p in SelectedParagraphs())
+                EditorTags.SetTocLevel(p, level);
+            NoteStructureChanged();
+            SetDirty(true);
+        }
+
+        // ---------- References: citations & bibliography ----------
+
+        public IReadOnlyList<SourceRecord> GetSources() =>
+            Metadata.Sources ?? (IReadOnlyList<SourceRecord>)Array.Empty<SourceRecord>();
+
+        /// <summary>Insert an in-text citation for the source with the given tag.</summary>
+        public void InsertCitation(string tag)
+        {
+            var sources = Metadata.Sources;
+            if (sources is null) return;
+            var style = Metadata.BibliographyStyle ?? "APA";
+            var index = sources.FindIndex(s => s.Tag == tag) + 1;
+            var src = sources.FirstOrDefault(s => s.Tag == tag);
+            if (src is null) return;
+            InsertTextAtCaret(CitationService.FormatCitation(src, style, Math.Max(1, index)));
+        }
+
+        /// <summary>Insert a placeholder citation tag.</summary>
+        public void InsertPlaceholderCitation()
+        {
+            var n = (Metadata.Sources?.Count ?? 0) + 1;
+            InsertTextAtCaret($"(Placeholder{n})");
+        }
+
+        public string BibliographyStyle
+        {
+            get => Metadata.BibliographyStyle ?? "APA";
+            set { Metadata.BibliographyStyle = value; SetDirty(true); }
+        }
+
+        /// <summary>
+        /// Insert a formatted bibliography. kind: "bibliography" | "references" |
+        /// "workscited" | "plain" (no heading).
+        /// </summary>
+        public int InsertBibliography(string kind)
+        {
+            var sources = Metadata.Sources;
+            if (sources is null || sources.Count == 0) return 0;
+            var style = Metadata.BibliographyStyle ?? "APA";
+            var blocks = new List<Block>();
+            if (kind != "plain")
+            {
+                blocks.Add(new Paragraph(new Run(CitationService.BibliographyHeading(kind))
+                {
+                    FontSize = 16, FontWeight = FontWeights.Bold,
+                }));
+            }
+            foreach (var s in sources)
+                blocks.Add(new Paragraph(new Run(CitationService.FormatBibliographyEntry(s, style)))
+                {
+                    Margin = new Thickness(36, 2, 0, 2),
+                });
+            InsertBlocksAtCaret(blocks);
+            return sources.Count;
+        }
+
+        // ---------- References: captions & table of figures ----------
+
+        private static readonly Regex CaptionPattern = new(@"^(?<label>.+?)\s+(?<num>\d+)\s*[:.]", RegexOptions.Compiled);
+
+        private static string PlainCaptionText(Paragraph p) => PlainText(p).Trim();
+
+        /// <summary>
+        /// Insert an auto-numbered caption paragraph after the caret paragraph.
+        /// label: "Figure" | "Table" | "Equation" | custom.
+        /// </summary>
+        public void InsertCaption(string label)
+        {
+            var count = BlockTree.AllParagraphs(Document.Document)
+                .Count(p => EditorTags.GetStyleKey(p) == "StyleCaption"
+                    && CaptionPattern.Match(PlainCaptionText(p)) is { Success: true } m
+                    && m.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase));
+            var para = new Paragraph();
+            EditorTags.SetStyleKey(para, "StyleCaption");
+            if (_builtInStyles.TryGetValue("StyleCaption", out var capStyle)) para.Style = capStyle;
+            para.Inlines.Add(new Run($"{label} {count + 1}: "));
+            para.Inlines.Add(new Run());
+
+            var caretPara = Document.CaretPosition.Paragraph;
+            if (caretPara is null) { Document.Document.Blocks.Add(para); return; }
+            var col = ParentBlocksOf(caretPara) ?? Document.Document.Blocks;
+            Block? next = null; var found = false;
+            foreach (var b in col)
+            {
+                if (found) { next = b; break; }
+                if (ReferenceEquals(b, caretPara)) found = true;
+            }
+            if (next is not null) col.InsertBefore(next, para); else col.Add(para);
+
+            // Place caret just after the caption text.
+            var pos = para.ContentEnd.GetPositionAtOffset(-1);
+            Document.CaretPosition = pos ?? para.ContentEnd;
+            NoteStructureChanged();
+            SetDirty(true);
+        }
+
+        /// <summary>Insert a table of figures for the given caption label.</summary>
+        public int InsertTableOfFigures(string label)
+        {
+            var pageMap = BuildPageMap();
+            var captions = BlockTree.AllParagraphs(Document.Document)
+                .Select(p => (Para: p, Match: CaptionPattern.Match(PlainCaptionText(p))))
+                .Where(x => x.Match.Success
+                    && x.Match.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (captions.Count == 0) return 0;
+
+            var tofTitle = new Paragraph(new Run($"Table of {label}s") { FontSize = 16, FontWeight = FontWeights.Bold });
+            EditorTags.SetTocEntry(tofTitle, 4);
+            var blocks = new List<Block> { tofTitle };
+            foreach (var (para, match) in captions)
+            {
+                var entry = new Paragraph { Margin = new Thickness(0, 2, 0, 2) };
+                EditorTags.SetTocEntry(entry, 3);
+                var text = PlainCaptionText(para);
+                var page = pageMap.TryGetValue(para, out var pg) ? pg.ToString() : "";
+                AddLeaderPage(entry, text, page, 0, TocContentWidth());
+                blocks.Add(entry);
+            }
+            InsertBlocksAtCaret(blocks);
+            return captions.Count;
+        }
+
+        /// <summary>Rebuild the table of figures (entries tagged 3, title 4).</summary>
+        public bool UpdateTableOfFigures()
+        {
+            if (TaggedParagraphs(Document.Document, 3, 4).Count == 0) return false;
+            // Rebuild using the label from the existing title.
+            var title = TaggedParagraphs(Document.Document, 4).FirstOrDefault();
+            var label = title is null ? "Figure"
+                : PlainCaptionText(title).Replace("Table of ", "").TrimEnd('s');
+            var anchor = TocAnchor(TaggedParagraphs(Document.Document, 3, 4));
+            RemoveTagged(3, 4);
+            // Re-scan captions and rebuild manually (InsertTableOfFigures would insert at caret).
+            var pageMap = BuildPageMap();
+            var captions = BlockTree.AllParagraphs(Document.Document)
+                .Select(p => (Para: p, Match: CaptionPattern.Match(PlainCaptionText(p))))
+                .Where(x => x.Match.Success
+                    && x.Match.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var tofTitle = new Paragraph(new Run($"Table of {label}s") { FontSize = 16, FontWeight = FontWeights.Bold });
+            EditorTags.SetTocEntry(tofTitle, 4);
+            var blocks = new List<Block> { tofTitle };
+            foreach (var (para, _) in captions)
+            {
+                var entry = new Paragraph { Margin = new Thickness(0, 2, 0, 2) };
+                EditorTags.SetTocEntry(entry, 3);
+                var page = pageMap.TryGetValue(para, out var pg) ? pg.ToString() : "";
+                AddLeaderPage(entry, PlainCaptionText(para), page, 0, TocContentWidth());
+                blocks.Add(entry);
+            }
+            InsertBlocksAfter(anchor, blocks);
+            SetDirty(true);
+            return true;
+        }
+
+        /// <summary>Candidate cross-reference insert texts: headings, bookmarks, captions.</summary>
+        public List<string> GetCrossReferenceItems()
+        {
+            var items = new List<string>();
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                var level = StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p));
+                var text = PlainText(p).Trim();
+                if (level > 0 && text.Length > 0) items.Add(text);
+                else if (EditorTags.GetStyleKey(p) == "StyleCaption"
+                         && CaptionPattern.Match(text) is { Success: true } m)
+                    items.Add($"{m.Groups["label"].Value} {m.Groups["num"].Value}");
+            }
+            foreach (var b in _bookmarks.Select(b => b.Name).Distinct())
+                items.Add($"Bookmark: {b}");
+            return items;
+        }
+
+        // ---------- References: index ----------
+
+        /// <summary>Mark the current selection as an index entry (term = selected text).</summary>
+        public bool MarkIndexEntry()
+        {
+            var sel = Document.Selection;
+            if (sel.IsEmpty) return false;
+            var text = new TextRange(sel.Start, sel.End).Text.Trim();
+            if (text.Length == 0) return false;
+            var para = sel.Start.Paragraph;
+            if (para is null) return false;
+            var ordinal = BlockTree.AllParagraphs(Document.Document).ToList().IndexOf(para);
+            if (ordinal < 0) return false;
+            var offset = para.ContentStart.GetOffsetToPosition(sel.Start);
+            if (offset < 0) return false;
+            Metadata.IndexEntries ??= new List<IndexEntryRecord>();
+            if (!Metadata.IndexEntries.Any(e =>
+                    e.Term.Equals(text, StringComparison.OrdinalIgnoreCase)
+                    && e.ParagraphIndex == ordinal && e.Offset == offset))
+                Metadata.IndexEntries.Add(new IndexEntryRecord
+                {
+                    Term = text, ParagraphIndex = ordinal, Offset = offset,
+                });
+            SetDirty(true);
+            return true;
+        }
+
+        /// <summary>Compile the index alphabetically with page numbers, at the caret.</summary>
+        public int InsertIndex()
+        {
+            var entries = Metadata.IndexEntries;
+            if (entries is null || entries.Count == 0) return 0;
+            var paragraphs = BlockTree.AllParagraphs(Document.Document).ToList();
+            var pageMap = BuildPageMap();
+
+            var blocks = new List<Block>
+            {
+                new Paragraph(new Run("Index") { FontSize = 16, FontWeight = FontWeights.Bold }),
+            };
+            foreach (var group in entries
+                         .Where(e => e.ParagraphIndex >= 0 && e.ParagraphIndex < paragraphs.Count)
+                         .GroupBy(e => e.Term, StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var pages = group
+                    .Select(e => pageMap.TryGetValue(paragraphs[e.ParagraphIndex], out var pg) ? pg : 0)
+                    .Where(pg => pg > 0).Distinct().OrderBy(p => p).ToList();
+                var entry = new Paragraph { Margin = new Thickness(0, 3, 0, 3) };
+                var pagesText = string.Join(", ", pages);
+                AddLeaderPage(entry, group.Key, pagesText, 0, TocContentWidth());
+                blocks.Add(entry);
+            }
+            InsertBlocksAtCaret(blocks);
+            return entries.Count;
         }
 
         // ---------- Paragraph styles ----------

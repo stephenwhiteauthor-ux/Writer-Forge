@@ -22,6 +22,18 @@ namespace WriterForge.Editor.Services
         public string? Header { get; set; }
         public string? Footer { get; set; }
 
+        // ---------- Column/sheet layout ----------
+        /// <summary>Identifier of the sheet this column-page belongs to (page number = SheetId + 1).</summary>
+        public int SheetId { get; set; }
+        /// <summary>0-based column slot within the sheet.</summary>
+        public int ColumnIndex { get; set; }
+        /// <summary>Columns in this sheet (1 for ordinary pages).</summary>
+        public int SheetColumns { get; set; } = 1;
+        /// <summary>Full-page padding of the sheet (vs. <see cref="Padding"/> which is column-specific).</summary>
+        public Thickness SheetPadding { get; set; }
+        /// <summary>Draw a vertical rule in the gutter after this column.</summary>
+        public bool DrawColumnRule { get; set; }
+
         public double ContentWidth => Size.Width - Padding.Left - Padding.Right;
         public double ContentHeight => Size.Height - Padding.Top - Padding.Bottom;
         /// <summary>Y (in padding-box coords) below which body text must not flow.</summary>

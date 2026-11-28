@@ -25,7 +25,18 @@ public static class PdfExportService
         List<List<string>>? Table = null,
         byte[]? Image = null, double ImageWidth = 0, double ImageHeight = 0);
 
-    public static void Export(FlowDocument document, string path, string title, string? header = null, string? footer = null)
+    private static Color? HexColor(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        try { return Color.FromHex(hex.Trim()); }
+        catch { return null; }
+    }
+
+    public static void Export(FlowDocument document, string path, string title, string? header = null, string? footer = null,
+        string? pageColor = null, string? watermarkText = null, string? watermarkFont = null,
+        double? watermarkSize = null, string? watermarkColor = null, string? watermarkLayout = null,
+        string? borderColor = null, double? borderWidth = null, string? borderStyle = null,
+        string? pageNumberPosition = null)
     {
         var entries = new List<Entry>();
         Collect(document.Blocks, entries);
@@ -43,19 +54,50 @@ public static class PdfExportService
             container.Page(page =>
             {
                 page.Margin(60);
-                page.DefaultTextStyle(x => x.FontFamily("Georgia").FontSize(11));
-                if (!string.IsNullOrWhiteSpace(header))
-                    page.Header().AlignCenter().Text(header).FontSize(10).FontColor(Colors.Grey.Darken1);
-                page.Footer().AlignCenter().Text(x =>
+                if (HexColor(pageColor) is { } pc) page.PageColor(pc);
+                if (!string.IsNullOrWhiteSpace(watermarkText))
                 {
-                    if (!string.IsNullOrWhiteSpace(footer))
+                    var wc = HexColor(watermarkColor) ?? Color.FromHex("#BBBBBB");
+                    var wsize = (float)(watermarkSize ?? 42);
+                    var diagonal = !string.Equals(watermarkLayout, "horizontal", StringComparison.OrdinalIgnoreCase);
+                    var bg = page.Background().AlignCenter().AlignMiddle();
+                    if (diagonal) bg = bg.Rotate(-45);
+                    bg.Text(watermarkText)
+                        .FontSize(wsize).Bold()
+                        .FontColor(wc)
+                        .FontFamily(string.IsNullOrWhiteSpace(watermarkFont) ? "Georgia" : watermarkFont);
+                }
+                if (HexColor(borderColor) is { } bc && borderWidth is > 0)
+                {
+                    var w = (float)Math.Max(0.5, borderWidth.Value * 0.75);
+                    page.Content().Border(w).BorderColor(bc);
+                }
+                page.DefaultTextStyle(x => x.FontFamily("Georgia").FontSize(11));
+                if (!string.IsNullOrWhiteSpace(header) || IsTop(pageNumberPosition))
+                {
+                    var h = page.Header();
+                    Align(h, AlignOf(pageNumberPosition));
+                    h.Text(x =>
                     {
+                        if (!string.IsNullOrWhiteSpace(header))
+                            x.Span(header).FontSize(10).FontColor(Colors.Grey.Darken1);
+                        if (IsTop(pageNumberPosition))
+                            x.CurrentPageNumber().FontSize(10).FontColor(Colors.Grey.Darken1);
+                    });
+                }
+                var f = page.Footer();
+                Align(f, AlignOf(pageNumberPosition));
+                f.Text(x =>
+                {
+                    if (!string.IsNullOrWhiteSpace(footer) && !IsBottom(pageNumberPosition))
                         x.Span(footer + "    —    ").FontSize(10).FontColor(Colors.Grey.Darken1);
+                    if (pageNumberPosition is null || IsBottom(pageNumberPosition))
+                    {
+                        x.Span("Page ").FontSize(10).FontColor(Colors.Grey.Darken1);
+                        x.CurrentPageNumber().FontSize(10).FontColor(Colors.Grey.Darken1);
+                        x.Span(" of ").FontSize(10).FontColor(Colors.Grey.Darken1);
+                        x.TotalPages().FontSize(10).FontColor(Colors.Grey.Darken1);
                     }
-                    x.Span("Page ").FontSize(10).FontColor(Colors.Grey.Darken1);
-                    x.CurrentPageNumber().FontSize(10).FontColor(Colors.Grey.Darken1);
-                    x.Span(" of ").FontSize(10).FontColor(Colors.Grey.Darken1);
-                    x.TotalPages().FontSize(10).FontColor(Colors.Grey.Darken1);
                 });
                 page.Content().Column(col =>
                 {
@@ -98,6 +140,23 @@ public static class PdfExportService
             });
         }).GeneratePdf(path);
     }
+
+    private static bool IsTop(string? pos) =>
+        pos is "top-left" or "top-center" or "top-right";
+    private static bool IsBottom(string? pos) =>
+        pos is null or "bottom-left" or "bottom-center" or "bottom-right";
+    private static void Align(IContainer c, int align)
+    {
+        if (align < 0) c.AlignLeft();
+        else if (align > 0) c.AlignRight();
+        else c.AlignCenter();
+    }
+    private static int AlignOf(string? pos) => pos switch
+    {
+        "top-left" or "bottom-left" => -1,
+        "top-right" or "bottom-right" => 1,
+        _ => 0,
+    };
 
     private static void Collect(IEnumerable<WF.Block> blocks, List<Entry> entries)
     {

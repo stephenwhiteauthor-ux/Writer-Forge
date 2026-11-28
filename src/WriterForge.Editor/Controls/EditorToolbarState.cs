@@ -28,5 +28,11 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Caret is inside a table cell (drives the contextual Table tab).</summary>
         public bool InTable { get; init; }
+
+        /// <summary>Formatting marks (¶ · →) overlay is visible.</summary>
+        public bool ShowMarks { get; init; }
+
+        /// <summary>Track-changes baseline capture is active.</summary>
+        public bool TrackingChanges { get; init; }
     }
 }

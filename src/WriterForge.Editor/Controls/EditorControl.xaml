@@ -129,6 +129,14 @@
                                      KeyDown="OutlineList_KeyDown"/>
                         </DockPanel>
                     </Border>
+                    <Canvas x:Name="MarksCanvas" IsHitTestVisible="False" Visibility="Collapsed"/>
+                    <Grid x:Name="DrawTableOverlay" Visibility="Collapsed" Background="Transparent"
+                          MouseLeftButtonDown="DrawTableOverlay_MouseLeftButtonDown"
+                          MouseMove="DrawTableOverlay_MouseMove"
+                          MouseLeftButtonUp="DrawTableOverlay_MouseLeftButtonUp"
+                          PreviewKeyDown="DrawTableOverlay_PreviewKeyDown">
+                        <Canvas x:Name="DrawTableCanvas" IsHitTestVisible="False"/>
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>
