@@ -1,0 +1,40 @@
+<UserControl x:Class="WriterForge.Editor.Windows.ContactSupportPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="8">
+        <TextBlock DockPanel.Dock="Top" Text="Contact Support" FontSize="16"
+                   FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#FF555555"
+                   Margin="0,0,0,8"
+                   Text="Describe the problem you're seeing. Diagnostics run automatically and are included with your request."/>
+        <TextBox x:Name="IssueBox" DockPanel.Dock="Top" Height="90" AcceptsReturn="True"
+                 TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                 ToolTip="What were you doing when the problem happened?"/>
+        <Button DockPanel.Dock="Top" Content="Run Diagnostics" Margin="0,8,0,4"
+                Padding="10,3" HorizontalAlignment="Left" Click="Diagnostics_Click"/>
+        <ListBox x:Name="CheckList" DockPanel.Dock="Top" Height="150" Margin="0,0,0,6">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel>
+                        <TextBlock>
+                            <Run Text="{Binding Status}" FontWeight="Bold"/>
+                            <Run Text="  "/>
+                            <Run Text="{Binding Name}"/>
+                        </TextBlock>
+                        <TextBlock Text="{Binding Detail}" Foreground="#FF888888" FontSize="11"/>
+                        <TextBlock Text="{Binding Suggestion}" Foreground="#FF9C6500" FontSize="11"
+                                   TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <StackPanel DockPanel.Dock="Bottom">
+            <Button Content="Email Support" Padding="10,4" Margin="0,0,0,6"
+                    HorizontalAlignment="Stretch" Click="Email_Click"/>
+            <Button Content="Copy Diagnostics" Padding="10,4" Margin="0,0,0,6"
+                    HorizontalAlignment="Stretch" Click="Copy_Click"/>
+            <Button Content="Request a Callback" Padding="10,4"
+                    HorizontalAlignment="Stretch" Click="Callback_Click"/>
+        </StackPanel>
+    </DockPanel>
+</UserControl>

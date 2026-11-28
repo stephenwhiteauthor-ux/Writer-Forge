@@ -1409,6 +1409,18 @@
                     </StackPanel>
                 </RibbonGroup>
             </RibbonTab>
+
+            <!-- ================= HELP ================= -->
+            <RibbonTab Header="Help">
+                <RibbonGroup Header="Help">
+                    <RibbonButton Label="Contact Support" ToolTip="Describe an issue and run diagnostics"
+                                  Click="ContactSupport_Click"/>
+                    <RibbonButton Label="Feedback" ToolTip="Compliment, report a problem, or suggest an idea"
+                                  Click="Feedback_Click"/>
+                    <RibbonButton Label="Show Training" ToolTip="Guided tutorials and the full help index"
+                                  Click="ShowTraining_Click"/>
+                </RibbonGroup>
+            </RibbonTab>
         </Ribbon>
 
         <!-- fx formula bar: live LaTeX view/edit of the active inline equation -->
@@ -1426,7 +1438,26 @@
             </StackPanel>
         </Border>
 
-        <editor:EditorControl Grid.Row="2" x:Name="Editor"/>
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <editor:EditorControl Grid.Column="0" x:Name="Editor"/>
+
+            <!-- Help task pane: Contact Support / Feedback / Show Training -->
+            <Border x:Name="HelpTaskPane" Grid.Column="1" Width="320"
+                    Background="#FFF7F7F7" BorderBrush="#FFD0D0D0" BorderThickness="1,0,0,0"
+                    Visibility="Collapsed">
+                <DockPanel>
+                    <Button DockPanel.Dock="Top" Content="✕  Close" Padding="8,3"
+                            HorizontalAlignment="Right" Margin="6,6,6,0"
+                            Background="Transparent" BorderThickness="0"
+                            Click="HelpPaneClose_Click"/>
+                    <ContentControl x:Name="HelpPaneHost" Margin="0,0,0,8"/>
+                </DockPanel>
+            </Border>
+        </Grid>
 
         <!-- Word-style backstage: covers ribbon + editor when File tab is chosen -->
         <Border x:Name="BackstagePanel" Grid.Row="0" Grid.RowSpan="2"

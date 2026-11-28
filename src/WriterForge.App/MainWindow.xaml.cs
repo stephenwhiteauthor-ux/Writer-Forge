@@ -2083,6 +2083,47 @@ public partial class MainWindow : RibbonWindow
         MessageBox.Show($"{word}\n\n{preview}", "Hyphenation points", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    // ---------- Help tab: task panes ----------
+
+    private void ShowHelpPane(UserControl pane)
+    {
+        HelpPaneHost.Content = pane;
+        HelpTaskPane.Visibility = Visibility.Visible;
+    }
+
+    private void HelpPaneClose_Click(object sender, RoutedEventArgs e) =>
+        HelpTaskPane.Visibility = Visibility.Collapsed;
+
+    private void ContactSupport_Click(object sender, RoutedEventArgs e) =>
+        ShowHelpPane(new ContactSupportPane(() => Editor.WordCount, () => _filePath));
+
+    private void Feedback_Click(object sender, RoutedEventArgs e) =>
+        ShowHelpPane(new FeedbackPane(() => Editor.WordCount, () => _filePath, CaptureScreenshot));
+
+    private void ShowTraining_Click(object sender, RoutedEventArgs e) =>
+        ShowHelpPane(new TrainingPane());
+
+    /// <summary>Render the window to a PNG for feedback attachments.</summary>
+    private string? CaptureScreenshot()
+    {
+        try
+        {
+            var dir = FeedbackService.FeedbackRoot;
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, $"shot-{DateTime.Now:HHmmss}.png");
+            var rtb = new RenderTargetBitmap(
+                Math.Max(1, (int)ActualWidth), Math.Max(1, (int)ActualHeight),
+                96, 96, PixelFormats.Pbgra32);
+            rtb.Render(this);
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(rtb));
+            using var fs = File.Create(path);
+            enc.Save(fs);
+            return path;
+        }
+        catch { return null; }
+    }
+
     // ---------- Developer tab: gallery, repeating section, groups, legacy, XML, authors ----------
 
     private void Gallery_Click(object sender, RoutedEventArgs e)

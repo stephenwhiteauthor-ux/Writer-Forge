@@ -1,0 +1,61 @@
+<UserControl x:Class="WriterForge.Editor.Windows.FeedbackPane"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="8">
+        <TextBlock DockPanel.Dock="Top" Text="Send Feedback" FontSize="16"
+                   FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <TextBlock DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="#FF555555"
+                   Margin="0,0,0,10"
+                   Text="Choose how you'd like to share feedback with the WriterForge team."/>
+
+        <!-- three submission paths -->
+        <StackPanel x:Name="PathPanel" DockPanel.Dock="Top">
+            <Button Content="⭐  Give a Compliment" Padding="12,8" Margin="0,0,0,6"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="Compliment_Click"/>
+            <Button Content="🐞  Report a Problem" Padding="12,8" Margin="0,0,0,6"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="Problem_Click"/>
+            <Button Content="💡  Make a Suggestion" Padding="12,8" Margin="0,0,0,6"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                    Click="Suggestion_Click"/>
+        </StackPanel>
+
+        <!-- problem report form -->
+        <Border x:Name="ProblemForm" DockPanel.Dock="Top" Visibility="Collapsed"
+                BorderBrush="#FFD0D0D0" BorderThickness="1" CornerRadius="4"
+                Padding="10" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Describe the bug, formatting glitch, or crash:"
+                           FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBox x:Name="ProblemBox" Height="80" AcceptsReturn="True"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                <CheckBox x:Name="ShotCheck" Content="Attach a screenshot of the current window"
+                          Margin="0,8,0,2" IsChecked="True"/>
+                <CheckBox x:Name="DiagCheck" Content="Attach diagnostic log"
+                          Margin="0,2,0,8" IsChecked="True"/>
+                <Button Content="Submit Report" Padding="10,4"
+                        HorizontalAlignment="Left" Click="SubmitProblem_Click"/>
+            </StackPanel>
+        </Border>
+
+        <!-- compliment / suggestion form -->
+        <Border x:Name="NoteForm" DockPanel.Dock="Top" Visibility="Collapsed"
+                BorderBrush="#FFD0D0D0" BorderThickness="1" CornerRadius="4"
+                Padding="10" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock x:Name="NotePrompt" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBox x:Name="NoteBox" Height="90" AcceptsReturn="True"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+                <CheckBox x:Name="NoteDiagCheck" Content="Attach diagnostic log"
+                          Margin="0,8,0,8" IsChecked="False"/>
+                <Button x:Name="NoteSubmit" Content="Send" Padding="10,4"
+                        HorizontalAlignment="Left" Click="SubmitNote_Click"/>
+            </StackPanel>
+        </Border>
+
+        <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" Foreground="#FF888888"
+                   FontSize="11"
+                   Text="Submissions are saved to %APPDATA%\WriterForge\Feedback and attached to an email draft."/>
+    </DockPanel>
+</UserControl>
