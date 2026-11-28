@@ -2959,19 +2959,61 @@ namespace WriterForge.Editor.Controls
             return null;
         }
 
+        private DateTime _lastMathKeyForward = DateTime.MinValue;
+
         private void EditorControl_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
-            if (_activeMath is { IsReadOnly: false })
-            {
-                foreach (var ch in e.Text) _activeMath.InputChar(ch);
-                e.Handled = true;
-            }
+            if (_activeMath is not { IsReadOnly: false }) return;
+            // skip if the same keystroke was already forwarded via PreviewKeyDown
+            if ((DateTime.UtcNow - _lastMathKeyForward).TotalMilliseconds < 150) return;
+            foreach (var ch in e.Text) _activeMath.InputChar(ch);
+            e.Handled = true;
         }
 
         private void EditorControl_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             if (_activeMath is null) return;
+            // printable keys → feed the equation's linear parser directly;
+            // PreviewTextInput is unreliable inside RichTextBox text services
+            var ch = KeyToMathChar(e.Key, e.KeyboardDevice.Modifiers);
+            if (ch is { } c)
+            {
+                _activeMath.InputChar(c);
+                _lastMathKeyForward = DateTime.UtcNow;
+                e.Handled = true;
+                return;
+            }
             if (_activeMath.HandleKey(e.Key)) e.Handled = true;
+        }
+
+        /// <summary>Map a Key to the character it produces (US-layout best effort).</summary>
+        private static char? KeyToMathChar(Key key, ModifierKeys mods)
+        {
+            if (mods.HasFlag(ModifierKeys.Control) || mods.HasFlag(ModifierKeys.Alt)
+                || mods.HasFlag(ModifierKeys.Windows)) return null;
+            var shift = mods.HasFlag(ModifierKeys.Shift);
+            char Shifted(char lo, char hi) => shift ? hi : lo;
+            return key switch
+            {
+                >= Key.D0 and <= Key.D9 => (char)('0' + (key - Key.D0)),
+                >= Key.A and <= Key.Z => (char)(shift ? 'A' + (key - Key.A) : 'a' + (key - Key.A)),
+                Key.Space => ' ',
+                Key.OemPlus or Key.Add => Shifted('=', '+'),
+                Key.OemMinus or Key.Subtract => Shifted('-', '_'),
+                Key.Multiply => '×',
+                Key.Divide => '÷',
+                Key.OemPeriod or Key.Decimal => Shifted('.', '>'),
+                Key.OemComma => Shifted(',', '<'),
+                Key.OemQuestion => Shifted('/', '?'),
+                Key.OemQuotes => Shifted('\'', '"'),
+                Key.OemOpenBrackets => Shifted('[', '{'),
+                Key.OemCloseBrackets => Shifted(']', '}'),
+                Key.OemBackslash or Key.OemPipe or Key.Oem102 => Shifted('\\', '|'),
+                Key.Oem1 or Key.OemSemicolon => Shifted(';', ':'),
+                Key.OemTilde => shift ? '~' : '`',
+                Key.OemClear => shift ? '}' : ']',
+                _ => null,
+            };
         }
 
         /// <summary>Math editor for ribbon commands: existing at caret, else a new inline one.</summary>
