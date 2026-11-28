@@ -1080,7 +1080,7 @@
                         </StackPanel>
                         <local:MenuButton Label="Tables" ToolTip="Truth tables &amp; K-maps">
                             <MenuItem Header="Insert truth table..." Click="TruthTable_Click"/>
-                            <MenuItem Header="Insert Karnaugh map..." IsEnabled="False" ToolTip="Coming soon"/>
+                            <MenuItem Header="Insert Karnaugh map..." Click="KMapDialog_Click"/>
                         </local:MenuButton>
                         <local:MenuButton Label="Logic Gates" ToolTip="Gate diagrams">
                             <MenuItem Header="Insert Logic Gate Diagram..." Click="LogicGateDialog_Click"/>

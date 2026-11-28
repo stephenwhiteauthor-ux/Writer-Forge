@@ -82,6 +82,8 @@ namespace NativeMath.Editor.Rendering
                     return new Size(bb.Width + pad * 2 + 2, bb.Height + pad * 2 + 2);
                 case LogicDiagramAtom ld:
                     return LogicGateRenderer.Measure(ld, this);
+                case KMapAtom km:
+                    return KMapRenderer.Measure(km, this);
                 default:
                     return MeasureSequence(atom.Branches.Values.SelectMany(b => b), style);
             }
@@ -260,6 +262,10 @@ namespace NativeMath.Editor.Rendering
                 case LogicDiagramAtom ld:
                     var lsz = Measure(ld, style);
                     LogicGateRenderer.Draw(dc, ld, new Rect(x, y, lsz.Width, lsz.Height), this);
+                    break;
+                case KMapAtom km:
+                    var ksz = Measure(km, style);
+                    KMapRenderer.Draw(dc, km, new Rect(x, y, ksz.Width, ksz.Height), this);
                     break;
                 default:
                     DrawSequence(dc, atom.Branches.Values.SelectMany(b => b), x, y, style);

@@ -516,6 +516,58 @@ namespace NativeMath.Editor.Model
         public override string ToPlainText() => "[logic] " + Expression;
     }
 
+    /// <summary>
+    /// Karnaugh map — Rows × Cols grid (each a power of two) with Gray-code
+    /// axis labels, 0/1/don't-care cells, and an optional output label.
+    /// Serialized as \kmap{RxC}{bits}{label}.
+    /// </summary>
+    public sealed class KMapAtom : MathAtom
+    {
+        public int Rows { get; set; } = 2;
+        public int Cols { get; set; } = 4;
+        /// <summary>Row-major cell values: 1, 0, or -1 (don't care).</summary>
+        public List<int> Cells { get; } = new();
+        /// <summary>Output label drawn beside the map, e.g. "Y".</summary>
+        public string Label { get; set; } = "";
+
+        public int CellCount => Rows * Cols;
+
+        public int GetCell(int r, int c)
+        {
+            var i = r * Cols + c;
+            return i < Cells.Count ? Cells[i] : -1;
+        }
+
+        public void SetCell(int r, int c, int v)
+        {
+            var i = r * Cols + c;
+            while (Cells.Count <= i) Cells.Add(-1);
+            Cells[i] = v;
+        }
+
+        public override string ToLatex()
+        {
+            var bits = new StringBuilder();
+            for (var i = 0; i < CellCount; i++)
+                bits.Append(GetCell(i / Cols, i % Cols) switch { 1 => '1', 0 => '0', _ => '.' });
+            var s = $@"\kmap{{{Rows}x{Cols}}}{{{bits}}}";
+            if (!string.IsNullOrWhiteSpace(Label)) s += $@"{{{Label}}}";
+            return s;
+        }
+
+        public override string ToPlainText()
+        {
+            var sb = new StringBuilder("[kmap]\n");
+            for (var r = 0; r < Rows; r++)
+            {
+                for (var c = 0; c < Cols; c++)
+                    sb.Append(GetCell(r, c) switch { 1 => '1', 0 => '0', _ => '-' });
+                sb.Append('\n');
+            }
+            return sb.ToString();
+        }
+    }
+
     /// <summary>Frame around content — boxed answers, theorems, callouts.</summary>
     public sealed class BoxedAtom : MathAtom
     {

@@ -449,6 +449,48 @@ namespace NativeMath.Editor.Controls
         public static string? ValidateLogicExpression(string expr)
             => Rendering.LogicGateRenderer.Check(expr);
 
+        /// <summary>Insert a blank Karnaugh map (Rows×Cols, power-of-two sizes).</summary>
+        public void InsertKMap(int rows = 2, int cols = 4, string label = "")
+        {
+            if (IsReadOnly) return;
+            var km = new KMapAtom { Rows = rows, Cols = cols, Label = label };
+            ReplaceTarget(km);
+            _slot = FindFirstPlaceholder(_root);
+            _textTarget = null;
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>The KMapAtom under the caret, or the first one in the formula.</summary>
+        public KMapAtom? CaretKMap =>
+            CaretAtom as KMapAtom
+            ?? _root.SelfAndDescendants().OfType<KMapAtom>().FirstOrDefault();
+
+        /// <summary>Set a cell (0/1/-1) on the caret K-map; returns false if none.</summary>
+        public bool SetKMapCell(int r, int c, int v)
+        {
+            var km = CaretKMap;
+            if (km is null || IsReadOnly) return false;
+            km.SetCell(r, c, v);
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+
+        /// <summary>Set the output label on the caret K-map.</summary>
+        public bool SetKMapLabel(string label)
+        {
+            var km = CaretKMap;
+            if (km is null || IsReadOnly) return false;
+            km.Label = label;
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+            return true;
+        }
+
         /// <summary>Flip distinctive↔IEC style on the diagram under the caret.</summary>
         public void ToggleLogicDiagramStyle()
         {
@@ -1168,6 +1210,7 @@ namespace NativeMath.Editor.Controls
             ("colorbox", "color box"), ("fcolorbox", "frame color box"),
             // logic diagrams
             ("logic", "logic gate diagram"), ("logicdiagram", "logic gate diagram (style)"),
+            ("kmap", "Karnaugh map"),
             ("bra", "bra"), ("ket", "ket"), ("braket", "braket"),
             ("fbox", "frame box"), ("shadowbox", "shadow box"),
             ("tag", "equation tag"), ("label", "label"), ("eqref", "eq ref"), ("ref", "ref"),

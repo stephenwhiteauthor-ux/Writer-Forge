@@ -575,6 +575,24 @@ namespace NativeMath.Editor.Parsing
                         }
                         ld.Expression = ReadRawGroup();
                         return ld;
+                    case @"\kmap":
+                    {
+                        var size = ReadRawGroup();          // "2x4"
+                        var bits = ReadRawGroup();          // "0110.1011"
+                        var label = "";
+                        SkipSpace();
+                        if (Peek == '{') label = ReadRawGroup();
+                        var km = new KMapAtom();
+                        var parts = size.Split('x', 'X');
+                        if (parts.Length == 2
+                            && int.TryParse(parts[0], out var rr) && int.TryParse(parts[1], out var cc))
+                        { km.Rows = rr; km.Cols = cc; }
+                        km.Label = label;
+                        for (var i = 0; i < km.CellCount && i < bits.Length; i++)
+                            km.SetCell(i / km.Cols, i % km.Cols,
+                                bits[i] == '1' ? 1 : bits[i] == '0' ? 0 : -1);
+                        return km;
+                    }
                     case @"\substack":
                         // \substack{a \\ b \\ c} → single-column array, no fences
                         var subRaw = ReadRawGroup();

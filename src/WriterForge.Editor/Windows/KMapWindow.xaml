@@ -1,0 +1,45 @@
+<Window x:Class="WriterForge.Editor.Windows.KMapWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:nm="clr-namespace:NativeMath.Editor.Controls;assembly=NativeMath.Editor"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Karnaugh Map" Width="560" Height="480"
+        WindowStartupLocation="CenterOwner"
+        Background="#FFF7F7F7">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+            <TextBlock Text="Rows:" VerticalAlignment="Center" Margin="0,0,4,0"/>
+            <ComboBox x:Name="RowsBox" Width="60" SelectedIndex="0" SelectionChanged="Size_Changed">
+                <ComboBoxItem Content="2"/><ComboBoxItem Content="4"/>
+            </ComboBox>
+            <TextBlock Text="  Cols:" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <ComboBox x:Name="ColsBox" Width="60" SelectedIndex="1" SelectionChanged="Size_Changed">
+                <ComboBoxItem Content="2"/><ComboBoxItem Content="4"/><ComboBoxItem Content="8"/>
+            </ComboBox>
+            <TextBlock Text="  Label:" VerticalAlignment="Center" Margin="10,0,4,0"/>
+            <TextBox x:Name="LabelBox" Width="60" Text="Y" TextChanged="Label_Changed"/>
+            <Button Content="Clear" Margin="12,0,0,0" Padding="10,2" Click="Clear_Click"/>
+        </StackPanel>
+        <Border Grid.Row="1" x:Name="CellHost" Margin="0,0,0,6" Padding="4"
+                BorderBrush="#FFBBBBBB" BorderThickness="1" Background="White"/>
+        <TextBlock Grid.Row="2" x:Name="HintText" Foreground="#FF888888" FontSize="11"
+                   Text="Click cells to cycle 0 → 1 → – (don't care). Gray-code axes are automatic."/>
+        <Border Grid.Row="3" Margin="0,8,0,0" BorderBrush="#FFBBBBBB" BorderThickness="1"
+                Background="White" CornerRadius="3">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <nm:MathEditorControl x:Name="Preview" IsReadOnly="True" Margin="8"/>
+            </ScrollViewer>
+        </Border>
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button Content="Cancel" Width="90" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button Content="Insert K-Map" Width="120" IsDefault="True" Click="Insert_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
