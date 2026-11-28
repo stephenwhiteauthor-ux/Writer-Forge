@@ -494,6 +494,28 @@ namespace NativeMath.Editor.Model
         }
     }
 
+    /// <summary>
+    /// Boolean logic gate diagram — stores a Boolean expression (function-style
+    /// AND(a,b), OR, XOR, XNOR, NAND, NOR, NOT, BUF, or infix A AND B) plus an
+    /// optional output label and IEC/US style flag. Layout & drawing are computed
+    /// from the expression at render time.
+    /// </summary>
+    public sealed class LogicDiagramAtom : MathAtom
+    {
+        /// <summary>Raw Boolean expression, e.g. "Q = NOT(AND(A,B))" or "AND(A,B)".</summary>
+        public string Expression { get; set; } = "";
+        /// <summary>distinctive (US/IEEE curved) or iec (rectangular BS 3939).</summary>
+        public string DiagramStyle { get; set; } = "distinctive";
+
+        public override string ToLatex()
+        {
+            var style = DiagramStyle == "iec" ? "iec" : "distinctive";
+            return $@"\logicdiagram[{style}]{{{Expression}}}";
+        }
+
+        public override string ToPlainText() => "[logic] " + Expression;
+    }
+
     /// <summary>Frame around content — boxed answers, theorems, callouts.</summary>
     public sealed class BoxedAtom : MathAtom
     {

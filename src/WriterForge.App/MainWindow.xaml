@@ -1081,6 +1081,19 @@
                             <MenuItem Header="Insert truth table..." Click="TruthTable_Click"/>
                             <MenuItem Header="Insert Karnaugh map..." IsEnabled="False" ToolTip="Coming soon"/>
                         </local:MenuButton>
+                        <local:MenuButton Label="Logic Gates" ToolTip="Gate diagrams">
+                            <MenuItem Header="Insert Logic Gate Diagram..." Click="LogicGateDialog_Click"/>
+                            <MenuItem Header="Toggle IEC / US style" Click="MathCmd_Click" Tag="LogicDiagramIecToggle"/>
+                            <Separator/>
+                            <MenuItem Header="Inline: AND(A,B)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{AND(A,B)}"/>
+                            <MenuItem Header="Inline: OR(A,B)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{OR(A,B)}"/>
+                            <MenuItem Header="Inline: XOR(A,B)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{XOR(A,B)}"/>
+                            <MenuItem Header="Inline: XNOR(A,B)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{XNOR(A,B)}"/>
+                            <MenuItem Header="Inline: NAND(A,B)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{NAND(A,B)}"/>
+                            <MenuItem Header="Inline: NOR(A,B)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{NOR(A,B)}"/>
+                            <MenuItem Header="Inline: NOT(A)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{NOT(A)}"/>
+                            <MenuItem Header="Inline: BUF(A)" Click="MathTemplate_Click" Tag="\logicdiagram[distinctive]{BUF(A)}"/>
+                        </local:MenuButton>
                     </StackPanel>
                 </RibbonGroup>
 

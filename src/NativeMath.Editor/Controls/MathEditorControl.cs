@@ -46,6 +46,7 @@ namespace NativeMath.Editor.Controls
         DisplayToggle, InsertLineBreak,
         Boxed, BoxedDouble, BoxedRounded, BoxedShade,
         AlignAtEquals, FractionStyleStackedAll, FractionStyleSkewedAll, FractionStyleLinearAll,
+        LogicDiagramIecToggle,
     }
 
     /// <summary>
@@ -408,6 +409,7 @@ namespace NativeMath.Editor.Controls
                 case MathCommand.FractionStyleStackedAll: SetFractionStyleAll(FractionStyle.Stacked); break;
                 case MathCommand.FractionStyleSkewedAll: SetFractionStyleAll(FractionStyle.Skewed); break;
                 case MathCommand.FractionStyleLinearAll: SetFractionStyleAll(FractionStyle.Linear); break;
+                case MathCommand.LogicDiagramIecToggle: ToggleLogicDiagramStyle(); break;
             }
             PushLatex();
             Invalidate();
@@ -416,6 +418,34 @@ namespace NativeMath.Editor.Controls
         }
 
         private static BoxedAtom Box(string kind) => new() { Kind = kind };
+
+        /// <summary>Insert a logic gate diagram from a Boolean expression.</summary>
+        public void InsertLogicDiagram(string expression, string style = "distinctive")
+        {
+            if (IsReadOnly || string.IsNullOrWhiteSpace(expression)) return;
+            var d = new LogicDiagramAtom { Expression = expression.Trim(), DiagramStyle = style };
+            ReplaceTarget(d);
+            _slot = FindFirstPlaceholder(_root);
+            _textTarget = null;
+            PushLatex();
+            Invalidate();
+            FormulaChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Flip distinctive↔IEC style on the diagram under the caret.</summary>
+        public void ToggleLogicDiagramStyle()
+        {
+            if (IsReadOnly) return;
+            var d = CaretAtom as LogicDiagramAtom
+                ?? _root.SelfAndDescendants().OfType<LogicDiagramAtom>().FirstOrDefault();
+            if (d is not null)
+            {
+                d.DiagramStyle = d.DiagramStyle == "iec" ? "distinctive" : "iec";
+                PushLatex();
+                Invalidate();
+                FormulaChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
 
         /// <summary>Align all '=' relations in the root sequence into one column
         /// by wrapping rows into an aligned array (best-effort for multi-line formulas).</summary>

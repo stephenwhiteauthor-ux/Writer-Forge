@@ -21,7 +21,7 @@ namespace NativeMath.Editor.Rendering
         /// coordinates) so hosts can paint caret/selection indicators.</summary>
         public IDictionary<MathAtom, Rect>? AtomBounds { get; set; }
 
-        private Typeface GetTypeface(MathAtom a, MathStyle style)
+        internal Typeface GetTypeface(MathAtom a, MathStyle style)
         {
             var kind = a is TextAtom t ? t.FontKind : "";
             var upright = kind is "upright" or "bb" or "cal" or "frak" or "sans" or "mono";
@@ -40,7 +40,7 @@ namespace NativeMath.Editor.Rendering
             return new Typeface(new FontFamily(family), fontStyle, weight, FontStretches.Normal);
         }
 
-        private FormattedText Ft(string text, MathAtom a, MathStyle style, double size, Brush? brush = null)
+        internal FormattedText Ft(string text, MathAtom a, MathStyle style, double size, Brush? brush = null)
         {
             var typeface = GetTypeface(a, style);
             return new FormattedText(
@@ -80,6 +80,8 @@ namespace NativeMath.Editor.Rendering
                     var bb = MeasureSequence(b.Branch(BoxedAtom.BodyB), style);
                     var pad = FontSize * 0.18;
                     return new Size(bb.Width + pad * 2 + 2, bb.Height + pad * 2 + 2);
+                case LogicDiagramAtom ld:
+                    return LogicGateRenderer.Measure(ld, this);
                 default:
                     return MeasureSequence(atom.Branches.Values.SelectMany(b => b), style);
             }
@@ -254,6 +256,10 @@ namespace NativeMath.Editor.Rendering
                     break;
                 case BoxedAtom b:
                     DrawBoxed(dc, b, x, y, style);
+                    break;
+                case LogicDiagramAtom ld:
+                    var lsz = Measure(ld, style);
+                    LogicGateRenderer.Draw(dc, ld, new Rect(x, y, lsz.Width, lsz.Height), this);
                     break;
                 default:
                     DrawSequence(dc, atom.Branches.Values.SelectMany(b => b), x, y, style);

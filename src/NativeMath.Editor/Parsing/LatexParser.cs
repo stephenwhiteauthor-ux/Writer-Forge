@@ -563,6 +563,18 @@ namespace NativeMath.Editor.Parsing
                         us.AddRange(AccentAtom.LabelB, ReadGroup());
                         us.AddRange(AccentAtom.BodyB, ReadGroup());
                         return us;
+                    case @"\logicdiagram":
+                    case @"\logic":
+                        var ld = new LogicDiagramAtom();
+                        if (Consume('['))
+                        {
+                            var sb = new StringBuilder();
+                            while (!Eof && Peek != ']') sb.Append(Next());
+                            Consume(']');
+                            ld.DiagramStyle = sb.ToString().Trim();
+                        }
+                        ld.Expression = ReadRawGroup();
+                        return ld;
                     case @"\substack":
                         // \substack{a \\ b \\ c} → single-column array, no fences
                         var subRaw = ReadRawGroup();

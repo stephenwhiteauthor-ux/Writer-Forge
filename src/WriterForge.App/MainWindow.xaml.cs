@@ -1934,6 +1934,13 @@ public partial class MainWindow : RibbonWindow
         m.Focus();
     }
 
+    private void LogicGateDialog_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.LogicGateWindow { Owner = this };
+        if (win.ShowDialog() == true && win.ResultExpression is not null)
+            Editor.MathTarget().InsertLogicDiagram(win.ResultExpression, win.ResultStyle);
+    }
+
     private void MathNewTemplate_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not MenuItem { Tag: string latex }) return;
