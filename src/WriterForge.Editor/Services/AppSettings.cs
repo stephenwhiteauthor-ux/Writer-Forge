@@ -32,6 +32,13 @@ namespace WriterForge.Editor.Services
         /// <summary>Saved equation gallery (LaTeX snippets), app-wide.</summary>
         public List<string> SavedEquations { get; set; } = new();
 
+        // Equation preferences (Mathematics > Preferences).
+        /// <summary>unicode | ascii | latex | visual</summary>
+        public string DefaultMathSyntax { get; set; } = "unicode";
+        public bool MathAutoConvert { get; set; } = true;
+        public double MathFontSize { get; set; } = 18;
+        public string MathFontFamily { get; set; } = "Cambria Math";
+
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
 

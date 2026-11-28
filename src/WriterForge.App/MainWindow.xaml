@@ -718,7 +718,9 @@
                                 <MenuItem Header="Visual Click-Only" Click="MathSyntax_Click" Tag="visual"/>
                             </local:MenuButton>
                             <RibbonButton Label="Ink to Math" ToolTip="Handwriting recognition — coming soon" IsEnabled="False"/>
-                            <local:MenuButton Label="Preferences" ToolTip="Equation preferences — coming soon" IsEnabled="False"/>
+                            <local:MenuButton Label="Preferences" ToolTip="Equation preferences">
+                                <MenuItem Header="Equation Preferences..." Click="MathPrefs_Click"/>
+                            </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>

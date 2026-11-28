@@ -1,0 +1,45 @@
+<Window x:Class="WriterForge.Editor.Windows.MathPreferencesWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Equation Preferences" Width="400" Height="300"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="#FFF7F7F7">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="Defaults for new equations" FontWeight="SemiBold" Margin="0,0,0,10"/>
+        <StackPanel Grid.Row="1">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="Input syntax:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="SyntaxBox" Width="180">
+                    <ComboBoxItem Content="UnicodeMath (auto-convert)" Tag="unicode" IsSelected="True"/>
+                    <ComboBoxItem Content="AsciiMath" Tag="ascii"/>
+                    <ComboBoxItem Content="LaTeX" Tag="latex"/>
+                    <ComboBoxItem Content="Visual click-only" Tag="visual"/>
+                </ComboBox>
+            </StackPanel>
+            <CheckBox x:Name="AutoConvertCheck" Content="Math autocorrect (live word/symbol conversion, paren pairing)"
+                      IsChecked="True" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <TextBlock Text="Font family:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FontBox" Width="180" Text="Cambria Math"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Font size:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="SizeBox" Width="60" Text="18"/>
+            </StackPanel>
+        </StackPanel>
+        <TextBlock Grid.Row="3" Foreground="#FF888888" FontSize="11" TextWrapping="Wrap"
+                   Text="Changes apply to equations inserted after OK. Existing equations keep their own settings."/>
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Cancel" Width="90" Margin="0,0,8,0" Click="Cancel_Click"/>
+            <Button Content="OK" Width="90" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

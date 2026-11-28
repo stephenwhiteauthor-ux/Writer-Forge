@@ -2849,12 +2849,37 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Create a document equation control (preview rendering).</summary>
+        /// <summary>Equation defaults applied to newly inserted math controls.</summary>
+        public static NativeMath.Editor.Controls.MathSyntaxMode DefaultMathSyntax { get; set; }
+            = NativeMath.Editor.Controls.MathSyntaxMode.UnicodeMath;
+        public static bool DefaultMathAutoConvert { get; set; } = true;
+        public static double DefaultMathFontSize { get; set; } = 18;
+        public static string DefaultMathFontFamily { get; set; } = "Cambria Math";
+
+        /// <summary>Push persisted AppSettings math prefs into the static defaults.</summary>
+        public static void ApplyMathPreferences(AppSettings s)
+        {
+            DefaultMathSyntax = s.DefaultMathSyntax switch
+            {
+                "ascii" => NativeMath.Editor.Controls.MathSyntaxMode.AsciiMath,
+                "latex" => NativeMath.Editor.Controls.MathSyntaxMode.Latex,
+                "visual" => NativeMath.Editor.Controls.MathSyntaxMode.VisualOnly,
+                _ => NativeMath.Editor.Controls.MathSyntaxMode.UnicodeMath,
+            };
+            DefaultMathAutoConvert = s.MathAutoConvert;
+            DefaultMathFontSize = s.MathFontSize > 0 ? s.MathFontSize : 18;
+            DefaultMathFontFamily = string.IsNullOrWhiteSpace(s.MathFontFamily) ? "Cambria Math" : s.MathFontFamily;
+        }
+
         private static MathEditorControl CreateMathControl(bool display, bool numbered, int nextNumber = 0)
         {
             var m = new MathEditorControl
             {
                 DisplayMode = display ? NativeMath.Editor.Controls.MathDisplayMode.Display : NativeMath.Editor.Controls.MathDisplayMode.Inline,
-                MathFontSize = 18,
+                MathFontSize = DefaultMathFontSize,
+                MathFontFamily = DefaultMathFontFamily,
+                SyntaxMode = DefaultMathSyntax,
+                AutoConvert = DefaultMathAutoConvert,
             };
             if (numbered && display)
             {

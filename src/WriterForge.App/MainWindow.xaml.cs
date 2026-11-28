@@ -42,6 +42,7 @@ public partial class MainWindow : RibbonWindow
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         Editor.ActiveMathChanged += OnActiveMathChanged;
+        EditorControl.ApplyMathPreferences(_settings);
         PopulateStyleBox();
         PopulateSnippetMenu();
         BuildDesignMenus();
@@ -1935,6 +1936,20 @@ public partial class MainWindow : RibbonWindow
             FxInput.Text = _fxMath.ToLatex();
             _fxUpdating = false;
             e.Handled = true;
+        }
+    }
+
+    private void MathPrefs_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.MathPreferencesWindow(_settings) { Owner = this };
+        if (win.ShowDialog() == true)
+        {
+            _settings.DefaultMathSyntax = win.ResultSyntax;
+            _settings.MathAutoConvert = win.ResultAutoConvert;
+            _settings.MathFontFamily = win.ResultFontFamily;
+            _settings.MathFontSize = win.ResultFontSize;
+            _settings.Save();
+            EditorControl.ApplyMathPreferences(_settings);
         }
     }
 

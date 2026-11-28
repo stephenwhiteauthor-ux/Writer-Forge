@@ -223,6 +223,10 @@ namespace NativeMath.Editor.Controls
                 new PropertyMetadata(false));
         public bool IsReadOnly { get => (bool)GetValue(IsReadOnlyProperty); set => SetValue(IsReadOnlyProperty, value); }
 
+        /// <summary>Math autocorrect: live word/symbol auto-conversion and paren pairing.
+        /// When false, typed text stays literal (structural ^ _ / still work).</summary>
+        public bool AutoConvert { get; set; } = true;
+
         public static readonly DependencyProperty TintColorProperty =
             DependencyProperty.Register(nameof(TintColor), typeof(string), typeof(MathEditorControl),
                 new PropertyMetadata("", (d, _) => ((MathEditorControl)d).Invalidate()));
@@ -1070,20 +1074,22 @@ namespace NativeMath.Editor.Controls
                 case MathSyntaxMode.AsciiMath:
                     // live auto-convert: named functions/greek/large-ops and
                     // symbol pairs convert in place as soon as they complete
-                    if (c == '/') { TryConvertTail(); WrapCaretAtom(() => new FractionAtom { Style = FractionStyle.Stacked }, FractionAtom.Num, FractionAtom.Den); }
-                    else if (c == '^') { TryConvertTail(); if (!TryEnterCounterpartScript(ScriptsAtom.SupB)) WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Super }, ScriptsAtom.BaseB, ScriptsAtom.SupB); }
-                    else if (c == '_') { TryConvertTail(); if (!TryEnterCounterpartScript(ScriptsAtom.SubB)) WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Sub }, ScriptsAtom.BaseB, ScriptsAtom.SubB); }
+                    void MaybeConvert() { if (AutoConvert) TryConvertTail(); }
+                    if (c == '/') { MaybeConvert(); WrapCaretAtom(() => new FractionAtom { Style = FractionStyle.Stacked }, FractionAtom.Num, FractionAtom.Den); }
+                    else if (c == '^') { MaybeConvert(); if (!TryEnterCounterpartScript(ScriptsAtom.SupB)) WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Super }, ScriptsAtom.BaseB, ScriptsAtom.SupB); }
+                    else if (c == '_') { MaybeConvert(); if (!TryEnterCounterpartScript(ScriptsAtom.SubB)) WrapCaretAtom(() => new ScriptsAtom { Layout = ScriptLayout.Sub }, ScriptsAtom.BaseB, ScriptsAtom.SubB); }
                     else if (c is '(' or '[' or '{')
                     {
-                        TryConvertTail();
-                        AutoOpenParen(c);
+                        MaybeConvert();
+                        if (AutoConvert) AutoOpenParen(c); else AppendChar(c);
                     }
                     else if (c == ')')
                     {
-                        TryConvertTail();
+                        MaybeConvert();
                         // climb out of script/fraction branches, then close a delimiter
                         if (ScriptTerminators.Contains(c)) TryExitStructure();
-                        if (!AutoCloseParen()) { AppendChar(c); TryConvertTail(); }
+                        if (AutoConvert && AutoCloseParen()) { }
+                        else { AppendChar(c); MaybeConvert(); }
                     }
                     else
                     {
@@ -1093,13 +1099,13 @@ namespace NativeMath.Editor.Controls
                         {
                             if (c == ' ') break;
                             AppendChar(c);
-                            TryConvertTail();
+                            MaybeConvert();
                             break;
                         }
                         // a non-word char terminates any pending word — convert first
-                        if (!char.IsLetterOrDigit(c)) TryConvertTail();
+                        if (!char.IsLetterOrDigit(c)) MaybeConvert();
                         AppendChar(c);
-                        TryConvertTail();
+                        MaybeConvert();
                     }
                     break;
                 default:
