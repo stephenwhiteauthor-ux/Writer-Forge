@@ -96,6 +96,9 @@ namespace WriterForge.Editor.Documents
         /// <summary>Marked index entries (term + position).</summary>
         public List<IndexEntryRecord>? IndexEntries { get; set; }
 
+        /// <summary>Marked legal citations for the Table of Authorities.</summary>
+        public List<AuthorityRecord>? Authorities { get; set; }
+
         // ---------- Page-level features ----------
         /// <summary>Page number position: top-left|top-center|top-right|bottom-left|bottom-center|bottom-right (null = legacy footer).</summary>
         public string? PageNumberPosition { get; set; }
@@ -257,6 +260,21 @@ namespace WriterForge.Editor.Documents
     public sealed class IndexEntryRecord
     {
         public string Term { get; set; } = "";
+        public int ParagraphIndex { get; set; }
+        public int Offset { get; set; }
+    }
+
+    /// <summary>A marked legal citation (TA field equivalent) for Tables of Authorities.</summary>
+    public sealed class AuthorityRecord
+    {
+        /// <summary>Category heading in the TOA (Cases, Statutes, Secondary Sources…).</summary>
+        public string Category { get; set; } = "";
+        /// <summary>Full citation text shown in the TOA.</summary>
+        public string LongForm { get; set; } = "";
+        /// <summary>Short form used after first reference.</summary>
+        public string ShortForm { get; set; } = "";
+        /// <summary>The text marked at the citation site.</summary>
+        public string Citation { get; set; } = "";
         public int ParagraphIndex { get; set; }
         public int Offset { get; set; }
     }

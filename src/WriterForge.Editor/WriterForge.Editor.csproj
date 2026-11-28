@@ -23,4 +23,9 @@
     <ProjectReference Include="..\NativeMath.Editor\NativeMath.Editor.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Services\hyph-en-us.pat.txt" />
+    <EmbeddedResource Include="Services\hyph-en-us.hyp.txt" />
+  </ItemGroup>
+
 </Project>

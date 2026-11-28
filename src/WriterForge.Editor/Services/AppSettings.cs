@@ -39,6 +39,12 @@ namespace WriterForge.Editor.Services
         public double MathFontSize { get; set; } = 18;
         public string MathFontFamily { get; set; } = "Cambria Math";
 
+        /// <summary>Insert soft hyphens at Liang-algorithm break points throughout the document.</summary>
+        public bool AutoHyphenation { get; set; }
+
+        /// <summary>Keep all open windows scrolled to the same paragraph.</summary>
+        public bool SyncScrolling { get; set; }
+
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
 

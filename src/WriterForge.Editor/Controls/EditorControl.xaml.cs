@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Speech.Synthesis;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -306,6 +307,7 @@ namespace WriterForge.Editor.Controls
                 return; // formatting changed; SyncToolbar ran inside
             }
             SyncToolbar();
+            NotifyCaretParagraph();
         }
 
         // ---------- Status ----------
@@ -5936,6 +5938,481 @@ namespace WriterForge.Editor.Controls
             }
             InsertBlocksAtCaret(blocks);
             return entries.Count;
+        }
+
+        // ---------- Hyphenation ----------
+
+        /// <summary>
+        /// Toggle automatic hyphenation: inserts/removes U+00AD soft hyphens
+        /// at Liang-pattern break points inside every word of the document.
+        /// Returns the number of words modified.
+        /// </summary>
+        public int ApplyHyphenation(bool on)
+        {
+            var changed = 0;
+            foreach (var para in BlockTree.AllParagraphs(Document.Document))
+            {
+                foreach (var run in DocumentTextMap.EnumerateRuns(para.Inlines).ToList())
+                {
+                    var text = run.Text;
+                    if (string.IsNullOrEmpty(text)) continue;
+                    string updated;
+                    if (on)
+                    {
+                        updated = HyphenateText(text);
+                        if (updated == text) continue;
+                    }
+                    else
+                    {
+                        updated = HyphenationService.StripSoftHyphens(text);
+                        if (updated == text) continue;
+                    }
+                    run.Text = updated;
+                    changed++;
+                }
+            }
+            if (changed > 0) { SetDirty(true); SyncToolbar(); }
+            return changed;
+        }
+
+        /// <summary>Insert soft hyphens into every alphabetic token of a run's text.</summary>
+        private static string HyphenateText(string text)
+        {
+            // Strip existing soft hyphens first so re-runs are idempotent.
+            text = HyphenationService.StripSoftHyphens(text);
+            var sb = new StringBuilder(text.Length + 16);
+            var word = new StringBuilder();
+            void Flush()
+            {
+                if (word.Length == 0) return;
+                sb.Append(HyphenationService.WithSoftHyphens(word.ToString()));
+                word.Clear();
+            }
+            foreach (var ch in text)
+            {
+                if (char.IsLetter(ch)) word.Append(ch);
+                else { Flush(); sb.Append(ch); }
+            }
+            Flush();
+            return sb.ToString();
+        }
+
+        /// <summary>Preview hyphenation of a single word (for the Points dialog).</summary>
+        public static string HyphenatePreview(string word) => HyphenationService.HyphenatedPreview(word);
+
+        /// <summary>The word at the caret (letters only), or null.</summary>
+        public string? WordAtCaret()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null) return null;
+            var runs = DocumentTextMap.EnumerateRuns(para.Inlines).ToList();
+            // build paragraph text + caret offset
+            var sb = new StringBuilder();
+            var offsets = new List<(int Start, int Len)>();
+            foreach (var r in runs) { offsets.Add((sb.Length, r.Text.Length)); sb.Append(r.Text); }
+            var caretOff = para.ContentStart.GetOffsetToPosition(
+                Document.CaretPosition.GetInsertionPosition(LogicalDirection.Forward));
+            if (caretOff < 0) return null;
+            var text = sb.ToString();
+            var i = Math.Min(caretOff, text.Length);
+            var start = i; while (start > 0 && char.IsLetter(text[start - 1])) start--;
+            var end = i; while (end < text.Length && char.IsLetter(text[end])) end++;
+            return start < end ? text[start..end] : null;
+        }
+
+        // ---------- Table of Authorities ----------
+
+        /// <summary>Mark the selection (or word at caret) as a legal citation.</summary>
+        public bool MarkAuthorityCitation(string category, string longForm, string? shortForm = null)
+        {
+            var sel = Document.Selection;
+            string cite;
+            int paraIndex, offset;
+            var paragraphs = BlockTree.AllParagraphs(Document.Document).ToList();
+            if (!sel.IsEmpty)
+            {
+                cite = new TextRange(sel.Start, sel.End).Text.Trim();
+                var para = sel.Start.Paragraph;
+                paraIndex = paragraphs.IndexOf(para);
+                offset = para is null ? 0 : para.ContentStart.GetOffsetToPosition(sel.Start);
+            }
+            else
+            {
+                cite = WordAtCaret() ?? "";
+                if (cite.Length == 0) return false;
+                var para = Document.CaretPosition.Paragraph;
+                paraIndex = paragraphs.IndexOf(para);
+                offset = para is null ? 0 : para.ContentStart.GetOffsetToPosition(Document.CaretPosition);
+            }
+            if (paraIndex < 0 || cite.Length == 0) return false;
+
+            Metadata.Authorities ??= new List<AuthorityRecord>();
+            Metadata.Authorities.Add(new AuthorityRecord
+            {
+                Category = category,
+                LongForm = longForm,
+                ShortForm = shortForm ?? longForm,
+                Citation = cite,
+                ParagraphIndex = paraIndex,
+                Offset = offset,
+            });
+            SetDirty(true);
+            return true;
+        }
+
+        /// <summary>Compile the Table of Authorities at the caret.</summary>
+        public int InsertTableOfAuthorities()
+        {
+            var entries = Metadata.Authorities;
+            if (entries is null || entries.Count == 0) return 0;
+            var pageMap = BuildPageMap();
+            var paragraphs = BlockTree.AllParagraphs(Document.Document).ToList();
+
+            var blocks = new List<Block>
+            {
+                new Paragraph(new Run("Table of Authorities") { FontSize = 16, FontWeight = FontWeights.Bold }),
+            };
+            foreach (var cat in entries.Select(e => e.Category).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(c => c))
+            {
+                blocks.Add(new Paragraph(new Run(cat) { FontWeight = FontWeights.Bold })
+                {
+                    Margin = new Thickness(0, 8, 0, 2),
+                });
+                foreach (var e in entries.Where(x => x.Category.Equals(cat, StringComparison.OrdinalIgnoreCase))
+                             .OrderBy(x => x.LongForm, StringComparer.OrdinalIgnoreCase))
+                {
+                    var para = new Paragraph { Margin = new Thickness(0, 2, 0, 2) };
+                    var pg = e.ParagraphIndex >= 0 && e.ParagraphIndex < paragraphs.Count
+                        && pageMap.TryGetValue(paragraphs[e.ParagraphIndex], out var p) ? p : 0;
+                    AddLeaderPage(para, e.LongForm, pg > 0 ? pg.ToString() : "", 0, TocContentWidth());
+                    blocks.Add(para);
+                }
+            }
+            InsertBlocksAtCaret(blocks);
+            return entries.Count;
+        }
+
+        // ---------- Caret paragraph tracking (scroll sync) ----------
+
+        /// <summary>Raised when the caret moves to a different paragraph.</summary>
+        public event EventHandler<int>? CaretParagraphChanged;
+
+        private int _lastCaretPara = -1;
+
+        private void NotifyCaretParagraph()
+        {
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var idx = Document.CaretPosition.Paragraph is { } p ? paras.IndexOf(p) : -1;
+            if (idx == _lastCaretPara) return;
+            _lastCaretPara = idx;
+            CaretParagraphChanged?.Invoke(this, idx);
+        }
+
+        /// <summary>Index of the paragraph containing the caret.</summary>
+        public int CaretParagraphIndex
+        {
+            get
+            {
+                var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+                return Document.CaretPosition.Paragraph is { } p ? paras.IndexOf(p) : -1;
+            }
+        }
+
+        /// <summary>Move the caret into the nth paragraph and scroll it into view.</summary>
+        public void ScrollToParagraph(int index)
+        {
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            if (index < 0 || index >= paras.Count) return;
+            Document.CaretPosition = paras[index].ContentStart;
+            paras[index].BringIntoView();
+        }
+
+        // ---------- Effects on WordArt / images ----------
+
+        /// <summary>
+        /// Apply an effect (none|shadow|glow|reflection) to the WordArt TextBlock
+        /// or Image hosted in the InlineUIContainer at the caret.
+        /// </summary>
+        public bool ApplyCaretEffect(string kind)
+        {
+            var el = CaretInlineElement();
+            if (el is null) return false;
+
+            // unwrap Border/Grid wrappers used by controls — find TextBlock or Image
+            FrameworkElement? target = el;
+            if (el is Decorator d && d.Child is FrameworkElement dc) target = dc;
+            if (target is Panel pan && pan.Children.Count > 0 && pan.Children[0] is FrameworkElement first)
+                target = first;
+            if (target is not TextBlock && target is not Image) return false;
+
+            target.Effect = kind switch
+            {
+                "shadow" => new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.Black, Opacity = 0.45, BlurRadius = 7, ShadowDepth = 3,
+                    Direction = 315,
+                },
+                "glow" => new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.Gold, Opacity = 0.9, BlurRadius = 12, ShadowDepth = 0,
+                },
+                "reflection" => new System.Windows.Media.Effects.DropShadowEffect
+                {
+                    Color = Colors.SlateGray, Opacity = 0.3, BlurRadius = 10, ShadowDepth = 0,
+                },
+                _ => null,
+            };
+            SetDirty(true);
+            return true;
+        }
+
+        // ---------- Arrange: image position / wrap / align ----------
+
+        /// <summary>The InlineUIContainer holding an Image at the caret's paragraph.</summary>
+        private (Paragraph Para, InlineUIContainer Container, Image Image)? CaretImage()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null) return null;
+            var caretOff = para.ContentStart.GetOffsetToPosition(
+                Document.CaretPosition.GetInsertionPosition(LogicalDirection.Forward));
+            foreach (Inline inline in para.Inlines)
+            {
+                if (inline is not InlineUIContainer c) continue;
+                var img = FindDescendant<Image>(c.Child as DependencyObject);
+                if (img is null) continue;
+                var start = para.ContentStart.GetOffsetToPosition(inline.ContentStart);
+                var end = para.ContentStart.GetOffsetToPosition(inline.ContentEnd);
+                if (start >= 0 && caretOff >= start && caretOff <= end)
+                    return (para, c, img);
+            }
+            return null;
+        }
+
+        private static T? FindDescendant<T>(DependencyObject? d) where T : DependencyObject
+        {
+            if (d is null) return null;
+            if (d is T t) return t;
+            for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
+            {
+                var r = FindDescendant<T>(System.Windows.Media.VisualTreeHelper.GetChild(d, i));
+                if (r is not null) return r;
+            }
+            return null;
+        }
+
+        private static FrameworkElement? VisualChild(FrameworkElement? el) =>
+            el switch
+            {
+                Decorator dec => dec.Child as FrameworkElement,
+                Panel p when p.Children.Count > 0 => p.Children[0] as FrameworkElement,
+                ContentControl cc => cc.Content as FrameworkElement,
+                _ => null,
+            };
+
+        /// <summary>
+        /// Ensure the caret image lives in its own block-level paragraph.
+        /// Splits the host paragraph when the image shares it with text.
+        /// Returns the BlockUIContainer, or null when no image is at the caret.
+        /// </summary>
+        public BlockUIContainer? EnsureImageOwnBlock()
+        {
+            var found = CaretImage();
+            if (found is not { } f) return null;
+            var (para, container, image) = f;
+
+            // already alone in its paragraph and paragraph is top-level?
+            var onlyInline = para.Inlines.All(i => i == container || (i is Run r && string.IsNullOrWhiteSpace(r.Text)));
+            var (coll, list) = SiblingSnapshot(para);
+            var idx = list.IndexOf(para);
+
+            if (idx < 0) return null;
+            if (onlyInline)
+            {
+                var block = new BlockUIContainer(MakeImageBlock(image));
+                list[idx] = block;
+                WriteSiblings(coll, list);
+                NoteStructureChanged();
+                return block;
+            }
+
+            // split: text before stays, image becomes own block, rest in new para
+            var after = new Paragraph { Margin = para.Margin };
+            var seen = false;
+            foreach (Inline inline in para.Inlines.ToList())
+            {
+                if (inline == container) { seen = true; continue; }
+                if (seen) { para.Inlines.Remove(inline); after.Inlines.Add(inline); }
+            }
+            para.Inlines.Remove(container);
+            var block2 = new BlockUIContainer(MakeImageBlock(image));
+            list.InsertRange(idx + 1, new Block[] { block2, after });
+            WriteSiblings(coll, list);
+            NoteStructureChanged();
+            return block2;
+        }
+
+        /// <summary>The BlockCollection containing a block (top-level or inside a cell/section).</summary>
+        private BlockCollection SiblingBlocks(Block block) => block.Parent switch
+        {
+            TableCell tc => tc.Blocks,
+            Section s => s.Blocks,
+            _ => Document.Document.Blocks,
+        };
+
+        /// <summary>Materialize the sibling collection as a List for index-based edits.</summary>
+        private (BlockCollection Coll, List<Block> List) SiblingSnapshot(Block block)
+        {
+            var coll = SiblingBlocks(block);
+            return (coll, coll.Cast<Block>().ToList());
+        }
+
+        /// <summary>Write a manipulated sibling list back into its collection.</summary>
+        private static void WriteSiblings(BlockCollection coll, List<Block> list)
+        {
+            ((System.Collections.IList)coll).Clear();
+            foreach (var b in list) coll.Add(b);
+        }
+
+        /// <summary>Border-wrapped image honoring horizontal alignment, for block use.</summary>
+        private static FrameworkElement MakeImageBlock(Image image, HorizontalAlignment align = HorizontalAlignment.Left)
+        {
+            image.HorizontalAlignment = align;
+            return new Border
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Child = image,
+            };
+        }
+
+        /// <summary>Align the caret image (requires/produces block layout).</summary>
+        public bool AlignCaretImage(string align)
+        {
+            var block = EnsureImageOwnBlock();
+            if (block is null) return false;
+            var border = block.Child as Border;
+            var img = border?.Child as Image ?? FindDescendant<Image>(block.Child as DependencyObject);
+            if (img is null) return false;
+            img.HorizontalAlignment = align switch
+            {
+                "center" => HorizontalAlignment.Center,
+                "right" => HorizontalAlignment.Right,
+                _ => HorizontalAlignment.Left,
+            };
+            NoteStructureChanged();
+            return true;
+        }
+
+        /// <summary>
+        /// Position: "inline" unwraps a block image back into the flow;
+        /// "topbottom" ensures the image sits alone in its own paragraph.
+        /// </summary>
+        public bool SetImagePosition(string mode)
+        {
+            var found = CaretImage();
+            if (found is null)
+            {
+                // maybe caret is inside a BlockUIContainer image already — check blocks
+                var para = Document.CaretPosition.Paragraph;
+                if (para is null) return false;
+            }
+            if (mode == "inline") return UnwrapImageBlock();
+            return EnsureImageOwnBlock() is not null;
+        }
+
+        /// <summary>Convert a lone BlockUIContainer image back to an inline image.</summary>
+        private bool UnwrapImageBlock()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null) return false;
+            var (coll, list) = SiblingSnapshot(para);
+            // find a BlockUIContainer holding an image
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] is not BlockUIContainer buc) continue;
+                var img = FindDescendant<Image>(buc.Child as DependencyObject);
+                if (img is null) continue;
+                var newPara = new Paragraph(new InlineUIContainer(img));
+                list[i] = newPara;
+                WriteSiblings(coll, list);
+                NoteStructureChanged();
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Wrap Text: "inline" leaves flow; "topbottom" own paragraph;
+        /// "left"/"right" wraps in a borderless 2-column table (image cell +
+        /// text cell holding the following paragraphs).
+        /// </summary>
+        public bool SetImageWrap(string mode)
+        {
+            if (mode == "inline") return SetImagePosition("inline");
+            if (mode == "topbottom") return EnsureImageOwnBlock() is not null;
+            if (mode is not ("left" or "right")) return false;
+
+            var block = EnsureImageOwnBlock();
+            if (block is null) return false;
+            var (coll, list) = SiblingSnapshot(block);
+            var idx = list.IndexOf(block);
+            if (idx < 0) return false;
+
+            // gather following Paragraph siblings into the text cell
+            var textCell = new TableCell { BorderThickness = new Thickness(0) };
+            var j = idx + 1;
+            var moved = new List<Block>();
+            while (j < list.Count && list[j] is Paragraph)
+            {
+                moved.Add(list[j]);
+                j++;
+            }
+            foreach (var p in moved) { textCell.Blocks.Add(p); list.Remove(p); }
+
+            var imgCell = new TableCell { BorderThickness = new Thickness(0) };
+            imgCell.Blocks.Add(block);
+
+            var row = new TableRow();
+            if (mode == "left") { row.Cells.Add(imgCell); row.Cells.Add(textCell); }
+            else { row.Cells.Add(textCell); row.Cells.Add(imgCell); }
+
+            var imgW = 240.0;
+            var img = FindDescendant<Image>(block.Child as DependencyObject);
+            if (img?.Source is BitmapSource bs && !double.IsNaN(bs.Width) && bs.Width > 0)
+                imgW = Math.Min(bs.Width, 480);
+
+            var table = new Table
+            {
+                CellSpacing = 0,
+                BorderThickness = new Thickness(0),
+            };
+            table.Columns.Add(new TableColumn { Width = new GridLength(imgW) });
+            table.Columns.Add(new TableColumn { Width = new GridLength(1, GridUnitType.Star) });
+            var group = new TableRowGroup();
+            group.Rows.Add(row);
+            table.RowGroups.Add(group);
+
+            list[idx] = table;
+            WriteSiblings(coll, list);
+            NoteStructureChanged();
+            return true;
+        }
+
+        /// <summary>The FrameworkElement inside the InlineUIContainer at the caret.</summary>
+        private FrameworkElement? CaretInlineElement()
+        {
+            var para = Document.CaretPosition.Paragraph;
+            if (para is null) return null;
+            var caretOff = para.ContentStart.GetOffsetToPosition(
+                Document.CaretPosition.GetInsertionPosition(LogicalDirection.Forward));
+            foreach (Inline inline in para.Inlines)
+            {
+                if (inline is not InlineUIContainer c) continue;
+                var start = para.ContentStart.GetOffsetToPosition(inline.ContentStart);
+                var end = para.ContentStart.GetOffsetToPosition(inline.ContentEnd);
+                if (start >= 0 && caretOff >= start && caretOff <= end)
+                    return c.Child as FrameworkElement;
+            }
+            return null;
         }
 
         // ---------- Paragraph styles ----------

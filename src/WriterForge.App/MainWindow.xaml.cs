@@ -43,6 +43,8 @@ public partial class MainWindow : RibbonWindow
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         Editor.ActiveMathChanged += OnActiveMathChanged;
         EditorControl.ApplyMathPreferences(_settings);
+        _syncScrolling = _settings.SyncScrolling;
+        WireSyncScroll();
         PopulateStyleBox();
         PopulateSnippetMenu();
         BuildDesignMenus();
@@ -1951,6 +1953,196 @@ public partial class MainWindow : RibbonWindow
             _settings.Save();
             EditorControl.ApplyMathPreferences(_settings);
         }
+    }
+
+    // ---------- research / effects / TOA / hyphenation ----------
+
+    private void SearchWeb_Click(object sender, RoutedEventArgs e)
+    {
+        var q = Editor.GetSelectionPlainText().Trim();
+        string? text = q.Length > 0 ? q : null;
+        if (text is null)
+        {
+            var dlg = new WriterForge.Editor.Windows.TextInputWindow("Web Search", "Search for:") { Owner = this };
+            if (dlg.ShowDialog() == true) text = dlg.Value;
+        }
+        if (string.IsNullOrWhiteSpace(text)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://www.google.com/search?q=" + Uri.EscapeDataString(text),
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Could not open the browser: " + ex.Message, "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void SearchWebPrompt_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new WriterForge.Editor.Windows.TextInputWindow("Web Search", "Search for:") { Owner = this };
+        if (dlg.ShowDialog() != true || string.IsNullOrWhiteSpace(dlg.Value)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = "https://www.google.com/search?q=" + Uri.EscapeDataString(dlg.Value),
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Could not open the browser: " + ex.Message, "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private void Effect_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as MenuItem)?.Tag as string ?? "none";
+        if (!Editor.ApplyCaretEffect(tag))
+            MessageBox.Show("Place the caret on a WordArt or picture first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void MarkCitation_Click(object sender, RoutedEventArgs e)
+    {
+        var marked = Editor.GetSelectionPlainText().Trim();
+        var win = new WriterForge.Editor.Windows.MarkCitationWindow(marked) { Owner = this };
+        if (win.ShowDialog() == true)
+        {
+            if (!Editor.MarkAuthorityCitation(win.ResultCategory, win.ResultLongForm, win.ResultShortForm))
+                MessageBox.Show("Could not mark the citation — select text or place the caret on a word.",
+                    "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void InsertTOA_Click(object sender, RoutedEventArgs e)
+    {
+        var n = Editor.InsertTableOfAuthorities();
+        if (n == 0)
+            MessageBox.Show("No citations marked. Use Mark Citation first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void HyphenationAuto_Click(object sender, RoutedEventArgs e)
+    {
+        var on = (sender as MenuItem)?.IsChecked == true;
+        var n = Editor.ApplyHyphenation(on);
+        _settings.AutoHyphenation = on;
+        _settings.Save();
+        if (n > 0)
+            MessageBox.Show($"Hyphenation {(on ? "enabled" : "disabled")} — {n} text runs updated.",
+                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void HyphenationPoints_Click(object sender, RoutedEventArgs e)
+    {
+        var word = Editor.WordAtCaret();        if (string.IsNullOrEmpty(word))
+        {
+            MessageBox.Show("Place the caret on a word first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var preview = EditorControl.HyphenatePreview(word);
+        MessageBox.Show($"{word}\n\n{preview}", "Hyphenation points", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void MacroSettings_Click(object sender, RoutedEventArgs e)
+    {
+        new SettingsWindow(_settings) { Owner = this }.ShowDialog();
+        EditorControl.ApplyMathPreferences(_settings);
+    }
+
+    // ---------- Arrange: images ----------
+
+    private void ImagePosition_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as MenuItem)?.Tag as string ?? "inline";
+        if (!Editor.SetImagePosition(tag))
+            MessageBox.Show("Place the caret on an image first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void ImageWrap_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as MenuItem)?.Tag as string ?? "inline";
+        if (!Editor.SetImageWrap(tag))
+            MessageBox.Show("Place the caret on an image first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void ImageAlign_Click(object sender, RoutedEventArgs e)
+    {
+        var tag = (sender as MenuItem)?.Tag as string ?? "left";
+        if (!Editor.AlignCaretImage(tag))
+            MessageBox.Show("Place the caret on an image first.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    // ---------- View: windows ----------
+
+    private void Split_Click(object sender, RoutedEventArgs e) => SideBySide_Click(sender, e);
+
+    private void SideBySide_Click(object sender, RoutedEventArgs e)
+    {
+        var w = new MainWindow();
+        w.LoadInitialDocument(_filePath);
+        w.Show();
+        // tile the two most-recent windows side by side
+        var wins = Application.Current.Windows.OfType<MainWindow>().ToList();
+        if (wins.Count >= 2)
+        {
+            var a = wins[^2]; var b = wins[^1];
+            var half = (SystemParameters.WorkArea.Width - 20) / 2;
+            foreach (var (win, left) in new[] { (a, 10.0), (b, 10 + half) })
+            {
+                win.WindowStartupLocation = WindowStartupLocation.Manual;
+                win.Left = left; win.Top = 10;
+                win.Width = half; win.Height = SystemParameters.WorkArea.Height - 20;
+            }
+        }
+        w.Activate();
+    }
+
+    private bool _syncScrolling;
+    private bool _syncScrollSuspended;
+
+    private void SyncScroll_Click(object sender, RoutedEventArgs e)
+    {
+        _syncScrolling = (sender as MenuItem)?.IsChecked == true;
+        _settings.SyncScrolling = _syncScrolling;
+        _settings.Save();
+        WireSyncScroll();
+    }
+
+    private void WireSyncScroll()
+    {
+        // each window syncs its caret paragraph to all others when enabled
+        Editor.CaretParagraphChanged -= OnCaretPara;
+        if (_syncScrolling) Editor.CaretParagraphChanged += OnCaretPara;
+    }
+
+    private void OnCaretPara(object? sender, int paraIndex)
+    {
+        if (!_syncScrolling || _syncScrollSuspended || paraIndex < 0) return;
+        foreach (var w in Application.Current.Windows.OfType<MainWindow>())
+        {
+            if (ReferenceEquals(w, this) || !w._syncScrolling) continue;
+            w._syncScrollSuspended = true;
+            try { w.Editor.ScrollToParagraph(paraIndex); }
+            finally { w._syncScrollSuspended = false; }
+        }
+    }
+
+    private void ResetWindowPos_Click(object sender, RoutedEventArgs e)
+    {
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        WindowState = WindowState.Normal;
     }
 
     private void FxBarToggle_Click(object sender, RoutedEventArgs e)
