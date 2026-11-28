@@ -710,7 +710,7 @@
                                           Click="MathPasteFormula_Click"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
-                            <local:MenuButton x:Name="FxBarToggle" Label="Formula Bar" ToolTip="Show/hide the docked fx formula bar" IsChecked="True" Click="FxBarToggle_Click"/>
+                            <RibbonToggleButton x:Name="FxBarToggle" Label="fx" ToolTip="Show/hide the docked fx formula bar" IsChecked="True" Click="FxBarToggle_Click"/>
                             <local:MenuButton Label="Input Syntax" ToolTip="Math input syntax">
                                 <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"/>
                                 <MenuItem Header="AsciiMath (Zero-Backslash)" Click="MathSyntax_Click" Tag="ascii"/>
