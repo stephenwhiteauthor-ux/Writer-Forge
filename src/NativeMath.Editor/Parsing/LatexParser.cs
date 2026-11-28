@@ -134,7 +134,8 @@ namespace NativeMath.Editor.Parsing
                 return false;
             }
 
-            /// <summary>Read a {…} group (or single token) as a list of atoms.</summary>
+            /// <summary>Read a {…} group, or a single token when unbraced
+            /// (TeX semantics: \frac12 → num=1, den=2; x_1+y → subscript is just 1).</summary>
             public List<MathAtom> ReadGroup()
             {
                 SkipSpace();
@@ -144,7 +145,8 @@ namespace NativeMath.Editor.Parsing
                     Consume('}');
                     return atoms;
                 }
-                return ParseSequence(stopAtSpace: true);
+                var single = ParseAtom();
+                return single is null ? new List<MathAtom>() : new List<MathAtom> { single };
             }
 
             /// <summary>Parse atoms until end, a stop string, or EOF.</summary>
@@ -153,7 +155,12 @@ namespace NativeMath.Editor.Parsing
                 var atoms = new List<MathAtom>();
                 while (!Eof)
                 {
-                    if (stopAt is not null && Consume(stopAt)) break;
+                    if (stopAt is not null)
+                    {
+                        // command stops must not match a longer command name
+                        // (\right must not match \rightarrow)
+                        if (stopAt == @"\right" ? MatchCommandBoundary(@"\right") : Consume(stopAt)) break;
+                    }
                     if (stopAtSpace && char.IsWhiteSpace(Peek)) break;
                     var atom = ParseAtom();
                     if (atom is null) break;
@@ -161,6 +168,30 @@ namespace NativeMath.Editor.Parsing
                 }
                 return atoms;
             }
+
+            /// <summary>True when the input at the cursor is exactly this command
+            /// (not a prefix of a longer one like \rightarrow).</summary>
+            private bool MatchCommandBoundary(string cmd)
+            {
+                SkipSpace();
+                if (_i + cmd.Length > _s.Length) return false;
+                if (string.CompareOrdinal(_s, _i, cmd, 0, cmd.Length) != 0) return false;
+                var after = _i + cmd.Length;
+                return after >= _s.Length || !char.IsLetter(_s[after]);
+            }
+
+            private bool ConsumeCommand(string cmd)
+            {
+                SkipSpace();
+                if (!MatchCommandBoundary(cmd)) return false;
+                _i += cmd.Length;
+                return true;
+            }
+
+            private bool AtRowSep() =>
+                _i + 1 < _s.Length && _s[_i] == '\\' && _s[_i + 1] == '\\';
+
+            private bool AtEnvEnd() => MatchCommandBoundary(@"\end");
 
             /// <summary>Attach trailing ^{…} / _{…} to the preceding atom as a ScriptsAtom.</summary>
             private MathAtom WrapScripts(MathAtom inner)
@@ -205,7 +236,7 @@ namespace NativeMath.Editor.Parsing
                 _i++;
                 var sb = new StringBuilder();
                 sb.Append(c);
-                while (!Eof && !char.IsWhiteSpace(Peek) && Peek is not ('\\' or '{' or '}' or '^' or '_' or '&'))
+                while (!Eof && !char.IsWhiteSpace(Peek) && Peek is not ('\\' or '{' or '}' or '^' or '_' or '&' or ']'))
                     sb.Append(Next());
                 var text = sb.ToString();
                 return ClassifyText(text);
@@ -242,8 +273,10 @@ namespace NativeMath.Editor.Parsing
                 // symbol?
                 if (Symbols.TryGetValue(cmd, out var sym))
                 {
-                    // big operators get scripts attached naturally later
-                    return new TextAtom(sym, IsOperator(sym) ? "upright" : "italic");
+                    // non-letter symbols and named operators render upright;
+                    // letter symbols (α, β…) stay italic like variables
+                    var kind = sym.All(ch => !char.IsLetter(ch)) || IsOperator(sym) ? "upright" : "italic";
+                    return new TextAtom(sym, kind);
                 }
 
                 switch (cmd)
@@ -270,7 +303,7 @@ namespace NativeMath.Editor.Parsing
                     case @"\left":
                         var ldelim = ReadDelimiter();
                         var leftBody = ParseSequence(@"\right");
-                        Consume(@"\right");
+                        ConsumeCommand(@"\right");
                         var rdelim = ReadDelimiter();
                         var del = new DelimiterAtom { Left = ldelim, Right = rdelim };
                         del.AddRange(DelimiterAtom.BodyB, leftBody);
@@ -324,6 +357,9 @@ namespace NativeMath.Editor.Parsing
                         return ParseCommand(); // sizing commands are visual-only; parse inner
                     case @"\displaystyle": case @"\textstyle": case @"\scriptstyle":
                         return ParseSequence("}").Count > 0 ? Wrap(ParseSequence("}")) : new TextAtom("");
+                    case @"\placeholder":
+                        ReadGroup(); // optional hint text
+                        return new PlaceholderAtom();
                     case @"\quad": return new TextAtom("  ", "upright");
                     case @"\qquad": return new TextAtom("    ", "upright");
                     case @"\pmod":
@@ -366,6 +402,25 @@ namespace NativeMath.Editor.Parsing
             {
                 SkipSpace();
                 if (Eof) return ".";
+                if (Peek == '\\')
+                {
+                    // escaped delimiter: \{ \} \| \langle \lfloor …
+                    _i++;
+                    var name = new StringBuilder();
+                    while (!Eof && char.IsLetter(Peek)) name.Append(Next());
+                    if (name.Length == 0 && !Eof) name.Append(Next());
+                    return ("\\" + name) switch
+                    {
+                        @"\{" or @"\lbrace" => "{",
+                        @"\}" or @"\rbrace" => "}",
+                        @"\|" or @"\Vert" => "‖",
+                        @"\vert" => "|",
+                        @"\langle" => "⟨", @"\rangle" => "⟩",
+                        @"\lfloor" => "⌊", @"\rfloor" => "⌋",
+                        @"\lceil" => "⌈", @"\rceil" => "⌉",
+                        _ => ".",
+                    };
+                }
                 var c = Next();
                 return c switch
                 {
@@ -408,45 +463,41 @@ namespace NativeMath.Editor.Parsing
 
             private MathAtom ParseArrayBody(string env, ArrayAtom array)
             {
-                // Parse until \end{...}: rows split on \\, cells on &.
+                // Rows split on \\, cells on &. Separators are only PEEKED inside
+                // the cell loop — consuming them there loses the column/row count.
                 var row = 0; var col = 0;
                 while (!Eof)
                 {
                     SkipSpace();
-                    if (Consume(@"\end")) { ReadGroupName(); break; }
-                    // row separator \\ (two chars: backslash backslash) — in source it's "\\"
-                    if (_i + 1 < _s.Length && _s[_i] == '\\' && _s[_i + 1] == '\\')
-                    { _i += 2; row++; col = 0; continue; }
+                    if (AtEnvEnd()) { ConsumeCommand(@"\end"); ReadGroupName(); break; }
+                    if (AtRowSep()) { _i += 2; row++; col = 0; continue; }
                     if (Consume('&')) { col++; continue; }
 
                     var cell = new List<MathAtom>();
                     while (!Eof)
                     {
                         SkipSpace();
-                        if (Consume('&')) break;
-                        if (_i + 1 < _s.Length && _s[_i] == '\\' && _s[_i + 1] == '\\') break;
-                        if (Consume(@"\end")) break;
+                        if (Peek == '&' || AtRowSep() || AtEnvEnd()) break;
                         var atom = ParseAtom();
-                        if (atom is null) break;
-                        cell.Add(atom);
+                        if (atom is null) { if (!Eof) _i++; continue; } // skip stray ^ _
+                        cell.Add(WrapScripts(atom));
                     }
-                    if (cell.Count > 0 || col > 0)
+                    if (cell.Count > 0 || col > 0 || row > 0)
                     {
                         array.EnsureCell(row, col);
-                        // wrap multi-atom cells in a list atom
                         if (cell.Count == 1) array.Cells[row][col].Add(cell[0]);
-                        else
+                        else if (cell.Count > 1)
                         {
                             var l = new MathListAtom();
                             l.AddRange(MathListAtom.Body, cell);
                             array.Cells[row][col].Add(l);
                         }
                     }
-                    // consume the & or \\ we stopped at
+                    // consume the separator we stopped at
                     if (Consume('&')) { col++; continue; }
-                    if (_i + 1 < _s.Length && _s[_i] == '\\' && _s[_i + 1] == '\\')
-                    { _i += 2; row++; col = 0; continue; }
-                    if (Consume(@"\end")) { ReadGroupName(); break; }
+                    if (AtRowSep()) { _i += 2; row++; col = 0; continue; }
+                    if (AtEnvEnd()) { ConsumeCommand(@"\end"); ReadGroupName(); break; }
+                    if (Eof) break;
                 }
                 return array;
             }

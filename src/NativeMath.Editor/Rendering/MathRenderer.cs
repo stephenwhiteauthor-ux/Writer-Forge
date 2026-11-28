@@ -114,8 +114,10 @@ namespace NativeMath.Editor.Rendering
         {
             var body = MeasureSequence(r.Branch(RadicalAtom.BodyB), style);
             var check = Ft("√", r, style, SizeFor(style) * 1.4);
+            var degH = r.HasDegree ? FontSize * 0.45 : 0;
             var w = check.Width * 0.75 + body.Width + FontSize * 0.1;
-            return new Size(w, Math.Max(body.Height, check.Height));
+            // top pad covers the vinculum and degree index
+            return new Size(w, Math.Max(body.Height, check.Height) + degH + FontSize * 0.15);
         }
 
         private Size MeasureScripts(ScriptsAtom s, MathStyle style)
@@ -146,6 +148,8 @@ namespace NativeMath.Editor.Rendering
             return new Size(body.Width, body.Height + FontSize * 0.35);
         }
 
+        private static bool VisibleFence(string f) => f.Length > 0 && f != ".";
+
         private Size MeasureArray(ArrayAtom a, MathStyle style)
         {
             var cellSizes = new Size[a.Rows, a.Cols];
@@ -163,7 +167,7 @@ namespace NativeMath.Editor.Rendering
                 }
             var w = colW.Sum() + (a.Cols - 1) * FontSize * 0.8 * a.ColSpacing + FontSize * 0.4;
             var h = rowH.Sum() + (a.Rows - 1) * FontSize * 0.5 * a.RowSpacing + FontSize * 0.3;
-            if (a.LeftFence.Length > 0 || a.RightFence.Length > 0) w += FontSize * 0.7;
+            if (VisibleFence(a.LeftFence) || VisibleFence(a.RightFence)) w += FontSize * 0.7;
             return new Size(w, h);
         }
 
@@ -294,22 +298,18 @@ namespace NativeMath.Editor.Rendering
         private void DrawRadical(DrawingContext dc, RadicalAtom r, double x, double y, MathStyle style)
         {
             var body = MeasureSequence(r.Branch(RadicalAtom.BodyB), style);
-            var check = Ft("√", r, style, SizeFor(style) * 1.5);
-            var checkW = check.Width * 0.7;
+            var top = y + FontSize * 0.18; // room for vinculum + degree above body
+            var checkW = Ft("√", r, style, SizeFor(style) * 1.5).Width * 0.7;
             var bodyX = x + checkW;
-            var bodyY = y;
-            DrawText(dc, new TextAtom("√", "upright"), x, y + body.Height * 0.9, style);
+            DrawText(dc, new TextAtom("√", "upright"), x, top + body.Height * 0.9, style);
             // vinculum over body
-            var vincY = y - 2;
+            var vincY = top - 4;
             dc.DrawLine(new Pen(Brushes.Black, Math.Max(0.8, FontSize * 0.05)),
                 new Point(bodyX - 2, vincY), new Point(bodyX + body.Width + 4, vincY));
-            // degree index
+            // degree index, small, at the top-left of the radical
             if (r.HasDegree)
-            {
-                var deg = MeasureSequence(r.Branch(RadicalAtom.DegreeB), NextScript(style));
-                DrawSequence(dc, r.Branch(RadicalAtom.DegreeB), x, y - deg.Height * 0.5, NextScript(style));
-            }
-            DrawSequence(dc, r.Branch(RadicalAtom.BodyB), bodyX, bodyY, style);
+                DrawSequence(dc, r.Branch(RadicalAtom.DegreeB), x, y, NextScript(style));
+            DrawSequence(dc, r.Branch(RadicalAtom.BodyB), bodyX, top, style);
         }
 
         private void DrawScripts(DrawingContext dc, ScriptsAtom s, double x, double y, MathStyle style)
@@ -453,19 +453,19 @@ namespace NativeMath.Editor.Rendering
 
             var cellGapX = FontSize * 0.8 * a.ColSpacing;
             var cellGapY = FontSize * 0.5 * a.RowSpacing;
-            var fenceW = (a.LeftFence.Length + a.RightFence.Length) * FontSize * 0.35;
+            var fenceW = ((VisibleFence(a.LeftFence) ? 1 : 0) + (VisibleFence(a.RightFence) ? 1 : 0)) * FontSize * 0.35;
 
             // column x positions
             var colX = new double[a.Cols + 1];
-            colX[0] = x + (a.LeftFence.Length > 0 ? fenceW * 0.5 : 0);
+            colX[0] = x + (VisibleFence(a.LeftFence) ? fenceW * 0.5 : 0);
             for (var c = 0; c < a.Cols; c++) colX[c + 1] = colX[c] + colW[c] + cellGapX;
             var gridW = colX[a.Cols] - colX[0];
 
             // fences
             var totalH = rowH.Sum() + (a.Rows - 1) * cellGapY;
-            if (a.LeftFence.Length > 0)
+            if (VisibleFence(a.LeftFence))
                 DrawScaledGlyph(dc, a.LeftFence, x, y, totalH + FontSize * 0.3, style);
-            if (a.RightFence.Length > 0)
+            if (VisibleFence(a.RightFence))
                 DrawScaledGlyph(dc, a.RightFence, colX[a.Cols] + cellGapX * 0.5, y, totalH + FontSize * 0.3, style);
 
             // dividers

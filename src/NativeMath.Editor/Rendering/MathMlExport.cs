@@ -31,11 +31,14 @@ namespace NativeMath.Editor.Rendering
 
         private static string Scripts(ScriptsAtom s)
         {
-            var sb = new StringBuilder("<msubsup>");
-            sb.Append(Seq(s.Branch(ScriptsAtom.BaseB)));
-            sb.Append(s.Branch(ScriptsAtom.SubB).Count > 0 ? Seq(s.Branch(ScriptsAtom.SubB)) : "<mi/>");
-            sb.Append(s.Branch(ScriptsAtom.SupB).Count > 0 ? Seq(s.Branch(ScriptsAtom.SupB)) : "<mi/>");
-            return sb.Append("</msubsup>").ToString();
+            var b = Seq(s.Branch(ScriptsAtom.BaseB));
+            var sub = s.Branch(ScriptsAtom.SubB);
+            var sup = s.Branch(ScriptsAtom.SupB);
+            if (sub.Count > 0 && sup.Count > 0)
+                return $"<msubsup>{b}{Seq(sub)}{Seq(sup)}</msubsup>";
+            if (sup.Count > 0) return $"<msup>{b}{Seq(sup)}</msup>";
+            if (sub.Count > 0) return $"<msub>{b}{Seq(sub)}</msub>";
+            return b;
         }
 
         private static string Array(ArrayAtom a)

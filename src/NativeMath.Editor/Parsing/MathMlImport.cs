@@ -31,6 +31,19 @@ namespace NativeMath.Editor.Parsing
             }
         }
 
+        /// <summary>Content of an element that may itself be a leaf (mi/mn/mo) —
+        /// Children() alone would yield nothing for those.</summary>
+        private static IEnumerable<MathAtom> Content(XElement e)
+        {
+            if (!e.Elements().Any())
+            {
+                var a = Atom(e);
+                if (a is not null) yield return a;
+                yield break;
+            }
+            foreach (var x in Children(e)) yield return x;
+        }
+
         private static MathAtom? Atom(XElement e)
         {
             var name = e.Name.LocalName;
@@ -49,8 +62,8 @@ namespace NativeMath.Editor.Parsing
                 case "mfrac":
                     var f = new FractionAtom();
                     var kids = e.Elements().ToList();
-                    if (kids.Count > 0) f.AddRange(FractionAtom.Num, Children(kids[0]));
-                    if (kids.Count > 1) f.AddRange(FractionAtom.Den, Children(kids[1]));
+                    if (kids.Count > 0) f.AddRange(FractionAtom.Num, Content(kids[0]));
+                    if (kids.Count > 1) f.AddRange(FractionAtom.Den, Content(kids[1]));
                     return f;
                 case "msqrt":
                     var r = new RadicalAtom();
@@ -59,8 +72,8 @@ namespace NativeMath.Editor.Parsing
                 case "mroot":
                     var kids2 = e.Elements().ToList();
                     var rr = new RadicalAtom();
-                    if (kids2.Count > 0) rr.AddRange(RadicalAtom.BodyB, Children(kids2[0]));
-                    if (kids2.Count > 1) rr.AddRange(RadicalAtom.DegreeB, Children(kids2[1]));
+                    if (kids2.Count > 0) rr.AddRange(RadicalAtom.BodyB, Content(kids2[0]));
+                    if (kids2.Count > 1) rr.AddRange(RadicalAtom.DegreeB, Content(kids2[1]));
                     return rr;
                 case "msup": case "msub": case "msubsup": case "mover": case "munder":
                     return Scripts(e, name);
@@ -77,9 +90,9 @@ namespace NativeMath.Editor.Parsing
                 case "munderover":
                     var s = new ScriptsAtom { Layout = ScriptLayout.UnderOver };
                     var uk = e.Elements().ToList();
-                    if (uk.Count > 0) s.Add(ScriptsAtom.BaseB, WrapList(Children(uk[0])));
-                    if (uk.Count > 1) s.Add(ScriptsAtom.UnderB, WrapList(Children(uk[1])));
-                    if (uk.Count > 2) s.Add(ScriptsAtom.OverB, WrapList(Children(uk[2])));
+                    if (uk.Count > 0) s.Add(ScriptsAtom.BaseB, WrapList(Content(uk[0])));
+                    if (uk.Count > 1) s.Add(ScriptsAtom.UnderB, WrapList(Content(uk[1])));
+                    if (uk.Count > 2) s.Add(ScriptsAtom.OverB, WrapList(Content(uk[2])));
                     return s;
                 default:
                     var wrap = new MathListAtom();
@@ -92,18 +105,18 @@ namespace NativeMath.Editor.Parsing
         {
             var kids = e.Elements().ToList();
             var s = new ScriptsAtom();
-            if (kids.Count > 0) s.Add(ScriptsAtom.BaseB, WrapList(Children(kids[0])));
+            if (kids.Count > 0) s.Add(ScriptsAtom.BaseB, WrapList(Content(kids[0])));
             if (name is "msup" or "msubsup" && kids.Count > (name == "msubsup" ? 2 : 1))
-                s.Add(ScriptsAtom.SupB, WrapList(Children(kids[^1])));
+                s.Add(ScriptsAtom.SupB, WrapList(Content(kids[^1])));
             if (name is "msub" or "msubsup" && kids.Count > 1)
-                s.Add(ScriptsAtom.SubB, WrapList(Children(kids[1])));
+                s.Add(ScriptsAtom.SubB, WrapList(Content(kids[1])));
             if (name == "mover" && kids.Count > 1)
             {
                 // treat mover as accent when single child overbar, else over-script
-                s.Add(ScriptsAtom.OverB, WrapList(Children(kids[1])));
+                s.Add(ScriptsAtom.OverB, WrapList(Content(kids[1])));
             }
             if (name == "munder" && kids.Count > 1)
-                s.Add(ScriptsAtom.UnderB, WrapList(Children(kids[1])));
+                s.Add(ScriptsAtom.UnderB, WrapList(Content(kids[1])));
             return s;
         }
 

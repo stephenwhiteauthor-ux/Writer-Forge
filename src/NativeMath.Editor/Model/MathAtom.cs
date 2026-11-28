@@ -96,6 +96,14 @@ namespace NativeMath.Editor.Model
                     yield return c;
                     foreach (var d in c.Descendants()) yield return d;
                 }
+            if (this is ArrayAtom arr)
+                foreach (var row in arr.Cells)
+                    foreach (var cell in row)
+                        foreach (var c in cell)
+                        {
+                            yield return c;
+                            foreach (var d in c.Descendants()) yield return d;
+                        }
         }
 
         /// <summary>Replace branch contents with a parsed sequence.</summary>
@@ -441,11 +449,10 @@ namespace NativeMath.Editor.Model
             {
                 for (var c = 0; c < Cells[r].Count; c++)
                 {
-                    var cell = new MathListAtom();
-                    cell.AddRange(MathListAtom.Body, Cells[r][c]);
-                    sb.Append(cell.ToLatex());
-                    sb.Append(c < Cells[r].Count - 1 ? " & " : @" \\");
+                    foreach (var a in Cells[r][c]) sb.Append(a.ToLatex());
+                    if (c < Cells[r].Count - 1) sb.Append(" & ");
                 }
+                if (r < Rows - 1) sb.Append(@" \\");
                 sb.Append('\n');
             }
             sb.Append($@"\end{{{env}}}");

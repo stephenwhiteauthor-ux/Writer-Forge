@@ -81,7 +81,7 @@ namespace NativeMath.Editor.Controls
             _canvas.MouseLeftButtonDown += (_, _) => FocusSlot();
             Focusable = true;
             IsTabStop = true;
-            Latex = @"\frac{a}{b}";
+            Latex = @"\placeholder{}";
         }
 
         protected override int VisualChildrenCount => 1;
@@ -364,33 +364,25 @@ namespace NativeMath.Editor.Controls
 
         // ---------- command helpers ----------
 
-        /// <summary>The atom currently targeted by commands — the active placeholder's parent slot.</summary>
-        private (MathAtom? container, string branch, int index) TargetSlot()
-        {
-            if (_slot?.Parent is { } parent)
-            {
-                foreach (var (name, list) in parent.Branches)
-                {
-                    var idx = list.IndexOf(_slot);
-                    if (idx >= 0) return (parent, name, idx);
-                }
-            }
-            _slot = null;
-            // default: append to root body
-            return (_root, MathListAtom.Body, _root.Branch(MathListAtom.Body).Count);
-        }
-
+        /// <summary>Replace the caret atom with a new atom. A text caret gets the
+        /// new atom inserted after it; a placeholder caret is replaced.</summary>
         private void ReplaceTarget(MathAtom replacement)
         {
+            var (owner, list, idx) = CaretPosition();
+            var caret = _textTarget ?? (MathAtom?)_slot;
             _textTarget = null;
-            var (container, branch, index) = TargetSlot();
-            if (container is null) { _root.Add(MathListAtom.Body, replacement); return; }
-            var list = container.Branch(branch);
-            if (index < list.Count) list[index] = replacement;
-            else list.Add(replacement);
-            replacement.Parent = container;
+            if (list is not null)
+            {
+                if (caret is TextAtom) list.Insert(idx + 1, replacement);
+                else list[idx] = replacement;
+                replacement.Parent = owner;
+                return;
+            }
+            _root.Add(MathListAtom.Body, replacement);
         }
 
+        /// <summary>Wrap the caret atom (typed text or active placeholder) in a
+        /// structural atom; with no caret, append an empty structure at the end.</summary>
         private void WrapSlot(MathAtom wrapper, string? innerBranch = null)
         {
             innerBranch ??= wrapper switch
@@ -402,25 +394,33 @@ namespace NativeMath.Editor.Controls
                 AccentAtom => AccentAtom.BodyB,
                 _ => "body",
             };
-            var (container, branch, index) = TargetSlot();
+            var (owner, list, idx) = CaretPosition();
             MathAtom inner;
-            if (container is not null && branch.Length > 0)
+            MathAtom container;
+            List<MathAtom> targetList;
+            if (list is not null)
             {
-                var list = container.Branch(branch);
-                inner = index < list.Count ? list[index] : new PlaceholderAtom();
-                if (index < list.Count) list[index] = wrapper; else list.Add(wrapper);
-                wrapper.Parent = container;
+                container = owner!;
+                targetList = list;
+                inner = list[idx];
+                targetList[idx] = wrapper;
             }
-            else { inner = new PlaceholderAtom(); _root.Add(MathListAtom.Body, wrapper); wrapper.Parent = _root; }
-
-            // place inner into the wrapper's content branch
+            else
+            {
+                container = _root;
+                targetList = _root.Branch(MathListAtom.Body);
+                inner = new PlaceholderAtom();
+                targetList.Add(wrapper);
+            }
+            wrapper.Parent = container;
             wrapper.Add(innerBranch, inner);
             inner.Parent = wrapper;
-
-            // fill remaining required branches with placeholders
             FillPlaceholders(wrapper);
             _slot = FindFirstPlaceholder(wrapper);
             _textTarget = null;
+            // no empty slot inside → keep typing in the wrapped text run
+            if (_slot is null)
+                _textTarget = wrapper.SelfAndDescendants().OfType<TextAtom>().LastOrDefault();
         }
 
         private static void FillPlaceholders(MathAtom atom)
@@ -524,9 +524,32 @@ namespace NativeMath.Editor.Controls
         private void InsertTemplate(string latex)
         {
             var atoms = LatexParser.Parse(latex).Branch(MathListAtom.Body);
-            foreach (var a in atoms) _root.Add(MathListAtom.Body, a);
-            _slot = FindFirstPlaceholder(_root);
+            if (atoms.Count == 0) return;
+            var (owner, list, idx) = CaretPosition();
+            var caret = _textTarget ?? (MathAtom?)_slot;
             _textTarget = null;
+            if (list is not null)
+            {
+                // placeholder caret → template takes its place; text caret → insert after
+                var at = caret is TextAtom ? idx + 1 : idx;
+                if (caret is PlaceholderAtom)
+                {
+                    list[idx] = atoms[0];
+                    atoms[0].Parent = owner;
+                    at = idx + 1;
+                    atoms.RemoveAt(0);
+                }
+                foreach (var a in atoms)
+                {
+                    list.Insert(at++, a);
+                    a.Parent = owner;
+                }
+            }
+            else
+            {
+                foreach (var a in atoms) _root.Add(MathListAtom.Body, a);
+            }
+            _slot = FindFirstPlaceholder(_root);
         }
 
         private void InsertMatrix(int rows, int cols, string lf = "", string rf = "", string kind = "array")
