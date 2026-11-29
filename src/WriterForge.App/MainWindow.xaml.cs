@@ -2421,7 +2421,7 @@ public partial class MainWindow : RibbonWindow
             {
                 ".cs" => "csharp", ".py" => "python", ".cpp" or ".cc" or ".cxx" or ".hpp" => "cpp",
                 ".c" or ".h" => "c", ".js" => "javascript", ".ts" => "typescript",
-                ".rs" => "rust", ".go" => "go", ".java" => "javascript", ".sql" => "sql",
+                ".rs" => "rust", ".go" => "go", ".java" => "java", ".sql" => "sql",
                 ".html" or ".htm" => "html", ".css" => "css", ".json" => "json",
                 ".yaml" or ".yml" => "yaml", ".ps1" => "powershell", ".sh" or ".bash" => "bash",
                 ".xml" => "xml", _ => "text",

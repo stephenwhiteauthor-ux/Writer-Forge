@@ -1275,7 +1275,7 @@
                                 <MenuItem Header="Python" Click="CodeLanguage_Click" Tag="python"/>
                                 <MenuItem Header="C++" Click="CodeLanguage_Click" Tag="cpp"/>
                                 <MenuItem Header="C" Click="CodeLanguage_Click" Tag="c"/>
-                                <MenuItem Header="Java" Click="CodeLanguage_Click" Tag="javascript"/>
+                                <MenuItem Header="Java" Click="CodeLanguage_Click" Tag="java"/>
                                 <MenuItem Header="JavaScript" Click="CodeLanguage_Click" Tag="javascript"/>
                                 <MenuItem Header="TypeScript" Click="CodeLanguage_Click" Tag="typescript"/>
                                 <MenuItem Header="Rust" Click="CodeLanguage_Click" Tag="rust"/>

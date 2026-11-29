@@ -119,6 +119,7 @@ namespace WriterForge.Editor.Controls
         {
             ["csharp"] = ".cs", ["c"] = ".c", ["cpp"] = ".cpp", ["python"] = ".py",
             ["javascript"] = ".js", ["typescript"] = ".ts", ["rust"] = ".rs",
+            ["java"] = ".java",
             ["go"] = ".go", ["sql"] = ".sql", ["html"] = ".html", ["css"] = ".css",
             ["json"] = ".json", ["yaml"] = ".yaml", ["powershell"] = ".ps1",
             ["bash"] = ".sh", ["xml"] = ".xml", ["text"] = null, ["plaintext"] = null,
