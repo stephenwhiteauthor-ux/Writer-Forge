@@ -318,9 +318,7 @@ namespace WriterForge.Editor.Controls
             var words = WordPattern.Matches(text).Count;
             var chars = text.TrimEnd('\r', '\n').Length;
             StatusText.Text = $"Words: {words}    Characters: {chars}    Paragraphs: {CountParagraphs()}";
-            PlaceholderText.Visibility = string.IsNullOrWhiteSpace(text)
-                ? Visibility.Visible
-                : Visibility.Collapsed;
+            PlaceholderText.Visibility = Visibility.Collapsed;
             _pageTimer.Stop();
             _pageTimer.Start();
         }
