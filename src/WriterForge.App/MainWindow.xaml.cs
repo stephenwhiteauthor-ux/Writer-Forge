@@ -61,11 +61,12 @@ public partial class MainWindow : RibbonWindow
         // a real tab now, so suppress it.
         MainRibbon.ApplicationMenu = null;
 
-        // Start on the Home tab; the File tab opens the backstage overlay.
+        // Start on the File backstage (Word-style): the user picks New or Open
+        // before landing in the editor. Arm first so selecting FileTab opens it.
         Loaded += (_, _) =>
         {
-            MainRibbon.SelectedItem = HomeTab;
             _backstageArmed = true;
+            MainRibbon.SelectedItem = FileTab;
         };
         PreviewKeyDown += Window_PreviewKeyDown;
         PreviewMouseMove += Window_PreviewMouseMove;
