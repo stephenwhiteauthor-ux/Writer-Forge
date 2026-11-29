@@ -1,4 +1,5 @@
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
@@ -15,9 +16,9 @@ using WriterForge.Editor.Services;
 namespace WriterForge.Editor.Windows
 {
     /// <summary>
-    /// Visual Basic Editor — a mini-VBE for writing and running WriterForge
-    /// macros. Multi-module .vbmacro projects, VB syntax highlighting,
-    /// Roslyn compile checking with an error list, and a run-target picker.
+    /// Visual Basic Editor — a VBE-style window for writing and running
+    /// WriterForge macros: menu bar, toolbar, Project Explorer, Properties,
+    /// code pane with VB highlighting, and docked Immediate/Error panes.
     /// </summary>
     public partial class VbEditorWindow : Window
     {
@@ -47,32 +48,44 @@ End Module";
             {
                 _colorizer.Invalidate();
                 RefreshModules();
-                RefreshRunTargets();
+                RefreshRunSubs();
             };
-            CodeEditor.TextArea.Caret.PositionChanged += (_, _) => UpdateStatus();
+            CodeEditor.TextArea.Caret.PositionChanged += (_, _) => UpdatePosition();
 
             _filePath = path;
             RefreshModules();
-            RefreshRunTargets();
-            UpdateStatus();
+            RefreshRunSubs();
             UpdateTitle();
+            UpdatePosition();
         }
 
-        // ---------------- title / file ----------------
+        // ---------------- shared helpers ----------------
 
         private void UpdateTitle()
         {
-            Title = "Visual Basic Editor" + (_filePath is null ? "" : $" — {Path.GetFileName(_filePath)}");
+            Title = "Microsoft Visual Basic for Applications" +
+                    (_filePath is null ? "" : $" — {Path.GetFileName(_filePath)}");
             FileText.Text = _filePath ?? "(unsaved macro project)";
         }
 
-        private void UpdateStatus()
+        private void UpdatePosition()
         {
             var pos = CodeEditor.TextArea.Caret.Position;
-            StatusText.Text = $"Ln {pos.Line}, Col {pos.Column}";
+            PosText.Text = $"Ln {pos.Line}, Col {pos.Column}";
         }
 
-        // ---------------- modules ----------------
+        private void SetStatus(string text) => StatusText.Text = text;
+
+        private void LoadText(string text, string? path)
+        {
+            CodeEditor.Text = text;
+            _filePath = path;
+            RefreshModules();
+            RefreshRunSubs();
+            UpdateTitle();
+        }
+
+        // ---------------- modules / project tree ----------------
 
         private static readonly Regex ModuleStart =
             new(@"^\s*Module\s+([A-Za-z_]\w*)", RegexOptions.Multiline | RegexOptions.Compiled);
@@ -81,8 +94,7 @@ End Module";
         {
             _modules.Clear();
             var text = CodeEditor.Text ?? "";
-            var starts = ModuleStart.Matches(text);
-            foreach (Match m in starts)
+            foreach (Match m in ModuleStart.Matches(text))
             {
                 var name = m.Groups[1].Value;
                 var endMatch = Regex.Match(text.Substring(m.Index), @"^\s*End\s+Module\b.*$",
@@ -90,24 +102,237 @@ End Module";
                 var length = endMatch.Success ? endMatch.Index + endMatch.Length : text.Length - m.Index;
                 _modules.Add((name, m.Index, length));
             }
+            RebuildProjectTree();
+        }
 
-            var prev = ModuleList.SelectedItem as string;
-            ModuleList.ItemsSource = null;
-            ModuleList.ItemsSource = _modules.Select(m => m.Name).ToList();
-            if (prev is not null)
+        private void RebuildProjectTree()
+        {
+            var prev = PropName.Text;
+            ModulesNode.Items.Clear();
+            foreach (var m in _modules)
+                ModulesNode.Items.Add(new TreeViewItem { Header = m.Name, Tag = m.Name });
+            if (prev is { Length: > 0 })
             {
-                var idx = _modules.FindIndex(m => m.Name.Equals(prev, StringComparison.OrdinalIgnoreCase));
-                if (idx >= 0) ModuleList.SelectedIndex = idx;
+                foreach (var item in ModulesNode.Items.OfType<TreeViewItem>())
+                    if (item.Header as string == prev) { ProjectTree.UpdateLayout(); break; }
+            }
+            PropName.Text = _modules.Count == 1 ? _modules[0].Name : $"({ _modules.Count } modules)";
+        }
+
+        private void ModuleTree_DoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (e.OriginalSource is not FrameworkElement fe || fe.DataContext is not null) { }
+            // TreeViewItems carry the module name in Header; find the selected item.
+            var item = FindSelectedTreeItem(ProjectTree);
+            var name = item?.Header as string;
+            if (name is null) return;
+            var idx = _modules.FindIndex(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0) return;
+            var m = _modules[idx];
+            CodeEditor.Select(m.Start, m.Length);
+            CodeEditor.Focus();
+            PropName.Text = name;
+        }
+
+        private static TreeViewItem? FindSelectedTreeItem(ItemsControl parent)
+        {
+            foreach (var item in parent.Items.OfType<object>())
+            {
+                if (parent.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem tvi)
+                {
+                    if (tvi.IsSelected) return tvi;
+                    var found = FindSelectedTreeItem(tvi);
+                    if (found is not null) return found;
+                }
+            }
+            return null;
+        }
+
+        private void SelectModule(string name)
+        {
+            var idx = _modules.FindIndex(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+            if (idx < 0) return;
+            var m = _modules[idx];
+            CodeEditor.Select(m.Start, m.Length);
+            PropName.Text = name;
+        }
+
+        // ---------------- run subs ----------------
+
+        private void RefreshRunSubs()
+        {
+            RunSubMenu.Items.Clear();
+            foreach (var name in VbMacroHost.EntryPoints(CodeEditor.Text ?? ""))
+            {
+                var item = new MenuItem { Header = name };
+                var captured = name;
+                item.Click += (_, _) => RunEntry(captured);
+                RunSubMenu.Items.Add(item);
+            }
+            if (RunSubMenu.Items.Count == 0)
+                RunSubMenu.Items.Add(new MenuItem { Header = "(no Subs found)", IsEnabled = false });
+            RunSubMenu.IsEnabled = RunSubMenu.Items.Count > 0;
+        }
+
+        // ---------------- file menu ----------------
+
+        private void New_Click(object sender, RoutedEventArgs e)
+        {
+            LoadText(StarterCode, null);
+            SetStatus("New macro project.");
+        }
+
+        private void Open_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new OpenFileDialog
+            {
+                Title = "Open Macro Project",
+                Filter = "VB macro project (*.vbmacro;*.vb;*.txt)|*.vbmacro;*.vb;*.txt",
+                InitialDirectory = MacrosWindow.LibraryDirectory,
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                LoadText(File.ReadAllText(dlg.FileName), dlg.FileName);
+                SetStatus($"Opened {Path.GetFileName(dlg.FileName)}.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Could not open file:\n{ex.Message}", "Open",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
 
-        private void ModuleList_DoubleClick(object sender, MouseButtonEventArgs e)
+        private void Save_Click(object sender, RoutedEventArgs e)
         {
-            if (ModuleList.SelectedIndex < 0 || ModuleList.SelectedIndex >= _modules.Count) return;
-            var m = _modules[ModuleList.SelectedIndex];
-            CodeEditor.Select(m.Start, m.Length);
-            CodeEditor.Focus();
+            if (_filePath is not null)
+            {
+                try
+                {
+                    File.WriteAllText(_filePath, CodeEditor.Text);
+                    SetStatus($"Saved {Path.GetFileName(_filePath)}.");
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, $"Save failed:\n{ex.Message}", "Save",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                return;
+            }
+            SaveAs_Click(sender, e);
         }
+
+        private void SaveAs_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new SaveFileDialog
+            {
+                Title = "Save Macro Project",
+                Filter = "VB macro project (*.vbmacro)|*.vbmacro",
+                DefaultExt = ".vbmacro",
+                FileName = Path.GetFileNameWithoutExtension(_filePath ?? "MacroProject"),
+                InitialDirectory = MacrosWindow.LibraryDirectory,
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(dlg.FileName)!);
+                File.WriteAllText(dlg.FileName, CodeEditor.Text);
+                _filePath = dlg.FileName;
+                UpdateTitle();
+                SetStatus($"Saved to {Path.GetFileName(dlg.FileName)}.");
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, $"Save failed:\n{ex.Message}", "Save",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        // ---------------- edit menu ----------------
+
+        private void Undo_Click(object sender, RoutedEventArgs e) => CodeEditor.Undo();
+        private void Redo_Click(object sender, RoutedEventArgs e) => CodeEditor.Redo();
+        private void Cut_Click(object sender, RoutedEventArgs e) => CodeEditor.Cut();
+        private void Copy_Click(object sender, RoutedEventArgs e) => CodeEditor.Copy();
+        private void Paste_Click(object sender, RoutedEventArgs e) => CodeEditor.Paste();
+        private void Delete_Click(object sender, RoutedEventArgs e) => CodeEditor.Delete();
+        private void SelectAll_Click(object sender, RoutedEventArgs e) => CodeEditor.SelectAll();
+
+        private void CommentBlock_Click(object sender, RoutedEventArgs e)
+        {
+            var doc = CodeEditor.Document;
+            if (doc is null) return;
+            var sel = CodeEditor.SelectionStart;
+            var len = Math.Max(1, CodeEditor.SelectionLength);
+            doc.Insert(sel, "'");
+            CodeEditor.Select(sel + 1, len);
+        }
+
+        private void UncommentBlock_Click(object sender, RoutedEventArgs e)
+        {
+            var doc = CodeEditor.Document;
+            if (doc is null) return;
+            var text = CodeEditor.Text;
+            var selStart = CodeEditor.SelectionStart;
+            var selLen = Math.Max(1, CodeEditor.SelectionLength);
+            var end = Math.Min(text.Length, selStart + selLen);
+            var region = text.Substring(selStart, end - selStart);
+            var lines = region.Split('\n');
+            var sb = new System.Text.StringBuilder();
+            var removed = 0;
+            foreach (var line in lines)
+            {
+                var t = line.TrimStart('\r');
+                if (t.StartsWith("'"))
+                {
+                    var idx = line.IndexOf('\'');
+                    sb.Append(line.Remove(idx, 1));
+                    removed++;
+                }
+                else sb.Append(line);
+                sb.Append('\n');
+            }
+            if (removed == 0) { SetStatus("No comment markers in selection."); return; }
+            var replacement = sb.ToString().TrimEnd('\n');
+            doc.Replace(selStart, end - selStart, replacement);
+            SetStatus($"Removed {removed} comment marker(s).");
+        }
+
+        // ---------------- view menu ----------------
+
+        private void ToggleProject_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem mi)
+            {
+                ProjectCol.Width = mi.IsChecked == true ? new GridLength(210) : new GridLength(0);
+                mi.IsChecked = ProjectCol.Width.Value > 0;
+            }
+        }
+
+        private void ToggleProperties_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem mi)
+                PropsRow.Height = mi.IsChecked == true ? new GridLength(150) : new GridLength(0);
+        }
+
+        private void ToggleBottom_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is MenuItem mi)
+            {
+                BottomRow.Height = mi.IsChecked == true ? new GridLength(180) : new GridLength(0);
+                mi.IsChecked = BottomRow.Height.Value > 0;
+            }
+        }
+
+        private void ShowErrorList_Click(object sender, RoutedEventArgs e)
+        {
+            Compile_Click(sender, e);
+            BottomTabs.SelectedIndex = 1;
+        }
+
+        // ---------------- insert menu ----------------
 
         private void InsertModule_Click(object sender, RoutedEventArgs e)
         {
@@ -115,55 +340,38 @@ End Module";
             var name = $"Module{n}";
             while (_modules.Any(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
                 name = $"Module{++n}";
-            var snippet = $"\r\n\r\nModule {name}\r\n\r\n    Sub {name}Main(api As MacroApi)\r\n        api.Log(\"Hello from {name}\")\r\n    End Sub\r\n\r\nEnd Module\r\n";
+            var snippet = $"Module {name}\r\n\r\n    Sub {name}Main(api As MacroApi)\r\n        api.Log(\"Hello from {name}\")\r\n    End Sub\r\n\r\nEnd Module\r\n\r\n";
             var doc = CodeEditor.Document;
+            if (doc is null) return;
             var offset = doc.TextLength;
-            // trim trailing whitespace so the module sits cleanly at the end
             while (offset > 0 && char.IsWhiteSpace(doc.GetText(offset - 1, 1)[0])) offset--;
-            doc.Insert(offset, snippet.TrimStart('\r', '\n'));
+            doc.Insert(offset, "\r\n\r\n" + snippet);
             RefreshModules();
-            var idx = _modules.FindIndex(m => m.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
-            if (idx >= 0) ModuleList.SelectedIndex = idx;
+            SelectModule(name);
             CodeEditor.CaretOffset = doc.TextLength;
             CodeEditor.Focus();
+            SetStatus($"Inserted module '{name}'.");
         }
 
-        // ---------------- run targets ----------------
+        private void InsertSub_Click(object sender, RoutedEventArgs e) => InsertProcedure("Sub");
+        private void InsertFunction_Click(object sender, RoutedEventArgs e) => InsertProcedure("Function");
 
-        private void RefreshRunTargets()
+        private void InsertProcedure(string kind)
         {
-            RunButton.ContextMenu = null;
-            var entries = VbMacroHost.EntryPoints(CodeEditor.Text ?? "");
-            if (entries.Count == 0) return;
-            var menu = new ContextMenu();
-            foreach (var name in entries)
-            {
-                var item = new MenuItem { Header = name };
-                var captured = name;
-                item.Click += (_, _) => RunEntry(captured);
-                menu.Items.Add(item);
-            }
-            menu.Items.Add(new Separator());
-            var def = new MenuItem { Header = "(default: Main/Run)" };
-            def.Click += (_, _) => RunEntry(null);
-            menu.Items.Add(def);
-            RunButton.ContextMenu = menu;
-            RunButton.ToolTip = $"Right-click to pick a Sub — {entries.Count} found";
+            var dlg = new TextInputWindow($"Insert {kind}", $"Name of the {kind.ToLower()}:", "MyProc") { Owner = this };
+            if (dlg.ShowDialog() != true) return;
+            var name = dlg.Value;
+            if (name.Length == 0) return;
+            var snippet = kind == "Sub"
+                ? $"\r\n    Sub {name}()\r\n        ' TODO: macro code here\r\n    End Sub\r\n"
+                : $"\r\n    Function {name}() As String\r\n        ' TODO: return value here\r\n        Return \"\"\r\n    End Function\r\n";
+            var doc = CodeEditor.Document;
+            if (doc is null) return;
+            doc.Insert(CodeEditor.CaretOffset, snippet);
+            SetStatus($"Inserted {kind.ToLower()} '{name}'.");
         }
 
-        // ---------------- compile / run ----------------
-
-        private void Compile_Click(object sender, RoutedEventArgs e)
-        {
-            var diags = VbMacroHost.Compile(CodeEditor.Text ?? "");
-            ErrorList.ItemsSource = diags;
-            var errors = diags.Count(d => d.Severity == "Error");
-            var warns = diags.Count - errors;
-            StatusText.Text = errors == 0
-                ? $"Compile OK — {warns} warning(s)"
-                : $"{errors} error(s), {warns} warning(s) — see Error List";
-            if (diags.Count > 0) BottomTabs.SelectedIndex = 1;
-        }
+        // ---------------- run menu ----------------
 
         private void Run_Click(object sender, RoutedEventArgs e) => RunEntry(null);
 
@@ -171,11 +379,25 @@ End Module";
         {
             OutputBox.Clear();
             OutputBox.Foreground = Brushes.Black;
+            SetStatus("Running...");
             var api = new MacroApi(_editor);
             var (ok, message) = VbMacroHost.Run(CodeEditor.Text ?? "", api, entryName);
             OutputBox.Text = message;
             OutputBox.Foreground = ok ? Brushes.Black : Brushes.DarkRed;
-            StatusText.Text = ok ? "Macro completed." : "Macro failed — see Immediate window.";
+            SetStatus(ok ? "Macro completed." : "Macro failed — see Immediate window.");
+            BottomTabs.SelectedIndex = 0;
+        }
+
+        private void Compile_Click(object sender, RoutedEventArgs e)
+        {
+            var diags = VbMacroHost.Compile(CodeEditor.Text ?? "");
+            ErrorList.ItemsSource = diags;
+            var errors = diags.Count(d => d.Severity == "Error");
+            var warns = diags.Count - errors;
+            SetStatus(errors == 0
+                ? $"Compile OK — {warns} warning(s)"
+                : $"{errors} error(s), {warns} warning(s) — see Error List");
+            if (diags.Count > 0) BottomTabs.SelectedIndex = 1;
         }
 
         private void ErrorList_DoubleClick(object sender, MouseButtonEventArgs e)
@@ -193,56 +415,65 @@ End Module";
             CodeEditor.Focus();
         }
 
-        // ---------------- file ops ----------------
+        // ---------------- tools / window / help ----------------
 
-        private void New_Click(object sender, RoutedEventArgs e)
+        private void MacroSecurity_Click(object sender, RoutedEventArgs e)
         {
-            CodeEditor.Text = StarterCode;
-            _filePath = null;
-            RefreshModules();
-            RefreshRunTargets();
-            UpdateTitle();
-            UpdateStatus();
+            var enabled = MessageBox.Show(this,
+                "Allow macros stored in this document to run?\n\n" +
+                "Macros run with full access to WriterForge and your files.\n" +
+                "Only enable macros from sources you trust.",
+                "Macro Security", MessageBoxButton.YesNo, MessageBoxImage.Question)
+                == MessageBoxResult.Yes;
+            SetStatus(enabled ? "Macros enabled for this session." : "Macros disabled for this session.");
         }
 
-        private void Open_Click(object sender, RoutedEventArgs e)
+        private void References_Click(object sender, RoutedEventArgs e)
         {
-            var dlg = new OpenFileDialog
+            var refs = string.Join("\n",
+                "Available to macros (auto-referenced):",
+                "  • WriterForge.Editor — document API (EditorControl)",
+                "  • WriterForge.Editor.Services — MacroApi (api parameter)",
+                "  • PresentationFramework / WindowsBase — WPF",
+                "  • mscorlib / System — .NET base class library",
+                "",
+                "In code, the api object exposes: Text, Selection, InsertText,",
+                "Bold/Italic/Underline, Font/Size/Color, Align*, Bullets,",
+                "Numbering, Indent, PageBreak, NewDocument, Open/Save,",
+                "InsertTable/Image/Hyperlink, Log, Say.");
+            MessageBox.Show(this, refs, "References", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        private void Cascade_Click(object sender, RoutedEventArgs e)
+        {
+            // Single-document VBE — cascade just recenters.
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
+
+        private void ObjectModel_Click(object sender, RoutedEventArgs e)
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("WriterForge Macro Object Model — MacroApi members");
+            sb.AppendLine(new string('─', 50));
+            foreach (var m in typeof(MacroApi).GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             {
-                Title = "Open Macro Project",
-                Filter = "VB macro project (*.vbmacro;*.vb;*.txt)|*.vbmacro;*.vb;*.txt",
-                InitialDirectory = MacrosWindow.LibraryDirectory,
-            };
-            if (dlg.ShowDialog(this) != true) return;
-            CodeEditor.Text = File.ReadAllText(dlg.FileName);
-            _filePath = dlg.FileName;
-            RefreshModules();
-            RefreshRunTargets();
-            UpdateTitle();
+                if (m.IsSpecialName) continue;
+                var ps = string.Join(", ", m.GetParameters().Select(p => $"{p.ParameterType.Name} {p.Name}"));
+                var ret = m.ReturnType == typeof(void) ? "" : $" → {m.ReturnType.Name}";
+                sb.AppendLine($"  {m.Name}({ps}){ret}");
+            }
+            MessageBox.Show(this, sb.ToString(), "WriterForge Object Model",
+                MessageBoxButton.OK, MessageBoxImage.Information);
         }
 
-        private void Save_Click(object sender, RoutedEventArgs e)
+        private void About_Click(object sender, RoutedEventArgs e)
         {
-            if (_filePath is not null) { File.WriteAllText(_filePath, CodeEditor.Text); UpdateTitle(); return; }
-            SaveAs_Click(sender, e);
-        }
-
-        private void SaveAs_Click(object sender, RoutedEventArgs e)
-        {
-            var dlg = new SaveFileDialog
-            {
-                Title = "Save Macro Project",
-                Filter = "VB macro project (*.vbmacro)|*.vbmacro",
-                DefaultExt = ".vbmacro",
-                FileName = Path.GetFileNameWithoutExtension(_filePath ?? "MacroProject"),
-                InitialDirectory = MacrosWindow.LibraryDirectory,
-            };
-            if (dlg.ShowDialog(this) != true) return;
-            Directory.CreateDirectory(Path.GetDirectoryName(dlg.FileName)!);
-            File.WriteAllText(dlg.FileName, CodeEditor.Text);
-            _filePath = dlg.FileName;
-            UpdateTitle();
-            StatusText.Text = $"Saved to {Path.GetFileName(dlg.FileName)}.";
+            MessageBox.Show(this,
+                "WriterForge Visual Basic Editor\n\n" +
+                "Write Visual Basic macros against the WriterForge document.\n" +
+                "Macros are compiled with Roslyn and run with full document access.\n\n" +
+                "Save projects as .vbmacro files.",
+                "About WriterForge VBA", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 

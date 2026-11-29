@@ -2,116 +2,209 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:avalonEdit="http://icsharpcode.net/sharpdevelop/avalonedit"
-        Title="Visual Basic Editor" Width="980" Height="640"
-        WindowStartupLocation="CenterOwner">
-    <Grid Margin="8">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+        Title="Microsoft Visual Basic for Applications" Width="1020" Height="660"
+        WindowStartupLocation="CenterOwner"
+        Background="#F0F0F0">
+    <DockPanel>
 
-        <!-- Toolbar -->
-        <WrapPanel Margin="0,0,0,6">
-            <Button Content="New" Width="64" Margin="0,0,4,0" Click="New_Click" ToolTip="New macro project"/>
-            <Button Content="Open..." Width="76" Margin="0,0,4,0" Click="Open_Click"/>
-            <Button Content="Save" Width="64" Margin="0,0,4,0" Click="Save_Click"/>
-            <Button Content="Save As..." Width="90" Margin="0,0,12,0" Click="SaveAs_Click"/>
-            <Button Content="Insert Module" Width="110" Margin="0,0,4,0" Click="InsertModule_Click"
-                    ToolTip="Add a new Module block to the project"/>
-            <Button Content="Compile" Width="76" Margin="0,0,4,0" Click="Compile_Click"
-                    ToolTip="Check for errors without running"/>
-            <Button x:Name="RunButton" Content="Run Macro" Width="96" Background="#2E7D32" Foreground="White"
-                    FontWeight="SemiBold" Click="Run_Click" ToolTip="Compile and run (Alt+F5)"/>
-            <TextBlock x:Name="FileText" VerticalAlignment="Center" Margin="14,0,0,0"
-                       Foreground="Gray" FontSize="11"/>
-        </WrapPanel>
+        <!-- ================= MENU BAR ================= -->
+        <Menu DockPanel.Dock="Top" Background="#F0F0F0">
+            <MenuItem Header="_File">
+                <MenuItem Header="_New" Click="New_Click"/>
+                <MenuItem Header="_Open..." Click="Open_Click"/>
+                <MenuItem Header="_Save" Click="Save_Click"/>
+                <MenuItem Header="Save _As..." Click="SaveAs_Click"/>
+                <Separator/>
+                <MenuItem Header="_Close" Click="Close_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Edit">
+                <MenuItem Header="_Undo" Click="Undo_Click"/>
+                <MenuItem Header="_Redo" Click="Redo_Click"/>
+                <Separator/>
+                <MenuItem Header="Cu_t" Click="Cut_Click"/>
+                <MenuItem Header="_Copy" Click="Copy_Click"/>
+                <MenuItem Header="_Paste" Click="Paste_Click"/>
+                <MenuItem Header="_Delete" Click="Delete_Click"/>
+                <Separator/>
+                <MenuItem Header="Select _All" Click="SelectAll_Click"/>
+                <Separator/>
+                <MenuItem Header="_Comment Block" Click="CommentBlock_Click"/>
+                <MenuItem Header="_Uncomment Block" Click="UncommentBlock_Click"/>
+            </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem Header="_Project Explorer" IsCheckable="True" IsChecked="True" Click="ToggleProject_Click"/>
+                <MenuItem Header="_Properties Window" IsCheckable="True" IsChecked="True" Click="ToggleProperties_Click"/>
+                <MenuItem Header="_Immediate Window" IsCheckable="True" IsChecked="True" Click="ToggleBottom_Click"/>
+                <MenuItem Header="_Error List" Click="ShowErrorList_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Insert">
+                <MenuItem Header="_Module" Click="InsertModule_Click"/>
+                <Separator/>
+                <MenuItem Header="_Sub Procedure..." Click="InsertSub_Click"/>
+                <MenuItem Header="_Function Procedure..." Click="InsertFunction_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Run">
+                <MenuItem Header="Run _Macro" Click="Run_Click"/>
+                <Separator/>
+                <MenuItem x:Name="RunSubMenu" Header="Run _Sub"/>
+                <Separator/>
+                <MenuItem Header="Com_pile VBAProject" Click="Compile_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Tools">
+                <MenuItem Header="Macro _Security..." Click="MacroSecurity_Click"/>
+                <MenuItem Header="_References..." Click="References_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Window">
+                <MenuItem Header="_Cascade" Click="Cascade_Click"/>
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_WriterForge Object Model" Click="ObjectModel_Click"/>
+                <Separator/>
+                <MenuItem Header="_About WriterForge VBA" Click="About_Click"/>
+            </MenuItem>
+        </Menu>
 
-        <!-- Body: project tree | code editor -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="190"/>
-                <ColumnDefinition Width="5"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
+        <!-- ================= TOOLBAR ================= -->
+        <ToolBarTray DockPanel.Dock="Top" Background="#F0F0F0">
+            <ToolBar>
+                <Button Content="💾" ToolTip="Save" Width="30" Click="Save_Click"/>
+                <Separator/>
+                <Button Content="↶" ToolTip="Undo" Width="30" Click="Undo_Click"/>
+                <Button Content="↷" ToolTip="Redo" Width="30" Click="Redo_Click"/>
+                <Separator/>
+                <Button Content="✂" ToolTip="Cut" Width="30" Click="Cut_Click"/>
+                <Button Content="⧉" ToolTip="Copy" Width="30" Click="Copy_Click"/>
+                <Button Content="📋" ToolTip="Paste" Width="30" Click="Paste_Click"/>
+                <Separator/>
+                <Button Content="▶" ToolTip="Run Macro" Width="34" Background="#2E7D32" Foreground="White"
+                        FontWeight="Bold" Click="Run_Click"/>
+                <Button Content="✓" ToolTip="Compile" Width="30" Click="Compile_Click"/>
+                <Separator/>
+                <Button Content="📁" ToolTip="Insert Module" Width="30" Click="InsertModule_Click"/>
+            </ToolBar>
+        </ToolBarTray>
 
-            <Border Grid.Column="0" BorderBrush="#CCC" BorderThickness="1" CornerRadius="3"
-                    Background="#F7F7F7" Padding="4">
-                <DockPanel>
-                    <TextBlock DockPanel.Dock="Top" Text="Project" FontWeight="SemiBold" FontSize="12"
-                               Margin="2,0,0,4"/>
-                    <TextBlock DockPanel.Dock="Top" x:Name="ProjectName" FontSize="11" Foreground="#555"
-                               Margin="2,0,0,6" Text="MacroProject"/>
-                    <TextBlock DockPanel.Dock="Top" Text="Modules" FontWeight="SemiBold" FontSize="11"
-                               Foreground="#666" Margin="2,0,0,2"/>
-                    <ListBox x:Name="ModuleList" BorderThickness="0" Background="Transparent"
-                             MouseDoubleClick="ModuleList_DoubleClick"/>
-                </DockPanel>
-            </Border>
-
-            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch"
-                          Background="#DDD"/>
-
-            <Grid Grid.Column="2">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="5"/>
-                    <RowDefinition Height="190"/>
-                </Grid.RowDefinitions>
-
-                <Border Grid.Row="0" BorderBrush="#BBB" BorderThickness="1" CornerRadius="3">
-                    <avalonEdit:TextEditor x:Name="CodeEditor"
-                                           FontFamily="Consolas" FontSize="13"
-                                           ShowLineNumbers="True"
-                                           WordWrap="False"
-                                           HorizontalScrollBarVisibility="Auto"
-                                           VerticalScrollBarVisibility="Auto"
-                                           Background="White">
-                        <avalonEdit:TextEditor.Options>
-                            <avalonEdit:TextEditorOptions ConvertTabsToSpaces="True"
-                                                             IndentationSize="4"/>
-                        </avalonEdit:TextEditor.Options>
-                    </avalonEdit:TextEditor>
-                </Border>
-
-                <GridSplitter Grid.Row="1" Height="5" HorizontalAlignment="Stretch" Background="#DDD"/>
-
-                <!-- Bottom: Immediate + Error List tabs -->
-                <TabControl x:Name="BottomTabs" Grid.Row="2" Margin="0,4,0,0">
-                    <TabItem Header="Immediate">
-                        <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True"
-                                 FontFamily="Consolas" FontSize="12" Padding="6"
-                                 VerticalScrollBarVisibility="Auto" BorderThickness="1"
-                                 Background="#FAFAFA"/>
-                    </TabItem>
-                    <TabItem Header="Error List">
-                        <ListBox x:Name="ErrorList" BorderThickness="1" MouseDoubleClick="ErrorList_DoubleClick">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock FontFamily="Consolas" FontSize="12">
-                                        <Run Text="{Binding Line, StringFormat='Ln {0}'}" Foreground="Gray"/>
-                                        <Run Text="{Binding Column, StringFormat=', Col {0}'}" Foreground="Gray"/>
-                                        <Run Text="{Binding Severity}" FontWeight="SemiBold"/>
-                                        <Run Text="{Binding Message}"/>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </TabItem>
-                </TabControl>
-            </Grid>
-        </Grid>
-
-        <!-- Status bar -->
-        <StatusBar Grid.Row="2" Margin="0,6,0,0">
+        <!-- ================= STATUS BAR ================= -->
+        <StatusBar DockPanel.Dock="Bottom">
             <StatusBarItem>
                 <TextBlock x:Name="StatusText" FontSize="11" Text="Ready"/>
             </StatusBarItem>
             <Separator/>
             <StatusBarItem>
-                <TextBlock x:Name="EntryHint" FontSize="11" Foreground="Gray"
-                           Text="Tip: right-click Run Macro to pick a Sub"/>
+                <TextBlock x:Name="PosText" FontSize="11" Foreground="Gray" Text="Ln 1, Col 1"/>
+            </StatusBarItem>
+            <Separator/>
+            <StatusBarItem>
+                <TextBlock x:Name="FileText" FontSize="11" Foreground="Gray" Text="(unsaved macro project)"/>
             </StatusBarItem>
         </StatusBar>
-    </Grid>
+
+        <!-- ================= BODY ================= -->
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="ProjectCol" Width="210" MinWidth="0"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition x:Name="BottomRow" Height="180" MinHeight="0"/>
+            </Grid.RowDefinitions>
+
+            <!-- Project Explorer + Properties (left) -->
+            <Grid Grid.Column="0" Grid.Row="0" Grid.RowSpan="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="5"/>
+                    <RowDefinition x:Name="PropsRow" Height="150" MinHeight="0"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0" BorderBrush="#BBB" BorderThickness="0,0,1,0" Background="White">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Background="#E8E8E8" Padding="4,2">
+                            <TextBlock Text="Project Explorer" FontWeight="SemiBold" FontSize="11"/>
+                        </Border>
+                        <TreeView x:Name="ProjectTree" BorderThickness="0" Background="White"
+                                  MouseDoubleClick="ModuleTree_DoubleClick">
+                            <TreeViewItem x:Name="ProjectRoot" Header="VBAProject (WriterForge)" IsExpanded="True">
+                                <TreeViewItem Header="Modules" x:Name="ModulesNode" IsExpanded="True"/>
+                            </TreeViewItem>
+                        </TreeView>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Row="1" Background="#E8E8E8" Padding="4,2" BorderBrush="#BBB" BorderThickness="0,0,1,0">
+                    <TextBlock Text="Properties" FontWeight="SemiBold" FontSize="11"/>
+                </Border>
+                <Border Grid.Row="3" BorderBrush="#BBB" BorderThickness="0,0,1,0" Background="White">
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="6,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="55"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="(Name)" FontSize="11" Grid.Row="0" Grid.Column="0" VerticalAlignment="Center"/>
+                            <TextBox x:Name="PropName" Grid.Row="0" Grid.Column="1" FontSize="11" BorderThickness="0"
+                                     Background="Transparent" IsReadOnly="True" Padding="0"/>
+                            <TextBlock Text="Type" FontSize="11" Grid.Row="1" Grid.Column="0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="PropType" Grid.Row="1" Grid.Column="1" FontSize="11"
+                                       Text="Standard Module" VerticalAlignment="Center"/>
+                        </Grid>
+                        <TextBlock DockPanel.Dock="Bottom" Margin="6,0,6,4" FontSize="10" Foreground="Gray"
+                                   TextWrapping="Wrap" Text="Select a module in Project Explorer to view its properties."/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <GridSplitter Grid.Column="1" Grid.Row="0" Width="4" HorizontalAlignment="Stretch" Background="#DDD"/>
+
+            <!-- Code window -->
+            <Border Grid.Column="2" Grid.Row="0" BorderBrush="#BBB" BorderThickness="0,0,1,1" Background="White">
+                <avalonEdit:TextEditor x:Name="CodeEditor"
+                                       FontFamily="Consolas" FontSize="13"
+                                       ShowLineNumbers="True"
+                                       WordWrap="False"
+                                       HorizontalScrollBarVisibility="Auto"
+                                       VerticalScrollBarVisibility="Auto"
+                                       Background="White">
+                    <avalonEdit:TextEditor.Options>
+                        <avalonEdit:TextEditorOptions ConvertTabsToSpaces="True"
+                                                         IndentationSize="4"/>
+                    </avalonEdit:TextEditor.Options>
+                </avalonEdit:TextEditor>
+            </Border>
+
+            <!-- Bottom dock: Immediate / Error List -->
+            <Border Grid.Column="2" Grid.Row="1" Height="4" Background="#DDD"/>
+            <TabControl x:Name="BottomTabs" Grid.Column="2" Grid.Row="2"
+                        BorderBrush="#BBB" BorderThickness="0,0,1,1" Background="White">
+                <TabItem Header="Immediate">
+                    <TextBox x:Name="OutputBox" IsReadOnly="True" AcceptsReturn="True"
+                             FontFamily="Consolas" FontSize="12" Padding="6"
+                             VerticalScrollBarVisibility="Auto" BorderThickness="0"
+                             Background="White"/>
+                </TabItem>
+                <TabItem Header="Error List">
+                    <ListBox x:Name="ErrorList" BorderThickness="0" MouseDoubleClick="ErrorList_DoubleClick">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock FontFamily="Consolas" FontSize="12">
+                                    <Run Text="{Binding Line, StringFormat='Ln {0}'}" Foreground="Gray"/>
+                                    <Run Text="{Binding Column, StringFormat=', Col {0}'}" Foreground="Gray"/>
+                                    <Run Text="{Binding Severity}" FontWeight="SemiBold"/>
+                                    <Run Text="{Binding Message}"/>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </TabItem>
+            </TabControl>
+        </Grid>
+    </DockPanel>
 </Window>
