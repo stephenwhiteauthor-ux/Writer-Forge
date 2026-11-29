@@ -5948,7 +5948,10 @@ namespace WriterForge.Editor.Controls
                 }
                 else
                 {
-                    p.LineHeight = f.LineSpacingAt;
+                    // Empty/invalid value falls back to single line height.
+                    p.LineHeight = f.LineSpacingAt > 0
+                        ? f.LineSpacingAt
+                        : Math.Max(1, p.FontSize * (p.FontFamily?.LineSpacing ?? 1.2));
                 }
                 EditorTags.SetLineHeightRule(p, f.LineSpacingRule);
 

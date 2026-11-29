@@ -181,6 +181,13 @@ namespace WriterForge.Editor.Windows
         {
             if (_loading) return;
             SyncLineSpacingEnabled();
+            // Prefill an empty At least/Exactly box with the current line height.
+            if (LineSpacingBox.SelectedIndex is 3 or 4 &&
+                string.IsNullOrWhiteSpace(LineSpacingValueBox.Text))
+            {
+                var at = _editor.GetParagraphFormat().LineSpacingAt;
+                if (at > 0) LineSpacingValueBox.Text = Cm(at);
+            }
             Field_Changed(sender, e);
         }
 
