@@ -5864,6 +5864,83 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Paragraph dialog (Word-style) ----------
 
+        /// <summary>Snapshot of one paragraph's dialog-editable formatting (for Cancel).</summary>
+        public sealed class ParaFormatState
+        {
+            public Paragraph Para = null!;
+            public Thickness Margin;
+            public double TextIndent;
+            public double LineHeight;
+            public int LineHeightRule;
+            public TextAlignment Alignment;
+            public int TocLevel;
+            public bool WidowOrphan, KeepWithNext, KeepLinesTogether;
+            public bool PageBreakBefore, SuppressLineNumbers, NoHyphenate;
+        }
+
+        /// <summary>
+        /// Snapshot the selected paragraphs' formatting so a dialog Cancel can
+        /// restore it exactly (including NaN "auto" margins).
+        /// </summary>
+        public List<ParaFormatState> CaptureParagraphFormatState() =>
+            SelectedParagraphs().Select(p => new ParaFormatState
+            {
+                Para = p,
+                Margin = p.Margin,
+                TextIndent = p.TextIndent,
+                LineHeight = p.LineHeight,
+                LineHeightRule = EditorTags.GetLineHeightRule(p),
+                Alignment = p.TextAlignment,
+                TocLevel = EditorTags.GetTocLevel(p),
+                WidowOrphan = EditorTags.GetWidowOrphan(p),
+                KeepWithNext = EditorTags.GetKeepWithNext(p),
+                KeepLinesTogether = EditorTags.GetKeepLinesTogether(p),
+                PageBreakBefore = EditorTags.GetPageBreakBefore(p),
+                SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p),
+                NoHyphenate = EditorTags.GetNoHyphenate(p),
+            }).ToList();
+
+        /// <summary>Restore a snapshot taken by <see cref="CaptureParagraphFormatState"/>.</summary>
+        public void RestoreParagraphFormatState(List<ParaFormatState> states)
+        {
+            var changed = false;
+            foreach (var s in states)
+            {
+                var p = s.Para;
+                changed |= !p.Margin.Equals(s.Margin);
+                changed |= p.TextIndent != s.TextIndent || double.IsNaN(p.TextIndent) != double.IsNaN(s.TextIndent);
+                changed |= p.LineHeight != s.LineHeight || double.IsNaN(p.LineHeight) != double.IsNaN(s.LineHeight);
+                changed |= p.TextAlignment != s.Alignment;
+                changed |= EditorTags.GetLineHeightRule(p) != s.LineHeightRule;
+                changed |= EditorTags.GetTocLevel(p) != s.TocLevel;
+                changed |= EditorTags.GetWidowOrphan(p) != s.WidowOrphan;
+                changed |= EditorTags.GetKeepWithNext(p) != s.KeepWithNext;
+                changed |= EditorTags.GetKeepLinesTogether(p) != s.KeepLinesTogether;
+                changed |= EditorTags.GetPageBreakBefore(p) != s.PageBreakBefore;
+                changed |= EditorTags.GetSuppressLineNumbers(p) != s.SuppressLineNumbers;
+                changed |= EditorTags.GetNoHyphenate(p) != s.NoHyphenate;
+
+                p.Margin = s.Margin;
+                p.TextIndent = s.TextIndent;
+                p.LineHeight = s.LineHeight;
+                p.TextAlignment = s.Alignment;
+                EditorTags.SetLineHeightRule(p, s.LineHeightRule);
+                EditorTags.SetTocLevel(p, s.TocLevel);
+                EditorTags.SetWidowOrphan(p, s.WidowOrphan);
+                EditorTags.SetKeepWithNext(p, s.KeepWithNext);
+                EditorTags.SetKeepLinesTogether(p, s.KeepLinesTogether);
+                EditorTags.SetPageBreakBefore(p, s.PageBreakBefore);
+                EditorTags.SetSuppressLineNumbers(p, s.SuppressLineNumbers);
+                EditorTags.SetNoHyphenate(p, s.NoHyphenate);
+            }
+            if (changed)
+            {
+                NoteStructureChanged();
+                SetDirty(true);
+                SyncToolbar();
+            }
+        }
+
         /// <summary>All paragraph-format properties exposed by the Paragraph dialog.</summary>
         public sealed class ParagraphFormat
         {
@@ -5906,7 +5983,9 @@ namespace WriterForge.Editor.Controls
             var lineSpacingFactor = p.FontFamily?.LineSpacing ?? 1.2;
             f.LineSpacing = p.LineHeight > 0 && size > 0 ? p.LineHeight / (size * lineSpacingFactor) : 1.0;
             f.LineSpacingRule = EditorTags.GetLineHeightRule(p);
-            f.LineSpacingAt = p.LineHeight;
+            // Fall back to the single line height so the dialog's At least /
+            // Exactly box always has a sensible prefill (Word does the same).
+            f.LineSpacingAt = p.LineHeight > 0 ? p.LineHeight : size * lineSpacingFactor;
             f.WidowOrphan = EditorTags.GetWidowOrphan(p);
             f.KeepWithNext = EditorTags.GetKeepWithNext(p);
             f.KeepLinesTogether = EditorTags.GetKeepLinesTogether(p);
@@ -5944,7 +6023,8 @@ namespace WriterForge.Editor.Controls
                 {
                     var size = p.FontSize;
                     var factor = p.FontFamily?.LineSpacing ?? 1.2;
-                    p.LineHeight = size * factor * f.LineSpacing;
+                    // Non-positive factor falls back to single line height.
+                    p.LineHeight = size * factor * (f.LineSpacing > 0 ? f.LineSpacing : 1.0);
                 }
                 else
                 {

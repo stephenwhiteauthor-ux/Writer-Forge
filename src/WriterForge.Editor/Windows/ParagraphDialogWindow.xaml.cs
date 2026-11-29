@@ -15,6 +15,7 @@ namespace WriterForge.Editor.Windows
         private const double DipPerPoint = 96.0 / 72.0;
 
         private readonly EditorControl _editor;
+        private readonly List<EditorControl.ParaFormatState> _original;
         private bool _loading;
 
         public ParagraphDialogWindow(EditorControl editor)
@@ -22,6 +23,9 @@ namespace WriterForge.Editor.Windows
             InitializeComponent();
             _editor = editor;
             LoadFormat(editor.GetParagraphFormat());
+            // Snapshot so Cancel can restore the exact prior formatting
+            // (live-apply means changes are already on the paragraphs).
+            _original = editor.CaptureParagraphFormatState();
             // Editable combos don't expose TextChanged — hook their inner text box
             // so typed values apply live like the preset selections do.
             HookEditableText(SpaceBeforeBox);
@@ -164,6 +168,11 @@ namespace WriterForge.Editor.Windows
         {
             _editor.ApplyParagraphFormat(Collect());
             DialogResult = true;
+        }
+
+        private void Cancel_Click(object sender, RoutedEventArgs e)
+        {
+            _editor.RestoreParagraphFormatState(_original);
         }
 
         private void Field_Changed(object sender, RoutedEventArgs e) => ApplyLive();
