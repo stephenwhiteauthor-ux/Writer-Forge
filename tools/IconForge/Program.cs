@@ -33,8 +33,9 @@ foreach (var label in labels)
 {
     var slug = IconMap.Slug(label);
     if (rendered.ContainsKey(slug)) continue;
-    var (glyph, c1, c2) = IconMap.Spec(label);
+    var (glyph, c1, c2, body) = IconMap.Spec(label);
     var fontSize = glyph.Length > 3 ? 15 : glyph.Length > 1 ? 19 : 24;
+    var inner = body ?? $"""  <text x="24" y="{(glyph.Length > 1 ? 32 : 34)}" font-family="Segoe UI Symbol" font-size="{fontSize}" font-weight="bold" fill="white" text-anchor="middle">{Xml(glyph)}</text>""";
     var svg = $$"""
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
   <defs>
@@ -44,7 +45,7 @@ foreach (var label in labels)
   </defs>
   <rect x="1.5" y="1.5" width="45" height="45" rx="11" fill="url(#g)"/>
   <rect x="1.5" y="1.5" width="45" height="45" rx="11" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="1"/>
-  <text x="24" y="{{(glyph.Length > 1 ? 32 : 34)}}" font-family="Segoe UI Symbol" font-size="{{fontSize}}" font-weight="bold" fill="white" text-anchor="middle">{{Xml(glyph)}}</text>
+{{inner}}
 </svg>
 """;
     var svgPath = Path.Combine(iconDir, slug + ".svg");
@@ -70,6 +71,8 @@ Console.WriteLine($"rendered {rendered.Count} icons");
 var sb = new StringBuilder(xaml.Length + 65536);
 var pos = 0;
 var injected = 0;
+var iconAttrRx = new Regex(@"\s+(?:SmallImageSource|LargeImageSource|ImageSource|Icon)=""pack://application:,,,/Assets/Icons/[^""]*""");
+
 foreach (Match m in tagRx.Matches(xaml))
 {
     var tag = m.Value;
@@ -79,13 +82,17 @@ foreach (Match m in tagRx.Matches(xaml))
     if (label.Length == 0) { sb.Append(xaml, pos, m.Index - pos + tag.Length); pos = m.Index + tag.Length; continue; }
     var slug = IconMap.Slug(label);
     var kind = m.Groups[1].Value;
-    var attr = kind == "MenuItem" ? "Icon" : "ImageSource";
-    if (tag.Contains($"{attr}=")) { sb.Append(xaml, pos, m.Index - pos + tag.Length); pos = m.Index + tag.Length; continue; }
+
+    // strip any previously injected icon attrs, then add the right ones for this control type
+    tag = iconAttrRx.Replace(tag, "");
+    var uri = $"pack://application:,,,/Assets/Icons/{slug}.png";
+    var insert = kind == "MenuItem"
+        ? $" Icon=\"{uri}\""
+        : $" SmallImageSource=\"{uri}\" LargeImageSource=\"{uri}\"";
 
     // append preceding xaml + modified tag
     sb.Append(xaml, pos, m.Index - pos);
     var isSelfClose = tag.TrimEnd().EndsWith("/>");
-    var insert = $" {attr}=\"pack://application:,,,/Assets/Icons/{slug}.png\"";
     if (isSelfClose)
     {
         var cut = tag.LastIndexOf("/>", StringComparison.Ordinal);
@@ -95,7 +102,7 @@ foreach (Match m in tagRx.Matches(xaml))
     {
         sb.Append(tag[..^1]).Append(insert).Append(">");
     }
-    pos = m.Index + tag.Length;
+    pos = m.Index + m.Value.Length;
     injected++;
 }
 sb.Append(xaml, pos, xaml.Length - pos);

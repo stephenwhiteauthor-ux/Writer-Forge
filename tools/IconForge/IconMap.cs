@@ -301,6 +301,418 @@ public static class IconMap
         ["❶ callout"] = ("①", "#F39C12", "#B9770E"),
         ["≥"] = ("≥", "#8E6BBF", "#5B3E8E"),
         ["≤"] = ("≤", "#8E6BBF", "#5B3E8E"),
+        ["page setup..."] = ("📐", "#8E6BBF", "#5B3E8E"),
+        ["editor"] = ("✎", "#C0392B", "#7B241C"),
+        ["style"] = ("📚", "#8E6BBF", "#5B3E8E"),
+        ["a"] = ("a", "#8E6BBF", "#5B3E8E"),
+        ["b"] = ("b", "#5B8DEF", "#2B5EA7"),
+        ["i"] = ("i", "#2E8B57", "#1B5E3B"),
+        ["u"] = ("u", "#C0392B", "#7B241C"),
+        ["aa"] = ("aa", "#F1C40F", "#B7950B"),
+        ["highlight lines"] = ("🖍", "#F1C40F", "#B7950B"),
+        ["print high-contrast light"] = ("🌑", "#2C3E50", "#1A252F"),
+        ["editorial soft"] = ("📝", "#7D6608", "#4A3D05"),
+        ["solarized light"] = ("🌞", "#F39C12", "#B9770E"),
+        ["dark terminal"] = ("🖥", "#2C3E50", "#1A252F"),
+        ["print grayscale"] = ("◐", "#7D6608", "#4A3D05"),
+    };
+
+    // ---------- custom drawn bodies (white vector art inside the tile) ----------
+    private const string AlignLeftBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><line x1="11" y1="15" x2="37" y2="15"/><line x1="11" y1="24" x2="28" y2="24"/><line x1="11" y1="33" x2="37" y2="33"/></g>
+""";
+    private const string AlignCenterBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><line x1="15" y1="15" x2="33" y2="15"/><line x1="19" y1="24" x2="29" y2="24"/><line x1="15" y1="33" x2="33" y2="33"/></g>
+""";
+    private const string AlignRightBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><line x1="11" y1="15" x2="37" y2="15"/><line x1="20" y1="24" x2="37" y2="24"/><line x1="11" y1="33" x2="37" y2="33"/></g>
+""";
+    private const string JustifyBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="3.4" stroke-linecap="round"><line x1="11" y1="15" x2="37" y2="15"/><line x1="11" y1="24" x2="37" y2="24"/><line x1="11" y1="33" x2="37" y2="33"/></g>
+""";
+    private const string BulletsBody = """
+<g fill="#FFFFFF"><circle cx="12" cy="15" r="2.4"/><circle cx="12" cy="24" r="2.4"/><circle cx="12" cy="33" r="2.4"/></g><g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><line x1="19" y1="15" x2="36" y2="15"/><line x1="19" y1="24" x2="29" y2="24"/><line x1="19" y1="33" x2="36" y2="33"/></g>
+""";
+    private const string NumberingBody = """
+<g font-family="Segoe UI" font-size="10" font-weight="bold" fill="#FFFFFF" text-anchor="middle"><text x="11" y="18.5">1.</text><text x="11" y="27.5">2.</text><text x="11" y="36.5">3.</text></g><g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><line x1="19" y1="15" x2="36" y2="15"/><line x1="19" y1="24" x2="29" y2="24"/><line x1="19" y1="33" x2="36" y2="33"/></g>
+""";
+    private const string MultilevelBody = """
+<g fill="#FFFFFF"><rect x="9" y="13" width="4" height="4"/><rect x="15" y="22" width="4" height="4"/><rect x="21" y="31" width="4" height="4"/></g><g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><line x1="18" y1="15" x2="36" y2="15"/><line x1="24" y1="24" x2="36" y2="24"/><line x1="30" y1="33" x2="36" y2="33"/></g>
+""";
+    private const string TableGridBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.4"><rect x="10" y="12" width="28" height="24" rx="2"/><line x1="10" y1="20" x2="38" y2="20"/><line x1="10" y1="28" x2="38" y2="28"/><line x1="22" y1="12" x2="22" y2="36"/><line x1="30" y1="12" x2="30" y2="36"/></g>
+""";
+    private const string BordersBody = """
+<rect x="11" y="13" width="26" height="22" rx="2" fill="none" stroke="#FFFFFF" stroke-width="3.4"/>
+""";
+    private const string ShadingBody = """
+<rect x="11" y="13" width="26" height="22" rx="2" fill="rgba(0,0,0,0.30)" stroke="#FFFFFF" stroke-width="2.6"/><line x1="24" y1="13" x2="24" y2="35" stroke="#FFFFFF" stroke-width="2"/>
+""";
+    private const string ColumnsBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.4"><rect x="10" y="12" width="28" height="24" rx="2"/><line x1="19" y1="12" x2="19" y2="36"/><line x1="29" y1="12" x2="29" y2="36"/></g>
+""";
+    private const string PageBreakBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"><line x1="10" y1="17" x2="38" y2="17"/><path d="M24 21 v13 m-4.5 -4.5 L24 34 l4.5 -4.5"/></g>
+""";
+    private const string HeaderBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"><path d="M24 9 v13 m-5 -5 l5 -5 5 5"/><line x1="14" y1="30" x2="34" y2="30"/><line x1="14" y1="36" x2="26" y2="36"/></g>
+""";
+    private const string FooterBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round"><line x1="14" y1="14" x2="34" y2="14"/><line x1="14" y1="20" x2="26" y2="20"/><path d="M24 27 v13 m-5 -5 l5 5 5 -5"/></g>
+""";
+    private const string SplitBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.8"><rect x="10" y="12" width="28" height="24" rx="2"/><line x1="24" y1="12" x2="24" y2="36"/></g>
+""";
+    private const string SideBySideBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.6"><rect x="8" y="13" width="14" height="23" rx="1.5"/><rect x="26" y="13" width="14" height="23" rx="1.5"/><line x1="12" y1="19" x2="18" y2="19"/><line x1="12" y1="24" x2="18" y2="24"/><line x1="30" y1="19" x2="36" y2="19"/><line x1="30" y1="24" x2="36" y2="24"/></g>
+""";
+    private const string NewWindowBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.6"><rect x="15" y="19" width="21" height="16" rx="2" fill="rgba(0,0,0,0.25)"/><rect x="9" y="11" width="21" height="16" rx="2" fill="rgba(255,255,255,0.18)"/></g>
+""";
+    private const string SwitchWindowsBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.6"><rect x="8" y="14" width="17" height="20" rx="2" fill="rgba(0,0,0,0.22)"/><rect x="23" y="14" width="17" height="20" rx="2" fill="rgba(255,255,255,0.16)"/></g>
+""";
+    private const string CommentBody = """
+<g fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linejoin="round"><path d="M12 14 h24 a4 4 0 0 1 4 4 v10 a4 4 0 0 1 -4 4 h-11 l-5 5 v-5 h-8 a4 4 0 0 1 -4 -4 v-10 a4 4 0 0 1 4 -4 z"/><line x1="17" y1="21" x2="32" y2="21" stroke-width="2"/><line x1="17" y1="26" x2="26" y2="26" stroke-width="2"/></g>
+""";
+
+    // label(lower) -> drawn body; overrides the text glyph when present
+    private static readonly Dictionary<string, string> Bodies = new()
+    {
+        ["left"] = AlignLeftBody, ["align left"] = AlignLeftBody,
+        ["centre"] = AlignCenterBody, ["center"] = AlignCenterBody, ["align center"] = AlignCenterBody,
+        ["right"] = AlignRightBody, ["align right"] = AlignRightBody,
+        ["justify"] = JustifyBody,
+        ["bullets"] = BulletsBody, ["•   bulleted list"] = BulletsBody,
+        ["numbering"] = NumberingBody,
+        ["multilevel"] = MultilevelBody, ["multilevel list"] = MultilevelBody,
+        ["table"] = TableGridBody, ["tables"] = TableGridBody, ["draw table"] = TableGridBody, ["insert table..."] = TableGridBody,
+        ["borders"] = BordersBody,
+        ["shading"] = ShadingBody,
+        ["columns"] = ColumnsBody,
+        ["page break"] = PageBreakBody,
+        ["header"] = HeaderBody, ["edit header"] = HeaderBody,
+        ["footer"] = FooterBody, ["edit footer"] = FooterBody,
+        ["split"] = SplitBody,
+        ["side by side"] = SideBySideBody, ["view side by side"] = SideBySideBody,
+        ["new window"] = NewWindowBody,
+        ["switch windows"] = SwitchWindowsBody,
+        ["comment"] = CommentBody, ["new comment"] = CommentBody,
+    };
+
+    // ---------- keyword fallback: substring -> (glyph, c1, c2); first match wins ----------
+    private static readonly (string Kw, string Glyph, string C1, string C2)[] Keywords =
+    {
+        ("visual basic", "VB", "#5B8DEF", "#2B5EA7"), ("macro", "⚡", "#F39C12", "#B9770E"),
+        ("record", "⏺", "#F39C12", "#B9770E"), ("vba", "VB", "#5B8DEF", "#2B5EA7"),
+        ("developer", "🛠", "#7D6608", "#4A3D05"), ("code block", "</>", "#8E6BBF", "#5B3E8E"),
+        ("syntax", "</>", "#8E6BBF", "#5B3E8E"), ("snippet", "✂", "#E8A33D", "#B97A1E"),
+        ("directory", "📁", "#7D6608", "#4A3D05"), ("tree", "🌳", "#2E8B57", "#1B5E3B"),
+        ("indent", "⇥", "#7D6608", "#4A3D05"), ("outdent", "⇤", "#7D6608", "#4A3D05"),
+        ("sort", "⇅", "#5B8DEF", "#2B5EA7"), ("highlight", "🖍", "#F1C40F", "#B7950B"),
+        ("comment", "💬", "#5B8DEF", "#2B5EA7"), ("elide", "…", "#5B8DEF", "#2B5EA7"),
+        ("line numbers", "🔢", "#7D6608", "#4A3D05"), ("wrap", "↩", "#5B8DEF", "#2B5EA7"),
+        ("ruler", "📏", "#7D6608", "#4A3D05"), ("caption", "🏷", "#C0392B", "#7B241C"),
+        ("clipboard", "📋", "#E8A33D", "#B97A1E"), ("keycap", "🔢", "#7D6608", "#4A3D05"),
+        ("terminal", "⌨", "#2C3E50", "#1A252F"), ("diff", "±", "#8E6BBF", "#5B3E8E"),
+        ("folder", "📁", "#7D6608", "#4A3D05"), ("file", "📄", "#5B8DEF", "#2B5EA7"),
+        ("contact support", "🎧", "#5B8DEF", "#2B5EA7"), ("feedback", "💌", "#E74C3C", "#922B21"),
+        ("training", "🎓", "#8E6BBF", "#5B3E8E"), ("support", "🎧", "#5B8DEF", "#2B5EA7"),
+        ("track changes", "✎", "#C0392B", "#7B241C"), ("accept", "✓", "#2E8B57", "#1B5E3B"),
+        ("reject", "✕", "#E74C3C", "#922B21"), ("compare", "⇆", "#5B8DEF", "#2B5EA7"),
+        ("spelling", "✔", "#2E8B57", "#1B5E3B"), ("grammar", "✍", "#C0392B", "#7B241C"),
+        ("thesaurus", "📖", "#8E6BBF", "#5B3E8E"), ("word count", "🔢", "#7D6608", "#4A3D05"),
+        ("read aloud", "🔊", "#5B8DEF", "#2B5EA7"), ("accessibility", "♿", "#1ABC9C", "#148F77"),
+        ("translate", "🌐", "#1ABC9C", "#148F77"), ("smart quote", "❝", "#7D6608", "#4A3D05"),
+        ("whitespace", "␣", "#7D6608", "#4A3D05"), ("typography", "🔤", "#C0392B", "#7B241C"),
+        ("restrict", "🔒", "#E74C3C", "#922B21"), ("protect", "🛡", "#2E8B57", "#1B5E3B"),
+        ("author", "👤", "#5B8DEF", "#2B5EA7"), ("template", "📋", "#E8A33D", "#B97A1E"),
+        ("add-in", "🔌", "#7D6608", "#4A3D05"), ("content control", "🎛", "#8E6BBF", "#5B3E8E"),
+        ("checkbox", "☑", "#2E8B57", "#1B5E3B"), ("combo box", "🔽", "#5B8DEF", "#2B5EA7"),
+        ("drop-down", "🔽", "#5B8DEF", "#2B5EA7"), ("date picker", "📅", "#C0392B", "#7B241C"),
+        ("repeating", "🔁", "#1ABC9C", "#148F77"), ("design mode", "🛠", "#7D6608", "#4A3D05"),
+        ("properties", "⚙", "#7D6608", "#4A3D05"), ("group", "🗂", "#5B8DEF", "#2B5EA7"),
+        ("ungroup", "📤", "#5B8DEF", "#2B5EA7"), ("legacy", "📜", "#7D6608", "#4A3D05"),
+        ("xml", "🧾", "#E8A33D", "#B97A1E"), ("equation", "∑", "#8E6BBF", "#5B3E8E"),
+        ("symbol", "Ω", "#8E6BBF", "#5B3E8E"), ("fraction", "½", "#8E6BBF", "#5B3E8E"),
+        ("script", "ˣ", "#8E6BBF", "#5B3E8E"), ("radical", "√", "#8E6BBF", "#5B3E8E"),
+        ("bracket", "⟨⟩", "#8E6BBF", "#5B3E8E"), ("accent", "^", "#8E6BBF", "#5B3E8E"),
+        ("matrix", "▦", "#8E6BBF", "#5B3E8E"), ("vector", "→", "#8E6BBF", "#5B3E8E"),
+        ("limit", "lim", "#8E6BBF", "#5B3E8E"), ("derivative", "∂", "#8E6BBF", "#5B3E8E"),
+        ("integral", "∫", "#8E6BBF", "#5B3E8E"), ("function", "ƒ", "#8E6BBF", "#5B3E8E"),
+        ("logic", "⊢", "#8E6BBF", "#5B3E8E"), ("set", "∈", "#8E6BBF", "#5B3E8E"),
+        ("geometry", "△", "#8E6BBF", "#5B3E8E"), ("calculus", "∫", "#8E6BBF", "#5B3E8E"),
+        ("number theory", "🔢", "#8E6BBF", "#5B3E8E"), ("probability", "🎲", "#8E6BBF", "#5B3E8E"),
+        ("statistic", "📊", "#8E6BBF", "#5B3E8E"), ("linear", "📏", "#8E6BBF", "#5B3E8E"),
+        ("chemistry", "⚗", "#8E6BBF", "#5B3E8E"), ("physics", "⚛", "#8E6BBF", "#5B3E8E"),
+        ("connective", "∧", "#8E6BBF", "#5B3E8E"), ("quantifier", "∀", "#8E6BBF", "#5B3E8E"),
+        ("sequence", "∑", "#8E6BBF", "#5B3E8E"), ("algebra", "𝑥", "#8E6BBF", "#5B3E8E"),
+        ("engineering", "⚙", "#7D6608", "#4A3D05"), ("combinatoric", "C", "#8E6BBF", "#5B3E8E"),
+        ("distribut", "📈", "#8E6BBF", "#5B3E8E"), ("complex", "ℂ", "#8E6BBF", "#5B3E8E"),
+        ("coordinate", "📐", "#8E6BBF", "#5B3E8E"), ("identit", "≡", "#8E6BBF", "#5B3E8E"),
+        ("series", "∑", "#8E6BBF", "#5B3E8E"), ("polynomial", "𝑥", "#8E6BBF", "#5B3E8E"),
+        ("system", "⊞", "#8E6BBF", "#5B3E8E"), ("piecewise", "⎧", "#8E6BBF", "#5B3E8E"),
+        ("boxed", "▢", "#8E6BBF", "#5B3E8E"), ("bracket", "⟨⟩", "#8E6BBF", "#5B3E8E"),
+        ("truth table", "▦", "#8E6BBF", "#5B3E8E"), ("karnaugh", "▦", "#8E6BBF", "#5B3E8E"),
+        ("k-map", "▦", "#8E6BBF", "#5B3E8E"), ("logic gate", "⚡", "#F39C12", "#B9770E"),
+        ("iec", "⚡", "#F39C12", "#B9770E"), ("set op", "∈", "#8E6BBF", "#5B3E8E"),
+        ("element", "∈", "#8E6BBF", "#5B3E8E"), ("subset", "⊂", "#8E6BBF", "#5B3E8E"),
+        ("union", "∪", "#8E6BBF", "#5B3E8E"), ("intersection", "∩", "#8E6BBF", "#5B3E8E"),
+        ("difference", "∖", "#8E6BBF", "#5B3E8E"), ("empty", "∅", "#8E6BBF", "#5B3E8E"),
+        ("universal", "𝒰", "#8E6BBF", "#5B3E8E"), ("powerset", "𝒫", "#8E6BBF", "#5B3E8E"),
+        ("product", "×", "#8E6BBF", "#5B3E8E"), ("builder", "{}", "#8E6BBF", "#5B3E8E"),
+        ("roster", "{", "#8E6BBF", "#5B3E8E"), ("indexed", "{", "#8E6BBF", "#5B3E8E"),
+        ("factorial", "!", "#8E6BBF", "#5B3E8E"), ("permutation", "P", "#8E6BBF", "#5B3E8E"),
+        ("stirling", "S", "#8E6BBF", "#5B3E8E"), ("divides", "|", "#8E6BBF", "#5B3E8E"),
+        ("mod", "≡", "#8E6BBF", "#5B3E8E"), ("gcd", "gcd", "#8E6BBF", "#5B3E8E"),
+        ("lcm", "lcm", "#8E6BBF", "#5B3E8E"), ("totient", "φ", "#8E6BBF", "#5B3E8E"),
+        ("mobius", "μ", "#8E6BBF", "#5B3E8E"), ("probability", "P", "#8E6BBF", "#5B3E8E"),
+        ("bayes", "B", "#8E6BBF", "#5B3E8E"), ("expectation", "E", "#8E6BBF", "#5B3E8E"),
+        ("variance", "Var", "#8E6BBF", "#5B3E8E"), ("covariance", "Cov", "#8E6BBF", "#5B3E8E"),
+        ("mean", "x̄", "#8E6BBF", "#5B3E8E"), ("estimator", "θ̂", "#8E6BBF", "#5B3E8E"),
+        ("normal", "N", "#8E6BBF", "#5B3E8E"), ("binomial", "B", "#8E6BBF", "#5B3E8E"),
+        ("poisson", "P", "#8E6BBF", "#5B3E8E"), ("hypothesis", "H", "#8E6BBF", "#5B3E8E"),
+        ("unit", "m/s²", "#1ABC9C", "#148F77"), ("hz", "Hz", "#1ABC9C", "#148F77"),
+        ("isotope", "⚛", "#1ABC9C", "#148F77"), ("commutator", "[", "#8E6BBF", "#5B3E8E"),
+        ("equilibrium", "⇌", "#1ABC9C", "#148F77"), ("precipitate", "↓", "#1ABC9C", "#148F77"),
+        ("table of contents", "📑", "#C0392B", "#7B241C"), ("table of figures", "🖼", "#C0392B", "#7B241C"),
+        ("table of authorities", "⚖", "#C0392B", "#7B241C"), ("footnote", "📝", "#5B8DEF", "#2B5EA7"),
+        ("endnote", "📓", "#5B8DEF", "#2B5EA7"), ("citation", "❝", "#C0392B", "#7B241C"),
+        ("bibliography", "📚", "#8E6BBF", "#5B3E8E"), ("index", "📇", "#C0392B", "#7B241C"),
+        ("cross-reference", "🔀", "#5B8DEF", "#2B5EA7"), ("mark entry", "🏷", "#C0392B", "#7B241C"),
+        ("mark citation", "❝", "#C0392B", "#7B241C"), ("bookmark", "🔖", "#C0392B", "#7B241C"),
+        ("link", "🔗", "#5B8DEF", "#2B5EA7"), ("hyperlink", "🔗", "#5B8DEF", "#2B5EA7"),
+        ("header", "⬆", "#5B8DEF", "#2B5EA7"), ("footer", "⬇", "#5B8DEF", "#2B5EA7"),
+        ("page number", "🔢", "#5B8DEF", "#2B5EA7"), ("date", "📅", "#C0392B", "#7B241C"),
+        ("time", "🕐", "#C0392B", "#7B241C"), ("quick part", "⚡", "#F39C12", "#B9770E"),
+        ("cover page", "📕", "#C0392B", "#7B241C"), ("blank page", "📃", "#5B8DEF", "#2B5EA7"),
+        ("page break", "↵", "#5B8DEF", "#2B5EA7"), ("line break", "↵", "#5B8DEF", "#2B5EA7"),
+        ("section", "§", "#C0392B", "#7B241C"), ("field", "🗳", "#F39C12", "#B9770E"),
+        ("picture", "🖼", "#C0392B", "#7B241C"), ("image", "🖼", "#C0392B", "#7B241C"),
+        ("wordart", "🅰", "#C0392B", "#7B241C"), ("drop cap", "🔠", "#C0392B", "#7B241C"),
+        ("signature", "✍", "#1ABC9C", "#148F77"), ("watermark", "💧", "#5B8DEF", "#2B5EA7"),
+        ("page color", "🎨", "#C0392B", "#7B241C"), ("page border", "▭", "#8E6BBF", "#5B3E8E"),
+        ("margin", "📏", "#7D6608", "#4A3D05"), ("orientation", "🔄", "#5B8DEF", "#2B5EA7"),
+        ("size", "📐", "#5B8DEF", "#2B5EA7"), ("breaks", "↵", "#5B8DEF", "#2B5EA7"),
+        ("columns", "▤", "#5B8DEF", "#2B5EA7"), ("hyphenation", "➖", "#7D6608", "#4A3D05"),
+        ("hyphen", "➖", "#7D6608", "#4A3D05"), ("keep together", "🔗", "#5B8DEF", "#2B5EA7"),
+        ("position", "📍", "#5B8DEF", "#2B5EA7"), ("wrap text", "↩", "#5B8DEF", "#2B5EA7"),
+        ("envelope", "✉", "#C0392B", "#7B241C"), ("mail merge", "📨", "#C0392B", "#7B241C"),
+        ("recipient", "👥", "#C0392B", "#7B241C"), ("address", "📍", "#C0392B", "#7B241C"),
+        ("greeting", "👋", "#C0392B", "#7B241C"), ("rules", "📏", "#C0392B", "#7B241C"),
+        ("read mode", "📖", "#5B8DEF", "#2B5EA7"), ("print layout", "🖨", "#5B8DEF", "#2B5EA7"),
+        ("web layout", "🌐", "#1ABC9C", "#148F77"), ("outline", "☰", "#5B8DEF", "#2B5EA7"),
+        ("draft", "📝", "#7D6608", "#4A3D05"), ("focus", "🎯", "#E74C3C", "#922B21"),
+        ("immersive", "🥽", "#8E6BBF", "#5B3E8E"), ("vertical", "📜", "#5B8DEF", "#2B5EA7"),
+        ("zoom", "🔍", "#5B8DEF", "#2B5EA7"), ("one page", "📄", "#5B8DEF", "#2B5EA7"),
+        ("multiple pages", "📚", "#5B8DEF", "#2B5EA7"), ("page width", "↔", "#5B8DEF", "#2B5EA7"),
+        ("text width", "🔤", "#5B8DEF", "#2B5EA7"), ("whole page", "🗺", "#5B8DEF", "#2B5EA7"),
+        ("two pages", "📖", "#5B8DEF", "#2B5EA7"), ("arrange", "🗂", "#5B8DEF", "#2B5EA7"),
+        ("switch", "🔀", "#5B8DEF", "#2B5EA7"), ("synchronous", "🔗", "#1ABC9C", "#148F77"),
+        ("reset", "↺", "#7D6608", "#4A3D05"), ("navigation", "🧭", "#5B8DEF", "#2B5EA7"),
+        ("markup", "✎", "#C0392B", "#7B241C"), ("pane", "◧", "#5B8DEF", "#2B5EA7"),
+        ("find", "🔍", "#5B8DEF", "#2B5EA7"), ("search", "🔍", "#5B8DEF", "#2B5EA7"),
+        ("replace", "⇄", "#5B8DEF", "#2B5EA7"), ("select", "⬚", "#5B8DEF", "#2B5EA7"),
+        ("delete", "🗑", "#E74C3C", "#922B21"), ("remove", "🗑", "#E74C3C", "#922B21"),
+        ("insert", "📥", "#2E8B57", "#1B5E3B"), ("merge", "⬌", "#5B8DEF", "#2B5EA7"),
+        ("split cell", "⫿", "#5B8DEF", "#2B5EA7"), ("cell", "▦", "#5B8DEF", "#2B5EA7"),
+        ("row", "☰", "#5B8DEF", "#2B5EA7"), ("column", "▤", "#5B8DEF", "#2B5EA7"),
+        ("table", "▦", "#5B8DEF", "#2B5EA7"), ("chart", "📊", "#C0392B", "#7B241C"),
+        ("shape", "⬡", "#8E6BBF", "#5B3E8E"), ("icon", "⭐", "#F39C12", "#B9770E"),
+        ("screenshot", "📸", "#5B8DEF", "#2B5EA7"), ("video", "▶", "#E74C3C", "#922B21"),
+        ("audio", "🔊", "#8E6BBF", "#5B3E8E"), ("ink", "🖊", "#1ABC9C", "#148F77"),
+        ("math", "∑", "#8E6BBF", "#5B3E8E"), ("unicode", "Ω", "#8E6BBF", "#5B3E8E"),
+        ("latex", "TeX", "#8E6BBF", "#5B3E8E"), ("asciimath", "a/b", "#8E6BBF", "#5B3E8E"),
+        ("preferences", "⚙", "#7D6608", "#4A3D05"), ("settings", "⚙", "#7D6608", "#4A3D05"),
+        ("option", "⚙", "#7D6608", "#4A3D05"), ("about", "ℹ", "#5B8DEF", "#2B5EA7"),
+        ("help", "❓", "#5B8DEF", "#2B5EA7"), ("theme", "🎨", "#8E6BBF", "#5B3E8E"),
+        ("color", "🎨", "#C0392B", "#7B241C"), ("colour", "🎨", "#C0392B", "#7B241C"),
+        ("font", "🔤", "#C0392B", "#7B241C"), ("style", "✒", "#C0392B", "#7B241C"),
+        ("effect", "✨", "#F39C12", "#B9770E"), ("shadow", "🌑", "#5B8DEF", "#2B5EA7"),
+        ("glow", "💡", "#F39C12", "#B9770E"), ("reflection", "🪞", "#5B8DEF", "#2B5EA7"),
+        ("gradient", "🌈", "#C0392B", "#7B241C"), ("solid", "🟦", "#5B8DEF", "#2B5EA7"),
+        ("bold", "B", "#4A4A4A", "#1F1F1F"), ("italic", "I", "#4A4A4A", "#1F1F1F"),
+        ("underline", "U", "#4A4A4A", "#1F1F1F"), ("strike", "S", "#4A4A4A", "#1F1F1F"),
+        ("subscript", "x₂", "#4A4A4A", "#1F1F1F"), ("superscript", "x²", "#4A4A4A", "#1F1F1F"),
+        ("clear formatting", "A✕", "#E0604F", "#A83226"), ("format painter", "🖌", "#B678E8", "#7E3FBF"),
+        ("bullet", "•", "#2E8B57", "#1B5E3B"), ("number", "1.", "#2E8B57", "#1B5E3B"),
+        ("list", "☰", "#2E8B57", "#1B5E3B"), ("indent", "⇥", "#7D6608", "#4A3D05"),
+        ("border", "▭", "#8E6BBF", "#5B3E8E"), ("shading", "◼", "#F39C12", "#B9770E"),
+        ("spacing", "↕", "#5B8DEF", "#2B5EA7"), ("align", "≡", "#5B8DEF", "#2B5EA7"),
+        ("sort", "⇅", "#5B8DEF", "#2B5EA7"), ("direction", "⇅", "#5B8DEF", "#2B5EA7"),
+        ("ascend", "↑", "#2E8B57", "#1B5E3B"), ("descend", "↓", "#E74C3C", "#922B21"),
+        ("undo", "↶", "#5B8DEF", "#2B5EA7"), ("redo", "↷", "#5B8DEF", "#2B5EA7"),
+        ("paste", "📋", "#E8A33D", "#B97A1E"), ("cut", "✂", "#E8A33D", "#B97A1E"),
+        ("copy", "⧉", "#E8A33D", "#B97A1E"), ("save", "💾", "#2E8B57", "#1B5E3B"),
+        ("open", "📂", "#E8A33D", "#B97A1E"), ("new", "📄", "#5B8DEF", "#2B5EA7"),
+        ("print", "🖨", "#5B8DEF", "#2B5EA7"), ("export", "📤", "#2E8B57", "#1B5E3B"),
+        ("import", "📥", "#1ABC9C", "#148F77"), ("close", "✖", "#E74C3C", "#922B21"),
+        ("back", "←", "#5B8DEF", "#2B5EA7"), ("forward", "→", "#5B8DEF", "#2B5EA7"),
+        ("up", "↑", "#5B8DEF", "#2B5EA7"), ("down", "↓", "#5B8DEF", "#2B5EA7"),
+        ("left", "←", "#5B8DEF", "#2B5EA7"), ("right", "→", "#5B8DEF", "#2B5EA7"),
+        ("add", "＋", "#2E8B57", "#1B5E3B"), ("remove", "－", "#E74C3C", "#922B21"),
+        ("move", "✥", "#5B8DEF", "#2B5EA7"), ("drag", "✥", "#5B8DEF", "#2B5EA7"),
+        ("view", "👁", "#5B8DEF", "#2B5EA7"), ("eye", "👁", "#5B8DEF", "#2B5EA7"),
+        ("edit", "✎", "#5B8DEF", "#2B5EA7"), ("write", "✎", "#5B8DEF", "#2B5EA7"),
+        ("check", "✓", "#2E8B57", "#1B5E3B"), ("cross", "✕", "#E74C3C", "#922B21"),
+        ("warning", "⚠", "#F39C12", "#B9770E"), ("error", "⛔", "#E74C3C", "#922B21"),
+        ("info", "ℹ", "#5B8DEF", "#2B5EA7"), ("lock", "🔒", "#E74C3C", "#922B21"),
+        ("unlock", "🔓", "#2E8B57", "#1B5E3B"), ("key", "🔑", "#F39C12", "#B9770E"),
+        ("user", "👤", "#5B8DEF", "#2B5EA7"), ("users", "👥", "#5B8DEF", "#2B5EA7"),
+        ("mail", "✉", "#C0392B", "#7B241C"), ("email", "✉", "#C0392B", "#7B241C"),
+        ("phone", "📞", "#2E8B57", "#1B5E3B"), ("chat", "💬", "#5B8DEF", "#2B5EA7"),
+        ("star", "⭐", "#F39C12", "#B9770E"), ("heart", "❤", "#E74C3C", "#922B21"),
+        ("flag", "🚩", "#E74C3C", "#922B21"), ("tag", "🏷", "#C0392B", "#7B241C"),
+        ("pin", "📌", "#E74C3C", "#922B21"), ("clip", "📎", "#7D6608", "#4A3D05"),
+        ("paperclip", "📎", "#7D6608", "#4A3D05"), ("attachment", "📎", "#7D6608", "#4A3D05"),
+        ("calendar", "📅", "#C0392B", "#7B241C"), ("clock", "🕐", "#C0392B", "#7B241C"),
+        ("timer", "⏱", "#C0392B", "#7B241C"), ("history", "🕘", "#7D6608", "#4A3D05"),
+        ("refresh", "🔄", "#5B8DEF", "#2B5EA7"), ("reload", "🔄", "#5B8DEF", "#2B5EA7"),
+        ("sync", "🔄", "#1ABC9C", "#148F77"), ("download", "⬇", "#2E8B57", "#1B5E3B"),
+        ("upload", "⬆", "#C0392B", "#7B241C"), ("cloud", "☁", "#5B8DEF", "#2B5EA7"),
+        ("server", "🖥", "#2C3E50", "#1A252F"), ("database", "🗄", "#1ABC9C", "#148F77"),
+        ("code", "</>", "#8E6BBF", "#5B3E8E"), ("script", "</>", "#8E6BBF", "#5B3E8E"),
+        ("terminal", "⌨", "#2C3E50", "#1A252F"), ("console", "⌨", "#2C3E50", "#1A252F"),
+        ("language", "🔤", "#8E6BBF", "#5B3E8E"), ("parse", "🌳", "#2E8B57", "#1B5E3B"),
+        ("render", "🎨", "#8E6BBF", "#5B3E8E"), ("raw", "{}", "#2C3E50", "#1A252F"),
+        ("markdown", "#", "#2C3E50", "#1A252F"), ("svg", "🖼", "#8E6BBF", "#5B3E8E"),
+        ("png", "🖼", "#8E6BBF", "#5B3E8E"), ("guard", "🛡", "#2E8B57", "#1B5E3B"),
+        ("auto", "✨", "#F39C12", "#B9770E"), ("fit", "↔", "#5B8DEF", "#2B5EA7"),
+        ("scale", "↔", "#5B8DEF", "#2B5EA7"), ("fold", "▸", "#5B8DEF", "#2B5EA7"),
+        ("expand", "▾", "#5B8DEF", "#2B5EA7"), ("collapse", "▸", "#5B8DEF", "#2B5EA7"),
+        ("move up", "↑", "#5B8DEF", "#2B5EA7"), ("move down", "↓", "#5B8DEF", "#2B5EA7"),
+        ("navigate", "🧭", "#5B8DEF", "#2B5EA7"), ("previous", "⏮", "#5B8DEF", "#2B5EA7"),
+        ("next", "⏭", "#5B8DEF", "#2B5EA7"), ("first", "⏪", "#5B8DEF", "#2B5EA7"),
+        ("last", "⏩", "#5B8DEF", "#2B5EA7"), ("play", "▶", "#2E8B57", "#1B5E3B"),
+        ("pause", "⏸", "#F39C12", "#B9770E"), ("stop", "⏹", "#E74C3C", "#922B21"),
+        ("record", "⏺", "#E74C3C", "#922B21"), ("send", "➤", "#2E8B57", "#1B5E3B"),
+        ("share", "🔗", "#5B8DEF", "#2B5EA7"), ("embed", "🔗", "#5B8DEF", "#2B5EA7"),
+        ("detach", "🔗", "#E74C3C", "#922B21"), ("attach", "📎", "#7D6608", "#4A3D05"),
+        ("pin", "📌", "#E74C3C", "#922B21"), ("unpin", "📍", "#5B8DEF", "#2B5EA7"),
+        ("maximize", "⛶", "#5B8DEF", "#2B5EA7"), ("minimize", "🗕", "#7D6608", "#4A3D05"),
+        ("restore", "🗗", "#7D6608", "#4A3D05"), ("fullscreen", "⛶", "#5B8DEF", "#2B5EA7"),
+        ("grid", "▦", "#5B8DEF", "#2B5EA7"), ("ruler", "📏", "#7D6608", "#4A3D05"),
+        ("guide", "📏", "#7D6608", "#4A3D05"), ("template", "📋", "#E8A33D", "#B97A1E"),
+        ("snippet", "✂", "#E8A33D", "#B97A1E"), ("preset", "⚙", "#7D6608", "#4A3D05"),
+        ("default", "⭐", "#F39C12", "#B9770E"), ("custom", "🛠", "#7D6608", "#4A3D05"),
+        ("normal", "A", "#4A4A4A", "#1F1F1F"), ("plain", "A", "#4A4A4A", "#1F1F1F"),
+        ("rich", "A", "#C0392B", "#7B241C"), ("mono", "A", "#2C3E50", "#1A252F"),
+        ("serif", "A", "#7D6608", "#4A3D05"), ("sans", "A", "#5B8DEF", "#2B5EA7"),
+        ("script", "𝒜", "#8E6BBF", "#5B3E8E"), ("fraktur", "𝔄", "#8E6BBF", "#5B3E8E"),
+        ("calligraphic", "𝒜", "#8E6BBF", "#5B3E8E"), ("blackboard", "𝔸", "#8E6BBF", "#5B3E8E"),
+        ("upright", "A", "#4A4A4A", "#1F1F1F"), ("bold", "𝐀", "#2C3E50", "#1A252F"),
+        ("italic", "𝐴", "#8E6BBF", "#5B3E8E"), ("display", "A", "#5B8DEF", "#2B5EA7"),
+        ("inline", "A", "#5B8DEF", "#2B5EA7"), ("linear", "a/b", "#8E6BBF", "#5B3E8E"),
+        ("stacked", "a/b", "#8E6BBF", "#5B3E8E"), ("skewed", "a/b", "#8E6BBF", "#5B3E8E"),
+        ("paste formula", "∑", "#8E6BBF", "#5B3E8E"), ("type", "✎", "#5B8DEF", "#2B5EA7"),
+        ("click", "👆", "#F39C12", "#B9770E"), ("ink to math", "🖊", "#1ABC9C", "#148F77"),
+        ("preference", "⚙", "#7D6608", "#4A3D05"), ("option", "⚙", "#7D6608", "#4A3D05"),
+        ("manage", "🗂", "#5B8DEF", "#2B5EA7"), ("gallery", "🖼", "#C0392B", "#7B241C"),
+        ("rich text", "📝", "#C0392B", "#7B241C"), ("plain text", "📃", "#7D6608", "#4A3D05"),
+        ("picture", "🖼", "#C0392B", "#7B241C"), ("checkbox", "☑", "#2E8B57", "#1B5E3B"),
+        ("combobox", "🔽", "#5B8DEF", "#2B5EA7"), ("datepicker", "📅", "#C0392B", "#7B241C"),
+        ("dropdown", "🔽", "#5B8DEF", "#2B5EA7"), ("repeating section", "🔁", "#1ABC9C", "#148F77"),
+        ("design mode", "🛠", "#7D6608", "#4A3D05"), ("properties", "⚙", "#7D6608", "#4A3D05"),
+        ("group", "🗂", "#5B8DEF", "#2B5EA7"), ("ungroup", "📤", "#5B8DEF", "#2B5EA7"),
+        ("legacy", "📜", "#7D6608", "#4A3D05"), ("xml", "🧾", "#E8A33D", "#B97A1E"),
+        ("restrict", "🔒", "#E74C3C", "#922B21"), ("author", "👤", "#5B8DEF", "#2B5EA7"),
+        ("template", "📋", "#E8A33D", "#B97A1E"), ("add-in", "🔌", "#7D6608", "#4A3D05"),
+        ("macro", "⚡", "#F39C12", "#B9770E"), ("record", "⏺", "#F39C12", "#B9770E"),
+        ("pause", "⏸", "#F39C12", "#B9770E"), ("security", "🔒", "#E74C3C", "#922B21"),
+        ("snippet", "✂", "#E8A33D", "#B97A1E"), ("directory", "📁", "#7D6608", "#4A3D05"),
+        ("tree", "🌳", "#2E8B57", "#1B5E3B"), ("indent", "⇥", "#7D6608", "#4A3D05"),
+        ("outdent", "⇤", "#7D6608", "#4A3D05"), ("sort", "⇅", "#5B8DEF", "#2B5EA7"),
+        ("render", "🎨", "#8E6BBF", "#5B3E8E"), ("vector", "→", "#8E6BBF", "#5B3E8E"),
+        ("highlight", "🖍", "#F1C40F", "#B7950B"), ("comment", "#", "#7D6608", "#4A3D05"),
+        ("elide", "…", "#5B8DEF", "#2B5EA7"), ("caption", "🏷", "#C0392B", "#7B241C"),
+        ("line numbers", "🔢", "#7D6608", "#4A3D05"), ("wrap", "↩", "#5B8DEF", "#2B5EA7"),
+        ("width", "↔", "#5B8DEF", "#2B5EA7"), ("keep together", "🔗", "#5B8DEF", "#2B5EA7"),
+        ("clipboard", "📋", "#E8A33D", "#B97A1E"), ("smart guard", "</>", "#2E8B57", "#1B5E3B"),
+        ("keycap", "🔢", "#7D6608", "#4A3D05"), ("library", "📚", "#8E6BBF", "#5B3E8E"),
+        ("new directory", "📁", "#7D6608", "#4A3D05"), ("blank tree", "🌳", "#2E8B57", "#1B5E3B"),
+        ("import", "📥", "#1ABC9C", "#148F77"), ("parse", "🌳", "#2E8B57", "#1B5E3B"),
+        ("render style", "🎨", "#8E6BBF", "#5B3E8E"), ("box-drawing", "├", "#2C3E50", "#1A252F"),
+        ("move", "✥", "#5B8DEF", "#2B5EA7"), ("focus", "🎯", "#E74C3C", "#922B21"),
+        ("added", "＋", "#2E8B57", "#1B5E3B"), ("removed", "－", "#E74C3C", "#922B21"),
+        ("clear", "✕", "#E74C3C", "#922B21"), ("callout", "①", "#F39C12", "#B9770E"),
+        ("listing", "📄", "#7D6608", "#4A3D05"), ("terminal", "⌨", "#2C3E50", "#1A252F"),
+        ("auto-scale", "↔", "#5B8DEF", "#2B5EA7"), ("ruler warning", "⚠", "#F39C12", "#B9770E"),
+        ("contact", "🎧", "#5B8DEF", "#2B5EA7"), ("feedback", "💌", "#E74C3C", "#922B21"),
+        ("training", "🎓", "#8E6BBF", "#5B3E8E"),
+    };
+
+    // ---------- symbol -> ascii slug transliteration ----------
+    private static readonly Dictionary<char, string> SymbolSlugs = new()
+    {
+        ['↑'] = "uarr", ['↓'] = "darr", ['←'] = "larr", ['→'] = "rarr",
+        ['↕'] = "udarr", ['↔'] = "lrarr", ['⇈'] = "nearr", ['⇊'] = "searr",
+        ['⇠'] = "larr2", ['⇢'] = "rarr2", ['⇡'] = "uarr2", ['⇣'] = "darr2",
+        ['▲'] = "bigup", ['▼'] = "bigdown", ['◀'] = "bigleft", ['▶'] = "bigright",
+        ['△'] = "tri", ['▽'] = "tridown", ['▴'] = "smup", ['▾'] = "smdown",
+        ['±'] = "pm", ['×'] = "times", ['÷'] = "div", ['·'] = "dot",
+        ['∙'] = "dot", ['∘'] = "circ", ['•'] = "bullet",
+        ['∞'] = "inf", ['≠'] = "neq", ['≈'] = "approx", ['≡'] = "equiv-lines",
+        ['≤'] = "le", ['≥'] = "ge", ['∈'] = "in", ['∉'] = "notin",
+        ['∑'] = "sum", ['∏'] = "prod", ['∫'] = "int", ['∬'] = "int2",
+        ['∭'] = "int3", ['∮'] = "oint", ['∂'] = "del", ['∇'] = "grad",
+        ['√'] = "sqrt", ['∛'] = "cbrt", ['°'] = "deg", ['µ'] = "mu",
+        ['π'] = "pi", ['θ'] = "theta", ['λ'] = "lambda", ['μ'] = "mu",
+        ['σ'] = "sigma", ['φ'] = "phi", ['ψ'] = "psi", ['ω'] = "omega",
+        ['α'] = "alpha", ['β'] = "beta", ['γ'] = "gamma", ['δ'] = "delta",
+        ['ε'] = "epsilon", ['ρ'] = "rho", ['τ'] = "tau", ['κ'] = "kappa",
+        ['ν'] = "nu", ['ξ'] = "xi", ['η'] = "eta", ['ζ'] = "zeta",
+        ['ι'] = "iota", ['ο'] = "omicron", ['υ'] = "upsilon", ['χ'] = "chi",
+        ['Δ'] = "Delta", ['Ω'] = "Omega", ['Φ'] = "Phi", ['Ψ'] = "Psi",
+        ['Λ'] = "Lambda", ['Σ'] = "Sigma", ['Π'] = "Pi", ['Θ'] = "Theta",
+        ['Γ'] = "Gamma", ['Ξ'] = "Xi", ['Υ'] = "Upsilon",
+        ['∠'] = "angle", ['≅'] = "cong", ['∥'] = "parallel", ['⊥'] = "perp",
+        ['⟨'] = "lang", ['⟩'] = "rang", ['⌊'] = "lfloor", ['⌋'] = "rfloor",
+        ['⌈'] = "lceil", ['⌉'] = "rceil", ['‖'] = "norm", ['⁻'] = "sup-",
+        ['⁺'] = "sup+", ['ⁿ'] = "supn", ['′'] = "prime", ['″'] = "dprime",
+        ['‴'] = "tprime", ['ˆ'] = "hat", ['˜'] = "tilde", ['˙'] = "dot-above",
+        ['¨'] = "diaeresis", ['˚'] = "ring", ['˝'] = "hungarumlaut",
+        ['¯'] = "macron", ['˘'] = "breve", ['ˇ'] = "caron", ['ˋ'] = "grave",
+        ['ˊ'] = "acute",
+        ['ℝ'] = "R", ['ℕ'] = "N", ['ℤ'] = "Z", ['ℚ'] = "Q", ['ℂ'] = "C",
+        ['∅'] = "emptyset", ['∀'] = "forall", ['∃'] = "exists", ['¬'] = "not",
+        ['∧'] = "and", ['∨'] = "or", ['⊕'] = "oplus", ['⊗'] = "otimes",
+        ['∪'] = "cup", ['∩'] = "cap", ['⊂'] = "subset", ['⊃'] = "supset",
+        ['⊆'] = "subseteq", ['⊇'] = "supsete", ['⊄'] = "notsubset",
+        ['⊖'] = "ominus", ['⊙'] = "odot",
+        ['⊘'] = "oslash", ['⊚'] = "ocirc", ['⊛'] = "ostar", ['⊠'] = "sqcap",
+        ['⊡'] = "sqcup", ['⋃'] = "bigcup", ['⋂'] = "bigcap", ['⋁'] = "bigvee",
+        ['⋀'] = "bigwedge", ['⋄'] = "diamond", ['◇'] = "diamond2", ['◆'] = "blacklozenge",
+        ['▢'] = "square", ['▣'] = "squarefill", ['▤'] = "rectver", ['▥'] = "recthor",
+        ['▦'] = "rectgrid", ['▧'] = "quadgrid", ['▨'] = "quadvert", ['▩'] = "quadhor",
+        ['□'] = "box", ['■'] = "block", ['▪'] = "smallblock", ['▫'] = "smallsquare",
+        ['◦'] = "openbullet",
+        ['⊏'] = "sqsubset", ['⊐'] = "sqsupset", ['⋐'] = "sqsubseteq", ['⋑'] = "sqsupseteq",
+        ['⇒'] = "implies", ['⇔'] = "iff", ['⇐'] = "impliedby", ['⇑'] = "uparrow",
+        ['⇓'] = "downarrow", ['⇕'] = "updownarrow", ['↦'] = "mapsto", ['↪'] = "hook",
+        ['↩'] = "hookleft", ['↶'] = "curveleft", ['↷'] = "curveright",
+        ['⇌'] = "rightleftarrows", ['⇄'] = "rightleftarrow", ['⇆'] = "leftrightarrow",
+        ['⇋'] = "leftrightarrows", ['⟶'] = "longrightarrow",
+        ['⟵'] = "longleftarrow", ['⟷'] = "longleftrightarrow",
+        ['ℏ'] = "hbar", ['ℓ'] = "ell", ['ℯ'] = "expi", ['ℊ'] = "gscript",
+        ['ℴ'] = "oscript", ['ℎ'] = "hscript", ['ℼ'] = "mscript", ['ℽ'] = "ascript",
+        ['№'] = "numero", ['™'] = "tm", ['©'] = "copyright", ['®'] = "registered",
+        ['†'] = "dagger", ['‡'] = "ddagger", ['§'] = "section", ['¶'] = "pilcrow",
+        ['⁂'] = "asterism", ['※'] = "reference", ['℗'] = "sound", ['℠'] = "sm",
+        ['ⅆ'] = "dd", ['Ⅎ'] = "Finv", ['℧'] = "impedance",
+        ['Å'] = "angstrom", ['℮'] = "estimated", ['℡'] = "tel",
+        ['⸻'] = "triplebar", ['⏤'] = "hyphenbullet", ['⎯'] = "horizontalbar",
+        ['⌐'] = "negation", ['¦'] = "brokenbar",
+        ['⁄'] = "fraction-slash", ['∕'] = "div-slash", ['∖'] = "setminus",
+        ['⊽'] = "barwedge", ['⋏'] = "leftsqbracket",
+        ['⦃'] = "lbrace", ['⦄'] = "rbrace",
+        ['⟪'] = "llangle", ['⟫'] = "rrangle", ['⟦'] = "llbracket", ['⟧'] = "rrbracket",
+        ['⎡'] = "lmoustache", ['⎣'] = "rmoustache", ['⎢'] = "vbar", ['⎥'] = "vbar",
+        ['⎧'] = "lbrace-top", ['⎨'] = "lbrace-mid", ['⎩'] = "lbrace-bot",
+        ['⎫'] = "rbrace-top", ['⎬'] = "rbrace-mid", ['⎭'] = "rbrace-bot",
+        ['⎮'] = "bracevert", ['⎰'] = "toppar", ['⎱'] = "botpar",
+        ['⁅'] = "lsqb", ['⁆'] = "rsqb", ['⁽'] = "lparen", ['⁾'] = "rparen",
+        ['₍'] = "lsqbsub", ['₎'] = "rsqbsub", ['₊'] = "sub+", ['₋'] = "sub-",
+        ['₌'] = "sub=",
     };
 
     private static readonly (string C1, string C2)[] Palette =
@@ -316,21 +728,34 @@ public static class IconMap
         var s = label.ToLowerInvariant();
         var sb = new System.Text.StringBuilder();
         foreach (var ch in s)
-            sb.Append(char.IsLetterOrDigit(ch) ? ch : '-');
-        var slug = sb.ToString().Trim('-');
+        {
+            if (ch < 128 && (char.IsLetterOrDigit(ch))) { sb.Append(ch); continue; }
+            if (ch == ' ' || ch == '-' || ch == '_') { sb.Append('-'); continue; }
+            if (SymbolSlugs.TryGetValue(ch, out var mapped)) { sb.Append('-').Append(mapped).Append('-'); continue; }
+            if (ch >= '₀' && ch <= '₉') { sb.Append("-sub").Append(ch - '₀').Append('-'); continue; }
+            if (ch >= '⁰' && ch <= '⁹') { sb.Append("-sup").Append(ch - '⁰').Append('-'); continue; }
+            if (ch is >= 'ₐ' and <= 'ₓ') { sb.Append("-sub").Append((char)('a' + (ch - 'ₐ'))).Append('-'); continue; }
+            if (char.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            sb.Append("-s").Append(((int)ch).ToString("x")).Append('-');
+        }
+        var slug = sb.ToString();
         while (slug.Contains("--")) slug = slug.Replace("--", "-");
+        slug = slug.Trim('-');
         return slug.Length == 0 ? "icon" : slug;
     }
 
-    public static (string Glyph, string C1, string C2) Spec(string label)
+    public static (string Glyph, string C1, string C2, string? Body) Spec(string label)
     {
         var key = label.Trim().ToLowerInvariant();
-        if (Known.TryGetValue(key, out var k)) return k;
+        var body = Bodies.TryGetValue(key, out var b) ? b : null;
+        if (Known.TryGetValue(key, out var k)) return (k.Glyph, k.C1, k.C2, body);
+        foreach (var (kw, g, c1, c2) in Keywords)
+            if (key.Contains(kw)) return (g, c1, c2, body);
         // monogram: letters only, up to 2 chars
         var letters = new string(key.Where(char.IsLetter).Take(2).ToArray()).ToUpperInvariant();
         var glyph = letters.Length > 0 ? letters : key.Length > 0 ? key[..1].ToUpperInvariant() : "?";
         var h = Math.Abs(label.GetHashCode());
-        var (c1, c2) = Palette[h % Palette.Length];
-        return (glyph, c1, c2);
+        var (pc1, pc2) = Palette[h % Palette.Length];
+        return (glyph, pc1, pc2, body);
     }
 }
