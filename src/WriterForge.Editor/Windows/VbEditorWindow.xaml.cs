@@ -268,8 +268,11 @@ End Module";
             if (_spans is null || !_spans.TryGetValue(line.LineNumber, out var spans)) return;
             foreach (var s in spans)
             {
-                var st = s.Start; var len = s.Len; var brush = s.Brush;
-                ChangeLinePart(line.Offset + st, len, el => el.TextRunProperties.SetForegroundBrush(brush));
+                var start = line.Offset + s.Start;
+                var end = Math.Min(line.Offset + line.Length, start + s.Len);
+                if (end <= start) continue;
+                var brush = s.Brush;
+                ChangeLinePart(start, end, el => el.TextRunProperties.SetForegroundBrush(brush));
             }
         }
 

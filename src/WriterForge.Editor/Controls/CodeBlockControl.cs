@@ -591,8 +591,11 @@ namespace WriterForge.Editor.Controls
                 if (_spans is null || !_spans.TryGetValue(line.LineNumber, out var spans)) return;
                 foreach (var s in spans)
                 {
-                    var st = s.Start; var len = s.Len; var brush = s.Brush;
-                    ChangeLinePart(line.Offset + st, len, el => el.TextRunProperties.SetForegroundBrush(brush));
+                    var start = line.Offset + s.Start;
+                    var end = Math.Min(line.Offset + line.Length, start + s.Len);
+                    if (end <= start) continue;
+                    var brush = s.Brush;
+                    ChangeLinePart(start, end, el => el.TextRunProperties.SetForegroundBrush(brush));
                 }
             }
 
@@ -675,14 +678,14 @@ namespace WriterForge.Editor.Controls
                         '@' => Color.FromRgb(0x20, 0x60, 0xC0),
                         _ => Color.FromRgb(0x60, 0x60, 0x60),
                     };
-                    ChangeLinePart(line.Offset, line.Length, el =>
+                    ChangeLinePart(line.Offset, line.Offset + line.Length, el =>
                         el.TextRunProperties.SetForegroundBrush(new SolidColorBrush(c)));
                 }
                 else // terminal: color the prompt prefix
                 {
                     var promptLen = PromptLength(text);
                     if (promptLen == 0) return;
-                    ChangeLinePart(line.Offset, promptLen, el =>
+                    ChangeLinePart(line.Offset, line.Offset + promptLen, el =>
                         el.TextRunProperties.SetForegroundBrush(new SolidColorBrush(Color.FromRgb(0x1E, 0x8E, 0x3E))));
                 }
             }
