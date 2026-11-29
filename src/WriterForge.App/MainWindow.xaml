@@ -8,6 +8,7 @@
         xmlns:ribbon="clr-namespace:System.Windows.Controls.Ribbon;assembly=System.Windows.Controls.Ribbon"
         mc:Ignorable="d"
         Title="WriterForge" Height="700" Width="1100"
+        Icon="app.ico"
         WindowStartupLocation="CenterScreen">
 
     <RibbonWindow.InputBindings>
