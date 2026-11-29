@@ -27,6 +27,8 @@ public static class RibbonGroupLauncher
         EventManager.RegisterRoutedEvent(
             "LauncherClick", RoutingStrategy.Bubble, typeof(RoutedEventHandler), typeof(RibbonGroupLauncher));
 
+    private static readonly Dictionary<RibbonGroup, int> _attachRetries = new();
+
     private static readonly DependencyPropertyKey ButtonPropertyKey =
         DependencyProperty.RegisterAttachedReadOnly(
             "LauncherButton", typeof(FrameworkElement), typeof(RibbonGroupLauncher),
@@ -80,6 +82,10 @@ public static class RibbonGroupLauncher
     {
         if (group.GetValue(ButtonPropertyKey.DependencyProperty) is not null) return;
 
+        // Force template realization — at Loaded time the RibbonGroup template
+        // may not be applied yet, which previously made the attach silently fail.
+        group.ApplyTemplate();
+
         // The ribbon template hosts the group's items in a named ItemsPresenter
         // inside a Grid that also holds the header. Anchor the arrow to the
         // outermost Panel below the group so it sits at the bottom-right of the
@@ -89,7 +95,17 @@ public static class RibbonGroupLauncher
         Panel? root = null;
         for (var node = presenter as DependencyObject; node != null && node != group; node = VisualTreeHelper.GetParent(node))
             if (node is Panel p) root = p;
-        if (root == null) return;
+        if (root == null)
+        {
+            // Template still not ready — retry a few times as layout settles.
+            if (_attachRetries.TryGetValue(group, out var n) && n < 5)
+            {
+                _attachRetries[group] = n + 1;
+                group.Dispatcher.BeginInvoke(new Action(() => TryAttach(group)),
+                    System.Windows.Threading.DispatcherPriority.ContextIdle);
+            }
+            return;
+        }
 
         var btn = new Border
         {
@@ -111,6 +127,7 @@ public static class RibbonGroupLauncher
         btn.VerticalAlignment = VerticalAlignment.Bottom;
         root.Children.Add(btn);
         group.SetValue(ButtonPropertyKey, btn);
+        _attachRetries.Remove(group);
 
         // Hide the arrow while the group is collapsed into its drop-down button.
         System.ComponentModel.DependencyPropertyDescriptor
