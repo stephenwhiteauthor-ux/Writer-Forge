@@ -71,7 +71,7 @@ Console.WriteLine($"rendered {rendered.Count} icons");
 var sb = new StringBuilder(xaml.Length + 65536);
 var pos = 0;
 var injected = 0;
-var iconAttrRx = new Regex(@"\s+(?:SmallImageSource|LargeImageSource|ImageSource|Icon)=""pack://application:,,,/Assets/Icons/[^""]*""");
+var iconAttrRx = new Regex(@"\s+(?:SmallImageSource|LargeImageSource|ImageSource|Icon)=""pack://application:,,,/assets/icons/[^""]*""");
 
 foreach (Match m in tagRx.Matches(xaml))
 {
@@ -85,7 +85,7 @@ foreach (Match m in tagRx.Matches(xaml))
 
     // strip any previously injected icon attrs, then add the right ones for this control type
     tag = iconAttrRx.Replace(tag, "");
-    var uri = $"pack://application:,,,/Assets/Icons/{slug}.png";
+    var uri = $"pack://application:,,,/assets/icons/{slug}.png";
     var insert = kind == "MenuItem"
         ? $" Icon=\"{uri}\""
         : $" SmallImageSource=\"{uri}\" LargeImageSource=\"{uri}\"";
