@@ -210,6 +210,8 @@ namespace WriterForge.Editor.Services
                 p is not null && (p.Lines.Count > 0 || p.Tables.Count > 0 || p.UiBlocks.Count > 0);
 
             var flowBlocks = BlockTree.FlowBlocks(document).ToList();
+            Paragraph? prevFlowPara = null;
+            var prevSpaceAfter = 0.0;
             for (var fbi = 0; fbi < flowBlocks.Count; fbi++)
             {
                 var block = flowBlocks[fbi];
@@ -238,6 +240,7 @@ namespace WriterForge.Editor.Services
                     spec = newSpec;
                     colSlot = 0;
                     sheetCount++;
+                    prevFlowPara = null;
                     if (type is "evenPage" or "oddPage")
                         pendingParity = type == "oddPage" ? 1 : 0;
                     continue;
@@ -266,6 +269,7 @@ namespace WriterForge.Editor.Services
                     page ??= NewPage();
                     page.UiBlocks.Add(new UiBlockPlacement { Container = buc, Top = y, Height = height });
                     y += height + 6;
+                    prevFlowPara = null;
                     continue;
                 }
 
@@ -283,6 +287,7 @@ namespace WriterForge.Editor.Services
                     page ??= NewPage();
                     page.Tables.Add(new TablePlacement { Table = table, Top = y, Height = tm.Height });
                     y += tm.Height;
+                    prevFlowPara = null;
                     continue;
                 }
 
@@ -298,7 +303,18 @@ namespace WriterForge.Editor.Services
                 // NaN (auto) resolves through the paragraph style.
                 var spaceBefore = ParagraphMetrics.SpacingBefore(para);
                 if (spaceBefore > 0 && PageHasContent(page))
+                {
+                    // Contextual spacing: same-style neighbours don't stack
+                    // before+after — the gap is the larger of the two, not
+                    // the sum. prevSpaceAfter is already in y, so only the
+                    // excess of spaceBefore over it is added.
+                    if (prevFlowPara is not null &&
+                        EditorTags.GetStyleKey(prevFlowPara) == EditorTags.GetStyleKey(para) &&
+                        (EditorTags.GetContextualSpacing(para) ||
+                         EditorTags.GetContextualSpacing(prevFlowPara)))
+                        spaceBefore = Math.Max(0, spaceBefore - prevSpaceAfter);
                     y += spaceBefore;
+                }
 
                 var pmLines = pm.Lines;
                 var widowOrphan = EditorTags.GetWidowOrphan(para);
@@ -402,6 +418,8 @@ namespace WriterForge.Editor.Services
 
                 var spaceAfter = ParagraphMetrics.SpacingAfter(para);
                 if (spaceAfter > 0) y += spaceAfter;
+                prevFlowPara = para;
+                prevSpaceAfter = spaceAfter;
             }
 
             page ??= NewPage(); // empty document still gets one page

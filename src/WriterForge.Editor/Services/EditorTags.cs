@@ -191,6 +191,22 @@ namespace WriterForge.Editor.Services
         public static bool GetMarginMirrored(DependencyObject element) =>
             element.GetValue(MarginMirroredProperty) is true;
 
+        /// <summary>
+        /// Contextual spacing: don't stack space-before + space-after between
+        /// adjacent paragraphs that share the same style — the gap becomes the
+        /// larger of the two instead of the sum.
+        /// </summary>
+        public static readonly DependencyProperty ContextualSpacingProperty =
+            DependencyProperty.RegisterAttached(
+                "ContextualSpacing", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetContextualSpacing(DependencyObject element, bool value) =>
+            element.SetValue(ContextualSpacingProperty, value);
+
+        public static bool GetContextualSpacing(DependencyObject element) =>
+            element.GetValue(ContextualSpacingProperty) is true;
+
         /// <summary>Keep this paragraph on the same page as the next one (headings).</summary>
         public static readonly DependencyProperty KeepWithNextProperty =
             DependencyProperty.RegisterAttached(

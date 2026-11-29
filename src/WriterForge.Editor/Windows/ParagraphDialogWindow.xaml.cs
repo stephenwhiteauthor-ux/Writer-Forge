@@ -97,6 +97,7 @@ namespace WriterForge.Editor.Windows
                 SyncLineSpacingEnabled();
 
                 ChkMirrorIndents.IsChecked = f.MirrorIndents;
+                ChkContextualSpacing.IsChecked = f.ContextualSpacing;
                 ChkWidowOrphan.IsChecked = f.WidowOrphan;
                 ChkKeepNext.IsChecked = f.KeepWithNext;
                 ChkKeepLines.IsChecked = f.KeepLinesTogether;
@@ -136,6 +137,7 @@ namespace WriterForge.Editor.Windows
                 SuppressLineNumbers = ChkSuppressNumbers.IsChecked == true,
                 NoHyphenate = ChkNoHyphenate.IsChecked == true,
                 MirrorIndents = ChkMirrorIndents.IsChecked == true,
+                ContextualSpacing = ChkContextualSpacing.IsChecked == true,
             };
 
             switch (LineSpacingBox.SelectedIndex)

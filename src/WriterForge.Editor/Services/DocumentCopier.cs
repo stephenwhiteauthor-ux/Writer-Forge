@@ -70,6 +70,7 @@ namespace WriterForge.Editor.Services
             EditorTags.SetNoHyphenate(dst, EditorTags.GetNoHyphenate(src));
             EditorTags.SetLineHeightRule(dst, EditorTags.GetLineHeightRule(src));
             EditorTags.SetMirrorIndents(dst, EditorTags.GetMirrorIndents(src));
+            EditorTags.SetContextualSpacing(dst, EditorTags.GetContextualSpacing(src));
             // MarginMirrored is a transient page-slice marker — never copied.
         }
 

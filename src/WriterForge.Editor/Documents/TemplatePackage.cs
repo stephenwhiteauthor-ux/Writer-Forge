@@ -42,6 +42,8 @@ namespace WriterForge.Editor.Documents
         public bool PageBreakBefore { get; set; }
         public bool SuppressLineNumbers { get; set; }
         public bool NoHyphenate { get; set; }
+        public bool MirrorIndents { get; set; }
+        public bool ContextualSpacing { get; set; }
     }
 
     /// <summary>

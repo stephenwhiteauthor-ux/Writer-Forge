@@ -295,6 +295,10 @@ namespace WriterForge.Editor.Services
                 style.Setters.Add(new Setter(EditorTags.SuppressLineNumbersProperty, true));
             if (r.NoHyphenate)
                 style.Setters.Add(new Setter(EditorTags.NoHyphenateProperty, true));
+            if (r.MirrorIndents)
+                style.Setters.Add(new Setter(EditorTags.MirrorIndentsProperty, true));
+            if (r.ContextualSpacing)
+                style.Setters.Add(new Setter(EditorTags.ContextualSpacingProperty, true));
 
             return style;
         }
@@ -345,6 +349,10 @@ namespace WriterForge.Editor.Services
                         r.SuppressLineNumbers = s.Value is true; break;
                     case var p when p == EditorTags.NoHyphenateProperty:
                         r.NoHyphenate = s.Value is true; break;
+                    case var p when p == EditorTags.MirrorIndentsProperty:
+                        r.MirrorIndents = s.Value is true; break;
+                    case var p when p == EditorTags.ContextualSpacingProperty:
+                        r.ContextualSpacing = s.Value is true; break;
                 }
             }
             return r;

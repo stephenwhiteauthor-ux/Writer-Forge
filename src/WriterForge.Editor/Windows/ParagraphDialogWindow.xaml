@@ -97,6 +97,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Before:" VerticalAlignment="Center"/>
                             <ComboBox x:Name="SpaceBeforeBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6"
@@ -132,6 +133,10 @@
                                 <ed:MeasurementBox x:Name="LineSpacingValueBox" Width="64" IsEnabled="False"
                                                    DisplayUnit="cm" Step="0.1" TextChanged="Measurement_Changed"/>
                             </StackPanel>
+                            <CheckBox x:Name="ChkContextualSpacing" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                      Content="Don't add space between paragraphs of the same style"
+                                      VerticalAlignment="Center" Margin="0,6,0,0"
+                                      Checked="Field_Changed" Unchecked="Field_Changed"/>
                         </Grid>
                     </GroupBox>
                 </StackPanel>

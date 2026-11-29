@@ -5876,7 +5876,7 @@ namespace WriterForge.Editor.Controls
             public int TocLevel;
             public bool WidowOrphan, KeepWithNext, KeepLinesTogether;
             public bool PageBreakBefore, SuppressLineNumbers, NoHyphenate;
-            public bool MirrorIndents;
+            public bool MirrorIndents, ContextualSpacing;
         }
 
         /// <summary>
@@ -5900,6 +5900,7 @@ namespace WriterForge.Editor.Controls
                 SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p),
                 NoHyphenate = EditorTags.GetNoHyphenate(p),
                 MirrorIndents = EditorTags.GetMirrorIndents(p),
+                ContextualSpacing = EditorTags.GetContextualSpacing(p),
             }).ToList();
 
         /// <summary>Restore a snapshot taken by <see cref="CaptureParagraphFormatState"/>.</summary>
@@ -5922,6 +5923,7 @@ namespace WriterForge.Editor.Controls
                 changed |= EditorTags.GetSuppressLineNumbers(p) != s.SuppressLineNumbers;
                 changed |= EditorTags.GetNoHyphenate(p) != s.NoHyphenate;
                 changed |= EditorTags.GetMirrorIndents(p) != s.MirrorIndents;
+                changed |= EditorTags.GetContextualSpacing(p) != s.ContextualSpacing;
 
                 p.Margin = s.Margin;
                 p.TextIndent = s.TextIndent;
@@ -5936,6 +5938,7 @@ namespace WriterForge.Editor.Controls
                 EditorTags.SetSuppressLineNumbers(p, s.SuppressLineNumbers);
                 EditorTags.SetNoHyphenate(p, s.NoHyphenate);
                 EditorTags.SetMirrorIndents(p, s.MirrorIndents);
+                EditorTags.SetContextualSpacing(p, s.ContextualSpacing);
             }
             if (changed)
             {
@@ -5966,6 +5969,7 @@ namespace WriterForge.Editor.Controls
             public bool SuppressLineNumbers { get; set; }
             public bool NoHyphenate { get; set; }
             public bool MirrorIndents { get; set; }
+            public bool ContextualSpacing { get; set; }
         }
 
         /// <summary>Read the paragraph format of the first selected paragraph (for dialog init).</summary>
@@ -5998,6 +6002,7 @@ namespace WriterForge.Editor.Controls
             f.SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p);
             f.NoHyphenate = EditorTags.GetNoHyphenate(p);
             f.MirrorIndents = EditorTags.GetMirrorIndents(p);
+            f.ContextualSpacing = EditorTags.GetContextualSpacing(p);
             return f;
         }
 
@@ -6048,6 +6053,7 @@ namespace WriterForge.Editor.Controls
                 EditorTags.SetSuppressLineNumbers(p, f.SuppressLineNumbers);
                 EditorTags.SetNoHyphenate(p, f.NoHyphenate);
                 EditorTags.SetMirrorIndents(p, f.MirrorIndents);
+                EditorTags.SetContextualSpacing(p, f.ContextualSpacing);
                 if (f.NoHyphenate)
                     StripSoftHyphensIn(p);
             }
