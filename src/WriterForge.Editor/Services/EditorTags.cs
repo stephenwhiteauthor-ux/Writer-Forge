@@ -160,6 +160,37 @@ namespace WriterForge.Editor.Services
         public static bool GetNoHyphenate(DependencyObject element) =>
             element.GetValue(NoHyphenateProperty) is true;
 
+        /// <summary>
+        /// Mirror indents: swap this paragraph's left/right margins on
+        /// even-numbered pages (duplex/facing-page layout).
+        /// </summary>
+        public static readonly DependencyProperty MirrorIndentsProperty =
+            DependencyProperty.RegisterAttached(
+                "MirrorIndents", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetMirrorIndents(DependencyObject element, bool value) =>
+            element.SetValue(MirrorIndentsProperty, value);
+
+        public static bool GetMirrorIndents(DependencyObject element) =>
+            element.GetValue(MirrorIndentsProperty) is true;
+
+        /// <summary>
+        /// Transient marker on page-slice copies whose margins were swapped for
+        /// mirror indents — lets <see cref="PageMerger"/> restore the source
+        /// margin on merge-back. Never copied by <see cref="DocumentCopier"/>.
+        /// </summary>
+        public static readonly DependencyProperty MarginMirroredProperty =
+            DependencyProperty.RegisterAttached(
+                "MarginMirrored", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetMarginMirrored(DependencyObject element, bool value) =>
+            element.SetValue(MarginMirroredProperty, value);
+
+        public static bool GetMarginMirrored(DependencyObject element) =>
+            element.GetValue(MarginMirroredProperty) is true;
+
         /// <summary>Keep this paragraph on the same page as the next one (headings).</summary>
         public static readonly DependencyProperty KeepWithNextProperty =
             DependencyProperty.RegisterAttached(

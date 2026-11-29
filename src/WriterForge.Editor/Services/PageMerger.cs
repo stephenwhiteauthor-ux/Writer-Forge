@@ -144,6 +144,13 @@ namespace WriterForge.Editor.Services
             {
                 var frags = paraFrags[ordinal];
                 var para = DocumentCopier.Copy(frags[0]);
+                // Undo the mirror-indents swap applied to even-page slices so
+                // the source paragraph keeps its real left/right margins.
+                if (EditorTags.GetMarginMirrored(frags[0]))
+                {
+                    var m = para.Margin;
+                    para.Margin = new Thickness(m.Right, m.Top, m.Left, m.Bottom);
+                }
                 for (var i = 1; i < frags.Count; i++)
                     MoveInlines(frags[i], para);
                 return para;

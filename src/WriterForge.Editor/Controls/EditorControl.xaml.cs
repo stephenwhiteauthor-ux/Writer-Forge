@@ -5876,6 +5876,7 @@ namespace WriterForge.Editor.Controls
             public int TocLevel;
             public bool WidowOrphan, KeepWithNext, KeepLinesTogether;
             public bool PageBreakBefore, SuppressLineNumbers, NoHyphenate;
+            public bool MirrorIndents;
         }
 
         /// <summary>
@@ -5898,6 +5899,7 @@ namespace WriterForge.Editor.Controls
                 PageBreakBefore = EditorTags.GetPageBreakBefore(p),
                 SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p),
                 NoHyphenate = EditorTags.GetNoHyphenate(p),
+                MirrorIndents = EditorTags.GetMirrorIndents(p),
             }).ToList();
 
         /// <summary>Restore a snapshot taken by <see cref="CaptureParagraphFormatState"/>.</summary>
@@ -5919,6 +5921,7 @@ namespace WriterForge.Editor.Controls
                 changed |= EditorTags.GetPageBreakBefore(p) != s.PageBreakBefore;
                 changed |= EditorTags.GetSuppressLineNumbers(p) != s.SuppressLineNumbers;
                 changed |= EditorTags.GetNoHyphenate(p) != s.NoHyphenate;
+                changed |= EditorTags.GetMirrorIndents(p) != s.MirrorIndents;
 
                 p.Margin = s.Margin;
                 p.TextIndent = s.TextIndent;
@@ -5932,6 +5935,7 @@ namespace WriterForge.Editor.Controls
                 EditorTags.SetPageBreakBefore(p, s.PageBreakBefore);
                 EditorTags.SetSuppressLineNumbers(p, s.SuppressLineNumbers);
                 EditorTags.SetNoHyphenate(p, s.NoHyphenate);
+                EditorTags.SetMirrorIndents(p, s.MirrorIndents);
             }
             if (changed)
             {
@@ -5961,6 +5965,7 @@ namespace WriterForge.Editor.Controls
             public bool PageBreakBefore { get; set; }
             public bool SuppressLineNumbers { get; set; }
             public bool NoHyphenate { get; set; }
+            public bool MirrorIndents { get; set; }
         }
 
         /// <summary>Read the paragraph format of the first selected paragraph (for dialog init).</summary>
@@ -5992,6 +5997,7 @@ namespace WriterForge.Editor.Controls
             f.PageBreakBefore = EditorTags.GetPageBreakBefore(p);
             f.SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p);
             f.NoHyphenate = EditorTags.GetNoHyphenate(p);
+            f.MirrorIndents = EditorTags.GetMirrorIndents(p);
             return f;
         }
 
@@ -6041,6 +6047,7 @@ namespace WriterForge.Editor.Controls
                 EditorTags.SetPageBreakBefore(p, f.PageBreakBefore);
                 EditorTags.SetSuppressLineNumbers(p, f.SuppressLineNumbers);
                 EditorTags.SetNoHyphenate(p, f.NoHyphenate);
+                EditorTags.SetMirrorIndents(p, f.MirrorIndents);
                 if (f.NoHyphenate)
                     StripSoftHyphensIn(p);
             }

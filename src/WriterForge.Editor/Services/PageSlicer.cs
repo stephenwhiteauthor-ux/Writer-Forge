@@ -74,6 +74,15 @@ namespace WriterForge.Editor.Services
                     var copy = g.Start <= 0 && sliceEnd >= textLen
                         ? DocumentCopier.Copy(g.Para)
                         : DocumentCopier.SliceParagraph(g.Para, g.Start, sliceEnd);
+                    // Mirror indents: on even-numbered sheets swap left/right
+                    // margins. Left+right sum is unchanged so line breaks are
+                    // identical — only the horizontal position mirrors.
+                    if (EditorTags.GetMirrorIndents(g.Para) && page.SheetId % 2 == 1)
+                    {
+                        var m = copy.Margin;
+                        copy.Margin = new Thickness(m.Right, m.Top, m.Left, m.Bottom);
+                        EditorTags.SetMarginMirrored(copy, true);
+                    }
                     if (ordinals.TryGetValue(g.Para, out var ordinal))
                         EditorTags.SetSourceOrdinal(copy, ordinal);
                     doc.Blocks.Add(copy);

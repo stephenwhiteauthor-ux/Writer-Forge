@@ -60,6 +60,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Left:" VerticalAlignment="Center"/>
                             <ed:MeasurementBox x:Name="IndentLeftBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6"
@@ -79,6 +80,9 @@
                                 <ed:MeasurementBox x:Name="SpecialByBox" Width="64" IsEnabled="False"
                                                    DisplayUnit="cm" Step="0.1" TextChanged="Measurement_Changed"/>
                             </StackPanel>
+                            <CheckBox x:Name="ChkMirrorIndents" Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
+                                      Content="Mirror indents" VerticalAlignment="Center" Margin="0,6,0,0"
+                                      Checked="Field_Changed" Unchecked="Field_Changed"/>
                         </Grid>
                     </GroupBox>
 

@@ -69,6 +69,8 @@ namespace WriterForge.Editor.Services
             EditorTags.SetSuppressLineNumbers(dst, EditorTags.GetSuppressLineNumbers(src));
             EditorTags.SetNoHyphenate(dst, EditorTags.GetNoHyphenate(src));
             EditorTags.SetLineHeightRule(dst, EditorTags.GetLineHeightRule(src));
+            EditorTags.SetMirrorIndents(dst, EditorTags.GetMirrorIndents(src));
+            // MarginMirrored is a transient page-slice marker — never copied.
         }
 
         private static Inline? CopyInline(Inline src) => src switch
