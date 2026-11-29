@@ -41,7 +41,6 @@ public partial class MainWindow : RibbonWindow
         Editor.ToolbarStateChanged += (_, s) => ApplyEditorState(s);
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
-        Editor.ActiveMathChanged += OnActiveMathChanged;
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
         _syncScrolling = _settings.SyncScrolling;
@@ -1896,53 +1895,6 @@ public partial class MainWindow : RibbonWindow
         m.Focus();
     }
 
-    // ---------- fx formula bar ----------
-
-    private MathEditorControl? _fxMath;
-    private bool _fxUpdating;
-
-    private void OnActiveMathChanged(object? sender, MathEditorControl? m)
-    {
-        if (_fxMath is not null) _fxMath.FormulaChanged -= FxFormulaChanged;
-        _fxMath = m;
-        if (m is not null) m.FormulaChanged += FxFormulaChanged;
-        _fxUpdating = true;
-        FxInput.Text = m?.ToLatex() ?? "";
-        _fxUpdating = false;
-        FxInput.IsReadOnly = m is null || m.IsReadOnly;
-        FxHint.Text = m is null
-            ? "  click an equation to edit its LaTeX"
-            : $"  {m.DisplayMode} — Enter applies, Esc reverts";
-    }
-
-    private void FxFormulaChanged(object? sender, EventArgs e)
-    {
-        if (_fxUpdating || _fxMath is null || FxInput.IsKeyboardFocused) return;
-        _fxUpdating = true;
-        FxInput.Text = _fxMath.ToLatex();
-        _fxUpdating = false;
-    }
-
-    private void FxInput_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        // live preview: push text into the equation as the user types, but
-        // don't clobber the text box while it has focus
-        if (_fxUpdating || _fxMath is null || !FxInput.IsKeyboardFocused) return;
-        try { _fxMath.Latex = FxInput.Text; }
-        catch { /* partial LaTeX while typing — keep last good render */ }
-    }
-
-    private void FxInput_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Escape && _fxMath is not null)
-        {
-            _fxUpdating = true;
-            FxInput.Text = _fxMath.ToLatex();
-            _fxUpdating = false;
-            e.Handled = true;
-        }
-    }
-
     private void MathPrefs_Click(object sender, RoutedEventArgs e)
     {
         var win = new WriterForge.Editor.Windows.MathPreferencesWindow(_settings) { Owner = this };
@@ -2294,23 +2246,6 @@ public partial class MainWindow : RibbonWindow
     {
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowState = WindowState.Normal;
-    }
-
-    private void FxBarToggle_Click(object sender, RoutedEventArgs e)
-    {
-        FormulaBar.Visibility = FxBarToggle.IsChecked == true
-            ? Visibility.Visible : Visibility.Collapsed;
-    }
-
-    private void FxInput_LostFocus(object sender, RoutedEventArgs e)
-    {
-        if (_fxMath is not null)
-        {
-            _fxUpdating = true;
-            _fxMath.Latex = FxInput.Text;
-            FxInput.Text = _fxMath.ToLatex();
-            _fxUpdating = false;
-        }
     }
 
     private void MathNumberToggle_Click(object sender, RoutedEventArgs e)
