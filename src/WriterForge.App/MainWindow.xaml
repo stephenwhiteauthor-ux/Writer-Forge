@@ -2650,6 +2650,8 @@
                                 Background="Transparent" BorderThickness="0" Click="BackstageHome_Click"/>
                         <Separator Margin="0,0,0,10"/>
                         <Button Content="New" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
+                                Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.NewDocumentCommand}"/>
+                        <Button Content="New from Template…" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Click="NewFromTemplate_Click"/>
                         <Button Content="Open" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.OpenDocumentCommand}"/>
