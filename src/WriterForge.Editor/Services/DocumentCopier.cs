@@ -62,6 +62,13 @@ namespace WriterForge.Editor.Services
             if (fid != 0) EditorTags.SetFootnoteId(dst, fid);
             var sb = EditorTags.GetSectionBreak(src);
             if (sb != 0) EditorTags.SetSectionBreak(dst, sb);
+            EditorTags.SetWidowOrphan(dst, EditorTags.GetWidowOrphan(src));
+            EditorTags.SetKeepWithNext(dst, EditorTags.GetKeepWithNext(src));
+            EditorTags.SetKeepLinesTogether(dst, EditorTags.GetKeepLinesTogether(src));
+            EditorTags.SetPageBreakBefore(dst, EditorTags.GetPageBreakBefore(src));
+            EditorTags.SetSuppressLineNumbers(dst, EditorTags.GetSuppressLineNumbers(src));
+            EditorTags.SetNoHyphenate(dst, EditorTags.GetNoHyphenate(src));
+            EditorTags.SetLineHeightRule(dst, EditorTags.GetLineHeightRule(src));
         }
 
         private static Inline? CopyInline(Inline src) => src switch

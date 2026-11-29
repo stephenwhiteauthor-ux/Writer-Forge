@@ -211,44 +211,6 @@ namespace WriterForge.Editor.Services
         public static int GetLineHeightRule(DependencyObject element) =>
             element.GetValue(LineHeightRuleProperty) is int i ? i : 0;
 
-        /// <summary>
-        /// First-line indent in DIPs (0 = none). Implemented by a leading
-        /// fixed-width InlineUIContainer tagged with <see cref="IndentMarkerProperty"/>.
-        /// </summary>
-        public static readonly DependencyProperty FirstLineIndentProperty =
-            DependencyProperty.RegisterAttached(
-                "FirstLineIndent", typeof(double), typeof(EditorTags),
-                new FrameworkPropertyMetadata(0.0));
-
-        public static void SetFirstLineIndent(DependencyObject element, double value) =>
-            element.SetValue(FirstLineIndentProperty, value);
-
-        public static double GetFirstLineIndent(DependencyObject element) =>
-            element.GetValue(FirstLineIndentProperty) is double d ? d : 0;
-
-        /// <summary>Hanging indent in DIPs (0 = none); applied via paragraph left margin plus a compensating first-line pull.</summary>
-        public static readonly DependencyProperty HangingIndentProperty =
-            DependencyProperty.RegisterAttached(
-                "HangingIndent", typeof(double), typeof(EditorTags),
-                new FrameworkPropertyMetadata(0.0));
-
-        public static void SetHangingIndent(DependencyObject element, double value) =>
-            element.SetValue(HangingIndentProperty, value);
-
-        public static double GetHangingIndent(DependencyObject element) =>
-            element.GetValue(HangingIndentProperty) is double d ? d : 0;
-
-        /// <summary>Marks an InlineUIContainer injected to implement first-line indent.</summary>
-        public static readonly DependencyProperty IndentMarkerProperty =
-            DependencyProperty.RegisterAttached(
-                "IndentMarker", typeof(bool), typeof(EditorTags),
-                new FrameworkPropertyMetadata(false));
-
-        public static void SetIndentMarker(DependencyObject element, bool value) =>
-            element.SetValue(IndentMarkerProperty, value);
-
-        public static bool GetIndentMarker(DependencyObject element) =>
-            element.GetValue(IndentMarkerProperty) is true;
     }
 
     /// <summary>Shared brushes/decoration helpers for spell and grammar proof underlines.</summary>

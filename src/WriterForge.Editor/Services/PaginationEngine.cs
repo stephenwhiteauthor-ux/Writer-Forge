@@ -295,8 +295,10 @@ namespace WriterForge.Editor.Services
                 if (!measured.ByParagraph.TryGetValue(para, out var pm)) continue;
 
                 // Space before: suppressed at the top of a fresh page.
-                if (para.Margin.Top > 0 && PageHasContent(page))
-                    y += para.Margin.Top;
+                // NaN (auto) resolves through the paragraph style.
+                var spaceBefore = ParagraphMetrics.SpacingBefore(para);
+                if (spaceBefore > 0 && PageHasContent(page))
+                    y += spaceBefore;
 
                 var pmLines = pm.Lines;
                 var widowOrphan = EditorTags.GetWidowOrphan(para);
@@ -334,7 +336,7 @@ namespace WriterForge.Editor.Services
                         if (EditorTags.GetStyleKey(np) == FootnoteService.FootnoteStyleKey) continue;
                         if (!measureFor(spec.MeasureWidth).ByParagraph.TryGetValue(np, out var npm)
                             || npm.Lines.Count == 0) continue;
-                        var need = npm.Lines[0].Height + np.Margin.Top;
+                        var need = npm.Lines[0].Height + ParagraphMetrics.SpacingBefore(np);
                         if (y + need > page!.ContentHeight - reservedHeight(page.Index))
                         {
                             page = null;
@@ -398,7 +400,8 @@ namespace WriterForge.Editor.Services
                     y += lineHeight;
                 }
 
-                if (para.Margin.Bottom > 0) y += para.Margin.Bottom;
+                var spaceAfter = ParagraphMetrics.SpacingAfter(para);
+                if (spaceAfter > 0) y += spaceAfter;
             }
 
             page ??= NewPage(); // empty document still gets one page

@@ -2578,16 +2578,8 @@ namespace WriterForge.Editor.Controls
                 .ToList();
         }
 
-        private static Thickness EffectiveMargin(Paragraph p)
-        {
-            var m = p.Margin;
-            var auto = p.FontSize * (p.FontFamily?.LineSpacing ?? 1.2);
-            return new Thickness(
-                double.IsNaN(m.Left) ? 0 : m.Left,
-                double.IsNaN(m.Top) ? auto : m.Top,
-                double.IsNaN(m.Right) ? 0 : m.Right,
-                double.IsNaN(m.Bottom) ? auto : m.Bottom);
-        }
+        private static Thickness EffectiveMargin(Paragraph p) =>
+            ParagraphMetrics.EffectiveMargin(p);
 
         /// <summary>Show the image picker and insert the chosen file.</summary>
         public void PromptInsertImage()
@@ -5825,10 +5817,8 @@ namespace WriterForge.Editor.Controls
             var m = EffectiveMargin(p);
             f.IndentLeft = m.Left;
             f.IndentRight = m.Right;
-            f.SpecialIndent = EditorTags.GetHangingIndent(p) > 0 ? 2
-                : EditorTags.GetFirstLineIndent(p) > 0 ? 1 : 0;
-            f.SpecialIndentBy = f.SpecialIndent == 2 ? EditorTags.GetHangingIndent(p)
-                : EditorTags.GetFirstLineIndent(p);
+            f.SpecialIndent = p.TextIndent > 0 ? 1 : p.TextIndent < 0 ? 2 : 0;
+            f.SpecialIndentBy = double.IsNaN(p.TextIndent) ? 0 : Math.Abs(p.TextIndent);
             f.SpaceBefore = double.IsNaN(p.Margin.Top) ? double.NaN : m.Top;
             f.SpaceAfter = double.IsNaN(p.Margin.Bottom) ? double.NaN : m.Bottom;
             // Recover spacing multiplier: LineHeight / (fontSize * lineSpacing).
@@ -5855,31 +5845,20 @@ namespace WriterForge.Editor.Controls
                 p.TextAlignment = f.Alignment;
                 EditorTags.SetTocLevel(p, f.OutlineLevel);
 
-                var m = EffectiveMargin(p);
                 p.Margin = new Thickness(
-                    f.SpecialIndent == 2 ? f.IndentLeft + f.SpecialIndentBy : f.IndentLeft,
+                    f.IndentLeft,
                     double.IsNaN(f.SpaceBefore) ? double.NaN : f.SpaceBefore,
                     f.IndentRight,
                     double.IsNaN(f.SpaceAfter) ? double.NaN : f.SpaceAfter);
 
-                // Special indent: first line gets a leading fixed-width spacer;
-                // hanging shifts the whole paragraph right and pulls line 1 back.
-                RemoveIndentMarkers(p);
-                if (f.SpecialIndent == 1 && f.SpecialIndentBy > 0)
+                // Special indent via native TextIndent: positive = first line,
+                // negative = hanging (pulls the first line back from the margin).
+                p.TextIndent = f.SpecialIndent switch
                 {
-                    EditorTags.SetFirstLineIndent(p, f.SpecialIndentBy);
-                    p.Inlines.InsertBefore(p.Inlines.FirstInline, MakeIndentSpacer(f.SpecialIndentBy));
-                }
-                else if (f.SpecialIndent == 2 && f.SpecialIndentBy > 0)
-                {
-                    EditorTags.SetHangingIndent(p, f.SpecialIndentBy);
-                    // Pull the first line back by the hanging amount: a spacer whose
-                    // child carries a compensating negative left margin.
-                    var spacer = MakeIndentSpacer(f.SpecialIndentBy);
-                    if (spacer.Child is FrameworkElement fe)
-                        fe.Margin = new Thickness(-f.SpecialIndentBy, 0, 0, 0);
-                    p.Inlines.InsertBefore(p.Inlines.FirstInline, spacer);
-                }
+                    1 => f.SpecialIndentBy,
+                    2 => -f.SpecialIndentBy,
+                    _ => 0,
+                };
 
                 if (f.LineSpacingRule == 0)
                 {
@@ -5905,28 +5884,6 @@ namespace WriterForge.Editor.Controls
             NoteStructureChanged();
             SetDirty(true);
             SyncToolbar();
-        }
-
-        private static InlineUIContainer MakeIndentSpacer(double widthDips)
-        {
-            var c = new InlineUIContainer
-            {
-                Child = new System.Windows.Controls.Border
-                {
-                    Width = widthDips,
-                    Height = 1,
-                    Background = Brushes.Transparent,
-                }
-            };
-            EditorTags.SetIndentMarker(c, true);
-            return c;
-        }
-
-        private static void RemoveIndentMarkers(Paragraph p)
-        {
-            var doomed = p.Inlines.OfType<InlineUIContainer>()
-                .Where(c => EditorTags.GetIndentMarker(c)).ToList();
-            foreach (var c in doomed) p.Inlines.Remove(c);
         }
 
         private static void StripSoftHyphensIn(Paragraph p)
