@@ -97,12 +97,17 @@ public static class RibbonGroupLauncher
             if (node is Panel p) root = p;
         if (root == null)
         {
-            // Template still not ready — retry a few times as layout settles.
-            if (_attachRetries.TryGetValue(group, out var n) && n < 5)
+            // Template still not ready — retry on a timer until the ribbon
+            // finishes realizing (lazy tab content can take a moment).
+            var n = _attachRetries.GetValueOrDefault(group);
+            if (n < 50)
             {
                 _attachRetries[group] = n + 1;
-                group.Dispatcher.BeginInvoke(new Action(() => TryAttach(group)),
-                    System.Windows.Threading.DispatcherPriority.ContextIdle);
+                var t = new System.Windows.Threading.DispatcherTimer(
+                    System.Windows.Threading.DispatcherPriority.ContextIdle, group.Dispatcher)
+                { Interval = System.TimeSpan.FromMilliseconds(100) };
+                t.Tick += (_, _) => { t.Stop(); TryAttach(group); };
+                t.Start();
             }
             return;
         }

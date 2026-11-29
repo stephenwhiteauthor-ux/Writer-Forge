@@ -3622,6 +3622,26 @@ namespace WriterForge.Editor.Controls
 
         private void EditorControl_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            // Tab in any RichTextBox descendant — the master Document AND the
+            // paged page-slice editors. Document_KeyDown only sees the master
+            // RTB, so slice keystrokes are handled here where PreviewKeyDown
+            // tunnels down to them. Code blocks use AvalonEdit (not RTB) and
+            // are unaffected.
+            if (e.Key == Key.Tab && Keyboard.FocusedElement is RichTextBox)
+            {
+                var tabHandled = Keyboard.Modifiers == ModifierKeys.Shift
+                    ? OutdentListItem()
+                    : Keyboard.Modifiers == ModifierKeys.None && IndentListItem();
+                if (!tabHandled && Keyboard.Modifiers == ModifierKeys.None)
+                    tabHandled = InsertTabAtCaret();
+                if (tabHandled)
+                {
+                    e.Handled = true;
+                    NoteStructureChanged();
+                    SyncToolbar();
+                }
+                return;
+            }
             if (_activeMath is null) return;
             if (_activeMath.IsKeyboardFocused) return;
             // printable keys → feed the equation's linear parser directly;
@@ -4589,23 +4609,8 @@ namespace WriterForge.Editor.Controls
                 e.Handled = true;
                 return;
             }
-            if (e.Key != Key.Tab) return;
-            var handled = Keyboard.Modifiers == ModifierKeys.Shift
-                ? OutdentListItem()
-                : Keyboard.Modifiers == ModifierKeys.None && IndentListItem();
-            // Word: Tab in a normal paragraph inserts a tab character that
-            // advances to the next tab stop (default or custom).
-            if (!handled && Keyboard.Modifiers == ModifierKeys.None)
-            {
-                InsertTextAtCaret("\t");
-                handled = true;
-            }
-            if (handled)
-            {
-                e.Handled = true;
-                NoteStructureChanged();
-                SyncToolbar();
-            }
+            // Tab is handled in EditorControl_PreviewKeyDown so it reaches the
+            // paged slice editors too, not just this master RichTextBox.
         }
 
         private static BlockCollection? ParentBlocksOf(Block block) =>
@@ -5126,6 +5131,176 @@ namespace WriterForge.Editor.Controls
             if (string.IsNullOrEmpty(text)) return;
             InsertInlineAtCaret(new Run(text));
             NoteStructureChanged();
+        }
+
+        /// <summary>
+        /// Insert a tab at the caret. Paragraphs with custom tab stops get the
+        /// advance expanded into spaces/leader characters sized to land on the
+        /// next stop — Word stores a \t and re-layouts, but our paged renderer
+        /// uses WPF's fixed default stops, so we expand at insertion time.
+        /// Paragraphs without custom stops (or inside lists/tables, where the
+        /// measurement origin is unreliable) get a raw \t.
+        /// </summary>
+        private bool InsertTabAtCaret()
+        {
+            var rtb = Keyboard.FocusedElement as RichTextBox ?? Document;
+            var caret = rtb.CaretPosition;
+            var para = caret?.Paragraph;
+            var stops = para is null ? null : EditorTags.GetTabStops(para);
+            if (para is null || stops is not { Count: > 0 } || InsideListOrTable(para))
+            {
+                rtb.Selection.Text = "\t";
+                // Selection.Text leaves the inserted text selected — collapse
+                // the caret or the next keystroke would replace it.
+                rtb.CaretPosition = rtb.Selection.End;
+                return true;
+            }
+            rtb.Selection.Text = ComputeTabExpansion(caret!, para, stops, rtb) ?? "\t";
+            rtb.CaretPosition = rtb.Selection.End;
+            return true;
+        }
+
+        private static bool InsideListOrTable(Paragraph p)
+        {
+            for (DependencyObject? e = p.Parent; e is not null; e = (e as FrameworkContentElement)?.Parent)
+            {
+                if (e is ListItem or TableCell) return true;
+                if (e is FlowDocument or Section) return false;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Compute the literal text (spaces and/or leader characters) that
+        /// advances the caret to the next applicable tab stop. Returns null
+        /// when measurement fails and the caller should fall back to \t.
+        /// </summary>
+        private static string? ComputeTabExpansion(TextPointer caret, Paragraph para,
+            IReadOnlyList<TabStop> stops, RichTextBox rtb)
+        {
+            // Insertion x = position of the caret (GetCharacterRect returns a
+            // zero-width point rect at each text offset).
+            var caretRect = caret.GetCharacterRect(LogicalDirection.Forward);
+            if (caretRect.IsEmpty) return null;
+            var caretX = caretRect.Left;
+            var caretTop = caretRect.Top;
+
+            // Walk back to the start of the caret's line by comparing rect tops
+            // (text-position offsets don't map cleanly onto string indices —
+            // a LineBreak occupies several positions).
+            TextPointer? lineStart = caret;
+            var probe = caret;
+            for (var guard = 0; guard < 20000; guard++)
+            {
+                var back = probe.GetPositionAtOffset(-1, LogicalDirection.Backward);
+                if (back is null || back.CompareTo(para.ContentStart) < 0) break;
+                var r = back.GetCharacterRect(LogicalDirection.Forward);
+                if (r.IsEmpty || r.Top < caretTop - 0.5) break;
+                lineStart = back;
+                probe = back;
+            }
+
+            var lineStartX = lineStart?.GetCharacterRect(LogicalDirection.Forward).Left ?? caretX;
+            // First line = same visual line as the paragraph's first character
+            // (position offsets can't be compared directly — the first char
+            // has two positions with identical rects).
+            var firstLineTop = para.ContentStart.GetCharacterRect(LogicalDirection.Forward).Top;
+            var lineStartTop = lineStart?.GetCharacterRect(LogicalDirection.Forward).Top ?? caretTop;
+            var isFirstLine = Math.Abs(lineStartTop - firstLineTop) < 0.5;
+            var textIndent = para.TextIndent;
+            var paraLeftX = isFirstLine && !double.IsNaN(textIndent)
+                ? lineStartX - textIndent
+                : lineStartX;
+
+            // Segment = text after the caret up to the next tab/break/object,
+            // capped to keep measurement cheap.
+            var after = new TextRange(caret, para.ContentEnd).Text ?? "";
+            var limit = Math.Min(after.Length, 400);
+            for (var i = 0; i < limit; i++)
+            {
+                if (after[i] is '\t' or '\n' or '\r' or '\v' or '￼') { limit = i; break; }
+            }
+            if (limit < after.Length && after[limit] == '￼') return null; // inline object — can't measure
+
+            // Char rects for offsets 0..limit; index i is the boundary before
+            // char i. Stop at line wraps / paragraph end — a tab can't cross
+            // a line, and positions past ContentEnd belong to the next block.
+            var rects = new List<Rect>(limit + 1) { caretRect };
+            for (var i = 1; i <= limit; i++)
+            {
+                var pos = caret.GetPositionAtOffset(i, LogicalDirection.Forward);
+                if (pos is null || pos.CompareTo(para.ContentEnd) > 0) break;
+                var r = pos.GetCharacterRect(LogicalDirection.Forward);
+                if (r.IsEmpty || Math.Abs(r.Top - caretTop) > 0.5) break;
+                rects.Add(r);
+            }
+            var segStartX = caretX;
+            var segEndX = rects.Count > 0 ? rects[^1].Left : caretX;
+            var segW = Math.Max(0, segEndX - segStartX);
+
+            var typeface = new Typeface(
+                para.FontFamily ?? new FontFamily("Georgia"),
+                para.FontStyle, para.FontWeight, FontStretches.Normal);
+            var fontSize = para.FontSize > 0 ? para.FontSize : 14.0;
+            var dpi = VisualTreeHelper.GetDpi(rtb).PixelsPerDip;
+            double ProbeWidth(string s) => new FormattedText(s, CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, typeface, fontSize, Brushes.Black, dpi).Width;
+            // A lone space collapses to zero width in FormattedText — measure
+            // it embedded between two 'a's instead.
+            var spaceW = Math.Max(1.0, ProbeWidth("a a") - ProbeWidth("aa"));
+
+            foreach (var stop in stops.OrderBy(s => s.Position))
+            {
+                var stopX = paraLeftX + stop.Position;
+                var segStart = stop.Alignment switch
+                {
+                    TabAlignment.Center => stopX - segW / 2,
+                    TabAlignment.Right => stopX - segW,
+                    TabAlignment.Decimal => stopX - DecimalOffset(rects, after, limit, segStartX),
+                    _ => stopX, // Left, Bar (bar line can't be drawn — treated as left)
+                };
+                var advance = segStart - caretX;
+                if (advance < spaceW * 0.4) continue; // would overlap — try next stop
+
+                if (stop.Leader == TabLeader.None)
+                {
+                    var n = Math.Max(1, (int)Math.Round(advance / spaceW));
+                    return new string(' ', n);
+                }
+
+                var leaderChar = stop.Leader switch
+                {
+                    TabLeader.Dots => ".",
+                    TabLeader.Dashes => "-",
+                    _ => "_",
+                };
+                var charW = Math.Max(1.0, ProbeWidth(leaderChar));
+                var count = (int)Math.Floor(advance / charW);
+                var rem = advance - count * charW;
+                var spaces = Math.Max(0, (int)Math.Round(rem / spaceW));
+                return new string(leaderChar[0], count) + new string(' ', spaces);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Width from segment start to the centre of the first '.' or ',' —
+        /// used so decimal-aligned tabs land the separator on the stop.
+        /// </summary>
+        private static double DecimalOffset(List<Rect> rects, string after, int limit, double segStartX)
+        {
+            for (var i = 0; i < limit && i < rects.Count; i++)
+            {
+                if (after[i] is '.' or ',')
+                {
+                    var r = rects[i];
+                    // Rects are zero-width points at char left edges; estimate
+                    // the glyph centre from the next char's advance.
+                    var advance = i + 1 < rects.Count ? rects[i + 1].Left - r.Left : 0;
+                    return r.Left + advance / 2 - segStartX;
+                }
+            }
+            return 0;
         }
 
         /// <summary>Insert a clickable hyperlink at the caret.</summary>
