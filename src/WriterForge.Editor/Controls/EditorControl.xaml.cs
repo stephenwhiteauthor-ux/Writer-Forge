@@ -4593,6 +4593,13 @@ namespace WriterForge.Editor.Controls
             var handled = Keyboard.Modifiers == ModifierKeys.Shift
                 ? OutdentListItem()
                 : Keyboard.Modifiers == ModifierKeys.None && IndentListItem();
+            // Word: Tab in a normal paragraph inserts a tab character that
+            // advances to the next tab stop (default or custom).
+            if (!handled && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                InsertTextAtCaret("\t");
+                handled = true;
+            }
             if (handled)
             {
                 e.Handled = true;
@@ -5877,6 +5884,7 @@ namespace WriterForge.Editor.Controls
             public bool WidowOrphan, KeepWithNext, KeepLinesTogether;
             public bool PageBreakBefore, SuppressLineNumbers, NoHyphenate;
             public bool MirrorIndents, ContextualSpacing;
+            public List<TabStop>? TabStops;
         }
 
         /// <summary>
@@ -5901,6 +5909,7 @@ namespace WriterForge.Editor.Controls
                 NoHyphenate = EditorTags.GetNoHyphenate(p),
                 MirrorIndents = EditorTags.GetMirrorIndents(p),
                 ContextualSpacing = EditorTags.GetContextualSpacing(p),
+                TabStops = EditorTags.GetTabStops(p)?.Select(t => t.Clone()).ToList(),
             }).ToList();
 
         /// <summary>Restore a snapshot taken by <see cref="CaptureParagraphFormatState"/>.</summary>
@@ -5924,6 +5933,7 @@ namespace WriterForge.Editor.Controls
                 changed |= EditorTags.GetNoHyphenate(p) != s.NoHyphenate;
                 changed |= EditorTags.GetMirrorIndents(p) != s.MirrorIndents;
                 changed |= EditorTags.GetContextualSpacing(p) != s.ContextualSpacing;
+                changed |= !TabStopsEqual(EditorTags.GetTabStops(p), s.TabStops);
 
                 p.Margin = s.Margin;
                 p.TextIndent = s.TextIndent;
@@ -5939,6 +5949,7 @@ namespace WriterForge.Editor.Controls
                 EditorTags.SetNoHyphenate(p, s.NoHyphenate);
                 EditorTags.SetMirrorIndents(p, s.MirrorIndents);
                 EditorTags.SetContextualSpacing(p, s.ContextualSpacing);
+                EditorTags.SetTabStops(p, s.TabStops?.Select(t => t.Clone()));
             }
             if (changed)
             {
@@ -5946,6 +5957,12 @@ namespace WriterForge.Editor.Controls
                 SetDirty(true);
                 SyncToolbar();
             }
+        }
+
+        private static bool TabStopsEqual(IReadOnlyList<TabStop>? a, List<TabStop>? b)
+        {
+            if (a is null || b is null) return a is null == b is null;
+            return a.Count == b.Count && a.SequenceEqual(b);
         }
 
         /// <summary>All paragraph-format properties exposed by the Paragraph dialog.</summary>
@@ -5970,6 +5987,24 @@ namespace WriterForge.Editor.Controls
             public bool NoHyphenate { get; set; }
             public bool MirrorIndents { get; set; }
             public bool ContextualSpacing { get; set; }
+        }
+
+        /// <summary>The first selected paragraph (null when nothing is selected).</summary>
+        public Paragraph? FirstSelectedParagraph => SelectedParagraphs().FirstOrDefault();
+
+        /// <summary>Tab stops of the first selected paragraph (null = none/custom defaults).</summary>
+        public IReadOnlyList<TabStop>? GetTabStops() =>
+            FirstSelectedParagraph is { } p ? EditorTags.GetTabStops(p) : null;
+
+        /// <summary>Apply tab stops to all selected paragraphs (null/empty clears them).</summary>
+        public void SetTabStops(IEnumerable<TabStop>? stops)
+        {
+            var list = stops?.Where(t => t.Position > 0).OrderBy(t => t.Position).ToList();
+            foreach (var p in SelectedParagraphs())
+                EditorTags.SetTabStops(p, list is { Count: > 0 } ? list : null);
+            NoteStructureChanged();
+            SetDirty(true);
+            SyncToolbar();
         }
 
         /// <summary>Read the paragraph format of the first selected paragraph (for dialog init).</summary>

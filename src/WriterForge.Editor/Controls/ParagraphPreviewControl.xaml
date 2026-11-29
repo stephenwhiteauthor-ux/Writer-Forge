@@ -1,0 +1,16 @@
+<UserControl x:Class="WriterForge.Editor.Controls.ParagraphPreviewControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border BorderBrush="#FFADADAD" BorderThickness="1" Background="White" Padding="8,4">
+        <FlowDocumentScrollViewer x:Name="Viewer"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  VerticalScrollBarVisibility="Hidden"
+                                  Focusable="False">
+            <FlowDocument Background="Transparent" PagePadding="0">
+                <Paragraph x:Name="PrevPara">Previous Paragraph Previous Paragraph Previous Paragraph</Paragraph>
+                <Paragraph x:Name="CurrentPara">Sample Text Sample Text Sample Text Sample Text</Paragraph>
+                <Paragraph x:Name="NextPara">Following Paragraph Following Paragraph Following Paragraph</Paragraph>
+            </FlowDocument>
+        </FlowDocumentScrollViewer>
+    </Border>
+</UserControl>

@@ -8,6 +8,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <TabControl x:Name="Tabs" Margin="0,0,0,12">
@@ -161,7 +162,9 @@
             </TabItem>
         </TabControl>
 
-        <Grid Grid.Row="1">
+        <ed:ParagraphPreviewControl x:Name="Preview" Grid.Row="1" Margin="0,10,0,0" Height="120"/>
+
+        <Grid Grid.Row="2">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
                 <Button Content="Tabs..." Width="80" Margin="0,0,8,0" Click="Tabs_Click"/>
                 <Button Content="Set as Default" Click="SetDefault_Click"/>

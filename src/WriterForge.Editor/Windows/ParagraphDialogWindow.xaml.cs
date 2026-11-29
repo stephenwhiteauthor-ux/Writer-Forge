@@ -32,6 +32,7 @@ namespace WriterForge.Editor.Windows
             // so typed values apply live like the preset selections do.
             HookEditableText(SpaceBeforeBox);
             HookEditableText(SpaceAfterBox);
+            Preview.UpdateFrom(editor.FirstSelectedParagraph);
         }
 
         private void HookEditableText(ComboBox box)
@@ -45,7 +46,9 @@ namespace WriterForge.Editor.Windows
 
         private void ApplyLive()
         {
-            if (!_loading) _editor.ApplyParagraphFormat(Collect());
+            if (_loading) return;
+            _editor.ApplyParagraphFormat(Collect());
+            Preview.UpdateFrom(_editor.FirstSelectedParagraph);
         }
 
         // ---------- load ----------
@@ -183,9 +186,8 @@ namespace WriterForge.Editor.Windows
 
         private void Tabs_Click(object sender, RoutedEventArgs e)
         {
-            MessageBox.Show(this,
-                "Tab stops are not yet supported.",
-                "Tabs", MessageBoxButton.OK, MessageBoxImage.Information);
+            var dlg = new TabStopsDialogWindow(_editor) { Owner = this };
+            dlg.ShowDialog();
         }
 
         /// <summary>

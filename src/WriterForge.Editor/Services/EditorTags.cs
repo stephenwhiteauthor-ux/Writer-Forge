@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using WriterForge.Editor.Documents;
 
 namespace WriterForge.Editor.Services
 {
@@ -257,6 +259,23 @@ namespace WriterForge.Editor.Services
 
         public static int GetLineHeightRule(DependencyObject element) =>
             element.GetValue(LineHeightRuleProperty) is int i ? i : 0;
+
+        /// <summary>
+        /// Custom tab stops for this paragraph (Word's Tabs dialog). Stored as a
+        /// <see cref="List{TabStop}"/>; always copied on set so callers can't
+        /// alias the stored list.
+        /// </summary>
+        public static readonly DependencyProperty TabStopsProperty =
+            DependencyProperty.RegisterAttached(
+                "TabStops", typeof(List<TabStop>), typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetTabStops(DependencyObject element, IEnumerable<TabStop>? stops) =>
+            element.SetValue(TabStopsProperty,
+                stops is null ? null : new List<TabStop>(stops));
+
+        public static IReadOnlyList<TabStop>? GetTabStops(DependencyObject element) =>
+            element.GetValue(TabStopsProperty) as List<TabStop>;
 
     }
 

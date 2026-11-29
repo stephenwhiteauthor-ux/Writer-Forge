@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Documents;
 using System.Windows.Media;
+using WriterForge.Editor.Documents;
 
 namespace WriterForge.Editor.Services
 {
@@ -71,6 +72,8 @@ namespace WriterForge.Editor.Services
             EditorTags.SetLineHeightRule(dst, EditorTags.GetLineHeightRule(src));
             EditorTags.SetMirrorIndents(dst, EditorTags.GetMirrorIndents(src));
             EditorTags.SetContextualSpacing(dst, EditorTags.GetContextualSpacing(src));
+            if (EditorTags.GetTabStops(src) is { } tabs)
+                EditorTags.SetTabStops(dst, tabs.Select(t => t.Clone()));
             // MarginMirrored is a transient page-slice marker — never copied.
         }
 
