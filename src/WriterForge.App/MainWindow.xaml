@@ -234,7 +234,7 @@
                     <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click" SmallImageSource="pack://application:,,,/assets/icons/a.png" LargeImageSource="pack://application:,,,/assets/icons/a.png"/>
                 </RibbonGroup>
 
-                <RibbonGroup Header="Paragraph">    <RibbonGroup.GroupSizeDefinitions>
+                <RibbonGroup Header="Paragraph" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Paragraph options" local:RibbonGroupLauncher.LauncherClick="ParagraphLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
