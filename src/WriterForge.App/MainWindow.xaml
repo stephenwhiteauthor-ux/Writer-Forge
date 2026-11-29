@@ -713,7 +713,7 @@
                                     <MenuItem Header="Normal PDF" Click="MathNewTemplate_Click"
                                               Tag="f(x) = \frac{1}{\sigma\sqrt{2\pi}} e^{-\frac{(x-\mu)^2}{2\sigma^2}}" Icon="pack://application:,,,/Assets/Icons/normal-pdf.png"/>
                                     <MenuItem Header="Schrödinger Equation" Click="MathNewTemplate_Click"
-                                              Tag="i\hbar\frac{\partial}{\partial t}\Psi = \hat{H}\Psi" Icon="pack://application:,,,/Assets/Icons/schrödinger-equation.png"/>
+                                              Tag="i\hbar\frac{\partial}{\partial t}\Psi = \hat{H}\Psi" Icon="pack://application:,,,/Assets/Icons/schr-dinger-equation.png"/>
                                     <MenuItem Header="Maxwell (Gauss)" Click="MathNewTemplate_Click"
                                               Tag="\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}" Icon="pack://application:,,,/Assets/Icons/maxwell-gauss.png"/>
                                 </MenuItem>
@@ -774,7 +774,7 @@
                                 <MenuItem Header="Continued fraction" Click="MathTemplate_Click" Tag="a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2}}" Icon="pack://application:,,,/Assets/Icons/continued-fraction.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Script" ToolTip="Superscript / subscript" SmallImageSource="pack://application:,,,/Assets/Icons/script.png" LargeImageSource="pack://application:,,,/Assets/Icons/script.png">
-                                <MenuItem Header="Superscript xʸ" Click="MathCmd_Click" Tag="Superscript" Icon="pack://application:,,,/Assets/Icons/superscript-xʸ.png"/>
+                                <MenuItem Header="Superscript xʸ" Click="MathCmd_Click" Tag="Superscript" Icon="pack://application:,,,/Assets/Icons/superscript-x.png"/>
                                 <MenuItem Header="Subscript x_y" Click="MathCmd_Click" Tag="Subscript" Icon="pack://application:,,,/Assets/Icons/subscript-x-y.png"/>
                                 <MenuItem Header="Sub-Superscript" Click="MathCmd_Click" Tag="SubSuperscript" Icon="pack://application:,,,/Assets/Icons/sub-superscript.png"/>
                                 <MenuItem Header="Under/Over (∑ limits)" Click="MathCmd_Click" Tag="UnderOverScript" Icon="pack://application:,,,/Assets/Icons/under-over-limits.png"/>
@@ -798,11 +798,11 @@
                                 <MenuItem Header="Ceiling ⌈x⌉" Click="MathCmd_Click" Tag="DelimiterCeil" Icon="pack://application:,,,/Assets/Icons/ceiling-x.png"/>
                                 <MenuItem Header="Angle ⟨x⟩" Click="MathCmd_Click" Tag="DelimiterAngle" Icon="pack://application:,,,/Assets/Icons/angle-x.png"/>
                                 <Separator/>
-                                <MenuItem Header="Bra ⟨ψ|" Click="MathTemplate_Click" Tag="\bra{\psi}" Icon="pack://application:,,,/Assets/Icons/bra-ψ.png"/>
-                                <MenuItem Header="Ket |φ⟩" Click="MathTemplate_Click" Tag="\ket{\phi}" Icon="pack://application:,,,/Assets/Icons/ket-φ.png"/>
-                                <MenuItem Header="Bra-Ket ⟨ψ|φ⟩" Click="MathTemplate_Click" Tag="\braket{\psi|\phi}" Icon="pack://application:,,,/Assets/Icons/bra-ket-ψ-φ.png"/>
+                                <MenuItem Header="Bra ⟨ψ|" Click="MathTemplate_Click" Tag="\bra{\psi}" Icon="pack://application:,,,/Assets/Icons/bra.png"/>
+                                <MenuItem Header="Ket |φ⟩" Click="MathTemplate_Click" Tag="\ket{\phi}" Icon="pack://application:,,,/Assets/Icons/ket.png"/>
+                                <MenuItem Header="Bra-Ket ⟨ψ|φ⟩" Click="MathTemplate_Click" Tag="\braket{\psi|\phi}" Icon="pack://application:,,,/Assets/Icons/bra-ket.png"/>
                                 <MenuItem Header="Half-open [a,b)" Click="MathTemplate_Click" Tag="\left[a,b\right)" Icon="pack://application:,,,/Assets/Icons/half-open-a-b.png"/>
-                                <MenuItem Header="Eval bar |ₐᵇ" Click="MathTemplate_Click" Tag="\left.F(x)\right|_{a}^{b}" Icon="pack://application:,,,/Assets/Icons/eval-bar-ₐᵇ.png"/>
+                                <MenuItem Header="Eval bar |ₐᵇ" Click="MathTemplate_Click" Tag="\left.F(x)\right|_{a}^{b}" Icon="pack://application:,,,/Assets/Icons/eval-bar.png"/>
                             </local:MenuButton>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal">
@@ -814,8 +814,8 @@
                                 <MenuItem Header="Overbar x̄" Click="MathCmd_Click" Tag="AccentBar" Icon="pack://application:,,,/Assets/Icons/overbar-x.png"/>
                                 <MenuItem Header="Tilde x̃" Click="MathCmd_Click" Tag="AccentTilde" Icon="pack://application:,,,/Assets/Icons/tilde-x.png"/>
                                 <MenuItem Header="Wide tilde" Click="MathTemplate_Click" Tag="\widetilde{ABC}" Icon="pack://application:,,,/Assets/Icons/wide-tilde.png"/>
-                                <MenuItem Header="Dot ẋ" Click="MathCmd_Click" Tag="AccentDot" Icon="pack://application:,,,/Assets/Icons/dot-ẋ.png"/>
-                                <MenuItem Header="ddot ẍ" Click="MathTemplate_Click" Tag="\ddot{x}" Icon="pack://application:,,,/Assets/Icons/ddot-ẍ.png"/>
+                                <MenuItem Header="Dot ẋ" Click="MathCmd_Click" Tag="AccentDot" Icon="pack://application:,,,/Assets/Icons/dot.png"/>
+                                <MenuItem Header="ddot ẍ" Click="MathTemplate_Click" Tag="\ddot{x}" Icon="pack://application:,,,/Assets/Icons/ddot.png"/>
                                 <MenuItem Header="Overline" Click="MathCmd_Click" Tag="AccentOverline" Icon="pack://application:,,,/Assets/Icons/overline.png"/>
                                 <MenuItem Header="Underbrace" Click="MathCmd_Click" Tag="BraceUnder" Icon="pack://application:,,,/Assets/Icons/underbrace.png"/>
                                 <MenuItem Header="Overbrace" Click="MathCmd_Click" Tag="BraceOver" Icon="pack://application:,,,/Assets/Icons/overbrace.png"/>
@@ -890,7 +890,7 @@
                             <local:MenuButton Label="Complex" ToolTip="Complex numbers" SmallImageSource="pack://application:,,,/Assets/Icons/complex.png" LargeImageSource="pack://application:,,,/Assets/Icons/complex.png">
                                 <MenuItem Header="Rectangular a+bi" Click="MathTemplate_Click" Tag="a + bi" Icon="pack://application:,,,/Assets/Icons/rectangular-a-bi.png"/>
                                 <MenuItem Header="Polar r(cos+i sin)" Click="MathTemplate_Click" Tag="r(\cos\theta + i\sin\theta)" Icon="pack://application:,,,/Assets/Icons/polar-r-cos-i-sin.png"/>
-                                <MenuItem Header="Euler re^{iθ}" Click="MathTemplate_Click" Tag="re^{i\theta}" Icon="pack://application:,,,/Assets/Icons/euler-re-iθ.png"/>
+                                <MenuItem Header="Euler re^{iθ}" Click="MathTemplate_Click" Tag="re^{i\theta}" Icon="pack://application:,,,/Assets/Icons/euler-re-i.png"/>
                                 <MenuItem Header="Conjugate z̄" Click="MathTemplate_Click" Tag="\bar{z}" Icon="pack://application:,,,/Assets/Icons/conjugate-z.png"/>
                                 <MenuItem Header="Modulus |z|" Click="MathTemplate_Click" Tag="|z|" Icon="pack://application:,,,/Assets/Icons/modulus-z.png"/>
                                 <MenuItem Header="Re(z)" Click="MathTemplate_Click" Tag="\operatorname{Re}(z)" Icon="pack://application:,,,/Assets/Icons/re-z.png"/>
@@ -898,7 +898,7 @@
                             </local:MenuButton>
                         </StackPanel>
                         <local:MenuButton Label="Sequences &amp; Algebra" ToolTip="Sequences, groups, rings" SmallImageSource="pack://application:,,,/Assets/Icons/sequences-algebra.png" LargeImageSource="pack://application:,,,/Assets/Icons/sequences-algebra.png">
-                            <MenuItem Header="Arithmetic term aₙ" Click="MathTemplate_Click" Tag="a_n = a_1 + (n-1)d" Icon="pack://application:,,,/Assets/Icons/arithmetic-term-aₙ.png"/>
+                            <MenuItem Header="Arithmetic term aₙ" Click="MathTemplate_Click" Tag="a_n = a_1 + (n-1)d" Icon="pack://application:,,,/Assets/Icons/arithmetic-term-a.png"/>
                             <MenuItem Header="Geometric term" Click="MathTemplate_Click" Tag="a_n = a_1 r^{n-1}" Icon="pack://application:,,,/Assets/Icons/geometric-term.png"/>
                             <MenuItem Header="Recurrence" Click="MathTemplate_Click" Tag="a_n = 2a_{n-1} + 1,\; a_1 = 1" Icon="pack://application:,,,/Assets/Icons/recurrence.png"/>
                             <MenuItem Header="Rising factorial" Click="MathTemplate_Click" Tag="x^{(n)}" Icon="pack://application:,,,/Assets/Icons/rising-factorial.png"/>
@@ -911,8 +911,8 @@
                             <MenuItem Header="Semidirect N⋊H" Click="MathTemplate_Click" Tag="N \rtimes H" Icon="pack://application:,,,/Assets/Icons/semidirect-n-h.png"/>
                             <MenuItem Header="Ideal ⟨a⟩" Click="MathTemplate_Click" Tag="\langle a \rangle" Icon="pack://application:,,,/Assets/Icons/ideal-a.png"/>
                             <MenuItem Header="Poly ring R[x]" Click="MathTemplate_Click" Tag="R[x]" Icon="pack://application:,,,/Assets/Icons/poly-ring-r-x.png"/>
-                            <MenuItem Header="ker φ" Click="MathTemplate_Click" Tag="\ker \phi" Icon="pack://application:,,,/Assets/Icons/ker-φ.png"/>
-                            <MenuItem Header="im φ" Click="MathTemplate_Click" Tag="\operatorname{im}\phi" Icon="pack://application:,,,/Assets/Icons/im-φ.png"/>
+                            <MenuItem Header="ker φ" Click="MathTemplate_Click" Tag="\ker \phi" Icon="pack://application:,,,/Assets/Icons/ker.png"/>
+                            <MenuItem Header="im φ" Click="MathTemplate_Click" Tag="\operatorname{im}\phi" Icon="pack://application:,,,/Assets/Icons/im.png"/>
                         </local:MenuButton>
                     </StackPanel>
                 </RibbonGroup>
@@ -944,8 +944,8 @@
                                 <MenuItem Header="Ellipse" Click="MathTemplate_Click" Tag="\frac{x^2}{a^2} + \frac{y^2}{b^2} = 1" Icon="pack://application:,,,/Assets/Icons/ellipse.png"/>
                                 <MenuItem Header="Hyperbola" Click="MathTemplate_Click" Tag="\frac{x^2}{a^2} - \frac{y^2}{b^2} = 1" Icon="pack://application:,,,/Assets/Icons/hyperbola.png"/>
                                 <MenuItem Header="Parabola" Click="MathTemplate_Click" Tag="y = ax^2 + bx + c" Icon="pack://application:,,,/Assets/Icons/parabola.png"/>
-                                <MenuItem Header="Polar (r,θ)" Click="MathTemplate_Click" Tag="(r, \theta)" Icon="pack://application:,,,/Assets/Icons/polar-r-θ.png"/>
-                                <MenuItem Header="Spherical (ρ,θ,φ)" Click="MathTemplate_Click" Tag="(\rho, \theta, \phi)" Icon="pack://application:,,,/Assets/Icons/spherical-ρ-θ-φ.png"/>
+                                <MenuItem Header="Polar (r,θ)" Click="MathTemplate_Click" Tag="(r, \theta)" Icon="pack://application:,,,/Assets/Icons/polar-r.png"/>
+                                <MenuItem Header="Spherical (ρ,θ,φ)" Click="MathTemplate_Click" Tag="(\rho, \theta, \phi)" Icon="pack://application:,,,/Assets/Icons/spherical.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Identities" ToolTip="Trig identities" SmallImageSource="pack://application:,,,/Assets/Icons/identities.png" LargeImageSource="pack://application:,,,/Assets/Icons/identities.png">
                                 <MenuItem Header="Pythagorean" Click="MathTemplate_Click" Tag="\sin^2\theta + \cos^2\theta = 1" Icon="pack://application:,,,/Assets/Icons/pythagorean.png"/>
@@ -972,14 +972,14 @@
                             </local:MenuButton>
                             <local:MenuButton Label="Derivative" ToolTip="Derivatives &amp; differentials" SmallImageSource="pack://application:,,,/Assets/Icons/derivative.png" LargeImageSource="pack://application:,,,/Assets/Icons/derivative.png">
                                 <MenuItem Header="dy/dx" Click="MathCmd_Click" Tag="Derivative" Icon="pack://application:,,,/Assets/Icons/dy-dx.png"/>
-                                <MenuItem Header="dⁿy/dxⁿ" Click="MathCmd_Click" Tag="DerivativeN" Icon="pack://application:,,,/Assets/Icons/dⁿy-dxⁿ.png"/>
+                                <MenuItem Header="dⁿy/dxⁿ" Click="MathCmd_Click" Tag="DerivativeN" Icon="pack://application:,,,/Assets/Icons/d-y-dx.png"/>
                                 <MenuItem Header="∂f/∂x" Click="MathCmd_Click" Tag="Partial" Icon="pack://application:,,,/Assets/Icons/f-x.png"/>
                                 <MenuItem Header="f′(x)" Click="MathTemplate_Click" Tag="f'(x)" Icon="pack://application:,,,/Assets/Icons/f-x.png"/>
                                 <MenuItem Header="Total diff df" Click="MathTemplate_Click" Tag="df = \frac{\partial f}{\partial x}dx + \frac{\partial f}{\partial y}dy" Icon="pack://application:,,,/Assets/Icons/total-diff-df.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Integral" ToolTip="Integrals &amp; transforms" SmallImageSource="pack://application:,,,/Assets/Icons/integral.png" LargeImageSource="pack://application:,,,/Assets/Icons/integral.png">
                                 <MenuItem Header="∫ f(x) dx" Click="MathCmd_Click" Tag="Integral" Icon="pack://application:,,,/Assets/Icons/f-x-dx.png"/>
-                                <MenuItem Header="∫ₐᵇ" Click="MathCmd_Click" Tag="IntegralDef" Icon="pack://application:,,,/Assets/Icons/ₐᵇ.png"/>
+                                <MenuItem Header="∫ₐᵇ" Click="MathCmd_Click" Tag="IntegralDef" Icon="pack://application:,,,/Assets/Icons/ab-latin.png"/>
                                 <MenuItem Header="∫₋∞^∞" Click="MathTemplate_Click" Tag="\int_{-\infty}^{\infty} f(x)\,dx" Icon="pack://application:,,,/Assets/Icons/icon.png"/>
                                 <MenuItem Header="∬" Click="MathCmd_Click" Tag="IntegralDouble" Icon="pack://application:,,,/Assets/Icons/icon.png"/>
                                 <MenuItem Header="∭" Click="MathTemplate_Click" Tag="\iiint_V f\,dV" Icon="pack://application:,,,/Assets/Icons/icon.png"/>
@@ -1016,28 +1016,28 @@
                                 <MenuItem Header="[ ] matrix" Click="MathCmd_Click" Tag="MatrixBracket" Icon="pack://application:,,,/Assets/Icons/matrix.png"/>
                                 <MenuItem Header="| | determinant" Click="MathCmd_Click" Tag="MatrixDet" Icon="pack://application:,,,/Assets/Icons/determinant.png"/>
                                 <MenuItem Header="‖ ‖ norm" Click="MathCmd_Click" Tag="MatrixNorm" Icon="pack://application:,,,/Assets/Icons/norm.png"/>
-                                <MenuItem Header="Identity Iₙ" Click="MathCmd_Click" Tag="MatrixIdentity" Icon="pack://application:,,,/Assets/Icons/identity-iₙ.png"/>
+                                <MenuItem Header="Identity Iₙ" Click="MathCmd_Click" Tag="MatrixIdentity" Icon="pack://application:,,,/Assets/Icons/identity-i.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Vectors" ToolTip="Vector notation" SmallImageSource="pack://application:,,,/Assets/Icons/vectors.png" LargeImageSource="pack://application:,,,/Assets/Icons/vectors.png">
                                 <MenuItem Header="Column vector" Click="MathMatrixGrid_Click" Icon="pack://application:,,,/Assets/Icons/column-vector.png"/>
                                 <MenuItem Header="Bold v" Click="MathTemplate_Click" Tag="\mathbf{v}" Icon="pack://application:,,,/Assets/Icons/bold-v.png"/>
                                 <MenuItem Header="Arrow v⃗" Click="MathTemplate_Click" Tag="\vec{v}" Icon="pack://application:,,,/Assets/Icons/arrow-v.png"/>
                                 <MenuItem Header="Hat û" Click="MathTemplate_Click" Tag="\hat{\mathbf{u}}" Icon="pack://application:,,,/Assets/Icons/hat-u.png"/>
-                                <MenuItem Header="Basis î ĵ k̂" Click="MathTemplate_Click" Tag="\hat{\imath}, \hat{\jmath}, \hat{k}" Icon="pack://application:,,,/Assets/Icons/basis-î-ĵ-k.png"/>
+                                <MenuItem Header="Basis î ĵ k̂" Click="MathTemplate_Click" Tag="\hat{\imath}, \hat{\jmath}, \hat{k}" Icon="pack://application:,,,/Assets/Icons/basis-k.png"/>
                                 <MenuItem Header="a·b dot" Click="MathTemplate_Click" Tag="\mathbf{a} \cdot \mathbf{b}" Icon="pack://application:,,,/Assets/Icons/a-b-dot.png"/>
                                 <MenuItem Header="a×b cross" Click="MathTemplate_Click" Tag="\mathbf{a} \times \mathbf{b}" Icon="pack://application:,,,/Assets/Icons/a-b-cross.png"/>
                                 <MenuItem Header="a⊗b tensor" Click="MathTemplate_Click" Tag="\mathbf{a} \otimes \mathbf{b}" Icon="pack://application:,,,/Assets/Icons/a-b-tensor.png"/>
-                                <MenuItem Header="span{v₁…vₙ}" Click="MathTemplate_Click" Tag="\operatorname{span}\{\mathbf{v}_1, \dots, \mathbf{v}_n\}" Icon="pack://application:,,,/Assets/Icons/span-v-vₙ.png"/>
+                                <MenuItem Header="span{v₁…vₙ}" Click="MathTemplate_Click" Tag="\operatorname{span}\{\mathbf{v}_1, \dots, \mathbf{v}_n\}" Icon="pack://application:,,,/Assets/Icons/span-v-v.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Matrix Ops" ToolTip="Matrix operations" SmallImageSource="pack://application:,,,/Assets/Icons/matrix-ops.png" LargeImageSource="pack://application:,,,/Assets/Icons/matrix-ops.png">
-                                <MenuItem Header="Aᵀ transpose" Click="MathTemplate_Click" Tag="A^{T}" Icon="pack://application:,,,/Assets/Icons/aᵀ-transpose.png"/>
+                                <MenuItem Header="Aᵀ transpose" Click="MathTemplate_Click" Tag="A^{T}" Icon="pack://application:,,,/Assets/Icons/a-transpose.png"/>
                                 <MenuItem Header="A† dagger" Click="MathTemplate_Click" Tag="A^{\dagger}" Icon="pack://application:,,,/Assets/Icons/a-dagger.png"/>
                                 <MenuItem Header="A⁻¹ inverse" Click="MathTemplate_Click" Tag="A^{-1}" Icon="pack://application:,,,/Assets/Icons/a-inverse.png"/>
                                 <MenuItem Header="A⁺ pseudoinverse" Click="MathTemplate_Click" Tag="A^{+}" Icon="pack://application:,,,/Assets/Icons/a-pseudoinverse.png"/>
                                 <MenuItem Header="tr(A)" Click="MathTemplate_Click" Tag="\operatorname{tr}(A)" Icon="pack://application:,,,/Assets/Icons/tr-a.png"/>
                                 <MenuItem Header="det(A)" Click="MathTemplate_Click" Tag="\det(A)" Icon="pack://application:,,,/Assets/Icons/det-a.png"/>
                                 <MenuItem Header="rank(A)" Click="MathTemplate_Click" Tag="\operatorname{rank}(A)" Icon="pack://application:,,,/Assets/Icons/rank-a.png"/>
-                                <MenuItem Header="Av = λv" Click="MathTemplate_Click" Tag="A\mathbf{v} = \lambda\mathbf{v}" Icon="pack://application:,,,/Assets/Icons/av-λv.png"/>
+                                <MenuItem Header="Av = λv" Click="MathTemplate_Click" Tag="A\mathbf{v} = \lambda\mathbf{v}" Icon="pack://application:,,,/Assets/Icons/av-v.png"/>
                             </local:MenuButton>
                         </StackPanel>
                         <local:MenuButton Label="Modify Array" ToolTip="Edit the matrix at the cursor" SmallImageSource="pack://application:,,,/Assets/Icons/modify-array.png" LargeImageSource="pack://application:,,,/Assets/Icons/modify-array.png">
@@ -1074,12 +1074,12 @@
                                 <MenuItem Header="↓ NOR" Click="MathTemplate_Click" Tag="A \downarrow B" Icon="pack://application:,,,/Assets/Icons/nor.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Engineering" ToolTip="Boolean algebra" SmallImageSource="pack://application:,,,/Assets/Icons/engineering.png" LargeImageSource="pack://application:,,,/Assets/Icons/engineering.png">
-                                <MenuItem Header="Overline Ā" Click="MathCmd_Click" Tag="AccentOverline" Icon="pack://application:,,,/Assets/Icons/overline-ā.png"/>
+                                <MenuItem Header="Overline Ā" Click="MathCmd_Click" Tag="AccentOverline" Icon="pack://application:,,,/Assets/Icons/overline-d0d6aa.png"/>
                                 <MenuItem Header="Double overline" Click="MathTemplate_Click" Tag="\overline{\overline{A} + \overline{B}}" Icon="pack://application:,,,/Assets/Icons/double-overline.png"/>
                                 <MenuItem Header="Prime (A+B)′" Click="MathTemplate_Click" Tag="(A+B)'" Icon="pack://application:,,,/Assets/Icons/prime-a-b.png"/>
                                 <MenuItem Header="⋅ AND / + OR" Click="MathTemplate_Click" Tag="A \cdot B + C" Icon="pack://application:,,,/Assets/Icons/and-or.png"/>
-                                <MenuItem Header="Σm minterms" Click="MathTemplate_Click" Tag="\sum m(0, 2, 5, 7)" Icon="pack://application:,,,/Assets/Icons/σm-minterms.png"/>
-                                <MenuItem Header="ΠM maxterms" Click="MathTemplate_Click" Tag="\prod M(1, 3, 4, 6)" Icon="pack://application:,,,/Assets/Icons/πm-maxterms.png"/>
+                                <MenuItem Header="Σm minterms" Click="MathTemplate_Click" Tag="\sum m(0, 2, 5, 7)" Icon="pack://application:,,,/Assets/Icons/m-minterms.png"/>
+                                <MenuItem Header="ΠM maxterms" Click="MathTemplate_Click" Tag="\prod M(1, 3, 4, 6)" Icon="pack://application:,,,/Assets/Icons/m-maxterms.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Quantifiers" ToolTip="Quantifiers &amp; proof marks" SmallImageSource="pack://application:,,,/Assets/Icons/quantifiers.png" LargeImageSource="pack://application:,,,/Assets/Icons/quantifiers.png">
                                 <MenuItem Header="∀" Click="MathCmd_Click" Tag="Forall" Icon="pack://application:,,,/Assets/Icons/icon.png"/>
@@ -1132,10 +1132,10 @@
                                 <MenuItem Header="A×B product" Click="MathTemplate_Click" Tag="A \times B" Icon="pack://application:,,,/Assets/Icons/a-b-product.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Set Builder" ToolTip="Set constructors" SmallImageSource="pack://application:,,,/Assets/Icons/set-builder.png" LargeImageSource="pack://application:,,,/Assets/Icons/set-builder.png">
-                                <MenuItem Header="{}{x∈ℝ | P(x)}" Click="MathTemplate_Click" Tag="\{x \in \mathbb{R} \mid P(x)\}" Icon="pack://application:,,,/Assets/Icons/x-ℝ-p-x.png"/>
+                                <MenuItem Header="{}{x∈ℝ | P(x)}" Click="MathTemplate_Click" Tag="\{x \in \mathbb{R} \mid P(x)\}" Icon="pack://application:,,,/Assets/Icons/x-p-x-aa7bba.png"/>
                                 <MenuItem Header="{}{x : P(x)}" Click="MathTemplate_Click" Tag="\{x \in \mathbb{R} : P(x)\}" Icon="pack://application:,,,/Assets/Icons/x-p-x.png"/>
-                                <MenuItem Header="Roster {x₁…xₙ}" Click="MathTemplate_Click" Tag="\{x_1, x_2, \dots, x_n\}" Icon="pack://application:,,,/Assets/Icons/roster-x-xₙ.png"/>
-                                <MenuItem Header="Indexed {Aᵢ}" Click="MathTemplate_Click" Tag="\{A_i\}_{i \in I}" Icon="pack://application:,,,/Assets/Icons/indexed-aᵢ.png"/>
+                                <MenuItem Header="Roster {x₁…xₙ}" Click="MathTemplate_Click" Tag="\{x_1, x_2, \dots, x_n\}" Icon="pack://application:,,,/Assets/Icons/roster-x-x.png"/>
+                                <MenuItem Header="Indexed {Aᵢ}" Click="MathTemplate_Click" Tag="\{A_i\}_{i \in I}" Icon="pack://application:,,,/Assets/Icons/indexed-a.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Combinatorics" ToolTip="Counting notation" SmallImageSource="pack://application:,,,/Assets/Icons/combinatorics.png" LargeImageSource="pack://application:,,,/Assets/Icons/combinatorics.png">
                                 <MenuItem Header="C(n,k)" Click="MathCmd_Click" Tag="Binomial" Icon="pack://application:,,,/Assets/Icons/c-n-k.png"/>
@@ -1149,8 +1149,8 @@
                                 <MenuItem Header="a≡b (mod m)" Click="MathCmd_Click" Tag="Congruent" Icon="pack://application:,,,/Assets/Icons/a-b-mod-m.png"/>
                                 <MenuItem Header="gcd(a,b)" Click="MathTemplate_Click" Tag="\gcd(a, b)" Icon="pack://application:,,,/Assets/Icons/gcd-a-b.png"/>
                                 <MenuItem Header="lcm(a,b)" Click="MathTemplate_Click" Tag="\lcm(a, b)" Icon="pack://application:,,,/Assets/Icons/lcm-a-b.png"/>
-                                <MenuItem Header="φ(n) totient" Click="MathTemplate_Click" Tag="\varphi(n)" Icon="pack://application:,,,/Assets/Icons/φ-n-totient.png"/>
-                                <MenuItem Header="μ(n) mobius" Click="MathTemplate_Click" Tag="\mu(n)" Icon="pack://application:,,,/Assets/Icons/μ-n-mobius.png"/>
+                                <MenuItem Header="φ(n) totient" Click="MathTemplate_Click" Tag="\varphi(n)" Icon="pack://application:,,,/Assets/Icons/n-totient.png"/>
+                                <MenuItem Header="μ(n) mobius" Click="MathTemplate_Click" Tag="\mu(n)" Icon="pack://application:,,,/Assets/Icons/n-mobius.png"/>
                             </local:MenuButton>
                         </StackPanel>
                     </StackPanel>
@@ -1169,10 +1169,10 @@
                             <local:MenuButton Label="Statistics" ToolTip="Random variables &amp; moments" SmallImageSource="pack://application:,,,/Assets/Icons/statistics.png" LargeImageSource="pack://application:,,,/Assets/Icons/statistics.png">
                                 <MenuItem Header="E[X]" Click="MathTemplate_Click" Tag="\mathbb{E}[X]" Icon="pack://application:,,,/Assets/Icons/e-x.png"/>
                                 <MenuItem Header="Var(X)" Click="MathTemplate_Click" Tag="\operatorname{Var}(X)" Icon="pack://application:,,,/Assets/Icons/var-x.png"/>
-                                <MenuItem Header="σ² SD" Click="MathTemplate_Click" Tag="\sigma^2" Icon="pack://application:,,,/Assets/Icons/σ-sd.png"/>
+                                <MenuItem Header="σ² SD" Click="MathTemplate_Click" Tag="\sigma^2" Icon="pack://application:,,,/Assets/Icons/sd.png"/>
                                 <MenuItem Header="Cov(X,Y)" Click="MathTemplate_Click" Tag="\operatorname{Cov}(X, Y)" Icon="pack://application:,,,/Assets/Icons/cov-x-y.png"/>
                                 <MenuItem Header="x̄ mean" Click="MathTemplate_Click" Tag="\bar{x}" Icon="pack://application:,,,/Assets/Icons/x-mean.png"/>
-                                <MenuItem Header="θ̂ estimator" Click="MathTemplate_Click" Tag="\hat{\theta}" Icon="pack://application:,,,/Assets/Icons/θ-estimator.png"/>
+                                <MenuItem Header="θ̂ estimator" Click="MathTemplate_Click" Tag="\hat{\theta}" Icon="pack://application:,,,/Assets/Icons/estimator.png"/>
                             </local:MenuButton>
                             <local:MenuButton Label="Distributions" ToolTip="Distributions &amp; inference" SmallImageSource="pack://application:,,,/Assets/Icons/distributions.png" LargeImageSource="pack://application:,,,/Assets/Icons/distributions.png">
                                 <MenuItem Header="X ~ dist" Click="MathTemplate_Click" Tag="X \sim \mathcal{N}(\mu, \sigma^2)" Icon="pack://application:,,,/Assets/Icons/x-dist.png"/>
@@ -1185,7 +1185,7 @@
                             <local:MenuButton Label="Units" ToolTip="SI units &amp; physics" SmallImageSource="pack://application:,,,/Assets/Icons/units.png" LargeImageSource="pack://application:,,,/Assets/Icons/units.png">
                                 <MenuItem Header="9.81 m/s²" Click="MathTemplate_Click" Tag="9.81\;\mathrm{m/s^2}" Icon="pack://application:,,,/Assets/Icons/9-81-m-s.png"/>
                                 <MenuItem Header="60 Hz" Click="MathTemplate_Click" Tag="60\;\mathrm{Hz}" Icon="pack://application:,,,/Assets/Icons/60-hz.png"/>
-                                <MenuItem Header="Isotope ᴬZX" Click="MathTemplate_Click" Tag="{}{}^{A}_{Z}\mathrm{X}" Icon="pack://application:,,,/Assets/Icons/isotope-ᴬzx.png"/>
+                                <MenuItem Header="Isotope ᴬZX" Click="MathTemplate_Click" Tag="{}{}^{A}_{Z}\mathrm{X}" Icon="pack://application:,,,/Assets/Icons/isotope-zx.png"/>
                                 <MenuItem Header="Commutator [A,B]" Click="MathTemplate_Click" Tag="[\hat{A}, \hat{B}]" Icon="pack://application:,,,/Assets/Icons/commutator-a-b.png"/>
                                 <MenuItem Header="Equilibrium ⇌" Click="MathTemplate_Click" Tag="A \rightleftharpoons B" Icon="pack://application:,,,/Assets/Icons/equilibrium.png"/>
                                 <MenuItem Header="Precipitate ↓" Click="MathTemplate_Click" Tag="A \downarrow B" Icon="pack://application:,,,/Assets/Icons/precipitate.png"/>
