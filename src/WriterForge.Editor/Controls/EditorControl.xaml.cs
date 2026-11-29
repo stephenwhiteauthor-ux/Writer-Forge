@@ -137,7 +137,16 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Document lifecycle ----------
 
-        public void NewDocument()
+        /// <summary>New document based on the default template (Normal.dotm equivalent).</summary>
+        public void NewDocument() => NewDocument(TemplateService.LoadDefault());
+
+        /// <summary>
+        /// Create a new document. When <paramref name="template"/> is supplied
+        /// (a .forgedotm package), its defaults and style definitions are
+        /// copied in — the document becomes self-contained like a Word doc
+        /// based on Normal.dotm.
+        /// </summary>
+        public void NewDocument(TemplatePackage? template)
         {
             _suspendDirty = true;
             try
@@ -149,16 +158,40 @@ namespace WriterForge.Editor.Controls
                 _suspendDirty = false;
             }
             Metadata = new DocumentMetadata();
+            if (template is not null)
+            {
+                if (template.Defaults is not null)
+                    Metadata.CopyPresentationFrom(template.Defaults);
+                if (template.Styles.Count > 0)
+                    Metadata.StyleDefinitions = template.Styles
+                        .Select(CloneStyleRecord).ToList();
+                Metadata.TemplatePath = template.SourcePath;
+            }
             _bookmarks.Clear();
             _captionCounter = 0;
             ActiveCodeBlock = null;
             ActiveTree = null;
             RefreshThemeStyles(markDirty: false);
             ThemeService.ApplySpacing(Document.Document, Metadata);
+            if (Metadata.DefaultFontSize is { } dfs)
+                Document.FontSize = dfs;
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
         }
+
+        private static TemplateStyleRecord CloneStyleRecord(TemplateStyleRecord r) => new()
+        {
+            Key = r.Key, Name = r.Name, FontFamily = r.FontFamily, FontSize = r.FontSize,
+            Bold = r.Bold, Italic = r.Italic, Alignment = r.Alignment,
+            MarginLeft = r.MarginLeft, MarginTop = r.MarginTop,
+            MarginRight = r.MarginRight, MarginBottom = r.MarginBottom,
+            TextIndent = r.TextIndent, LineHeight = r.LineHeight,
+            LineHeightRule = r.LineHeightRule, RuleBelow = r.RuleBelow,
+            WidowOrphan = r.WidowOrphan, KeepWithNext = r.KeepWithNext,
+            KeepLinesTogether = r.KeepLinesTogether, PageBreakBefore = r.PageBreakBefore,
+            SuppressLineNumbers = r.SuppressLineNumbers, NoHyphenate = r.NoHyphenate,
+        };
 
         public void LoadDocument(string path)
         {
@@ -3745,6 +3778,16 @@ namespace WriterForge.Editor.Controls
         private void RefreshThemeStyles(bool markDirty = true)
         {
             _builtInStyles = ThemeService.BuildStyles(Metadata);
+            // Template style definitions override the theme-generated styles.
+            if (Metadata.StyleDefinitions is { Count: > 0 } defs)
+            {
+                var ruleBrush = ThemeService.ParseColor(Metadata.AccentColor) ?? Brushes.Gray;
+                foreach (var d in defs)
+                {
+                    if (string.IsNullOrEmpty(d.Key)) continue;
+                    _builtInStyles[d.Key] = ThemeService.BuildStyleFromRecord(d, ruleBrush);
+                }
+            }
             foreach (var para in BlockTree.AllParagraphs(Document.Document))
             {
                 var key = EditorTags.GetStyleKey(para);
@@ -4052,6 +4095,43 @@ namespace WriterForge.Editor.Controls
             settings.DefaultStyleSet = Metadata.StyleSet;
             settings.DefaultSpacing = Metadata.ParagraphSpacing;
             settings.Save();
+        }
+
+        /// <summary>
+        /// Capture the document's current presentation settings and paragraph
+        /// styles into a .forgedotm template package (Save as Template).
+        /// </summary>
+        public TemplatePackage ExportTemplatePackage(string name)
+        {
+            var defaults = new DocumentMetadata();
+            defaults.CopyPresentationFrom(Metadata);
+
+            var styles = new List<TemplateStyleRecord>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+
+            void Capture(string key, string styleName, Style? style)
+            {
+                if (style is null || !seen.Add(key)) return;
+                styles.Add(ThemeService.CaptureStyle(key, styleName, style));
+            }
+
+            // Built-ins + template-defined styles live in _builtInStyles.
+            foreach (var (styleName, key) in GetParagraphStyles())
+            {
+                if (BuiltInStyles.Any(b => b.Key == key) ||
+                    Metadata.StyleDefinitions?.Any(d => d.Key == key) == true)
+                    Capture(key, styleName, _builtInStyles.TryGetValue(key, out var s) ? s : null);
+            }
+            // Session custom styles live as resources.
+            foreach (var r in _customStyles)
+                Capture(r.Key, r.Name, Resources.Contains(r.Key) ? Resources[r.Key] as Style : null);
+
+            return new TemplatePackage
+            {
+                Name = name,
+                Defaults = defaults,
+                Styles = styles,
+            };
         }
 
         /// <summary>Run the pagination engine; returns page/footnote counts for diagnostics.</summary>
@@ -6619,8 +6699,22 @@ namespace WriterForge.Editor.Controls
         };
 
         /// <summary>All selectable paragraph styles: built-ins plus session custom styles.</summary>
-        public IReadOnlyList<(string Name, string Key)> GetParagraphStyles() =>
-            BuiltInStyles.Concat(_customStyles.Select(r => (r.Name, r.Key))).ToList();
+        public IReadOnlyList<(string Name, string Key)> GetParagraphStyles()
+        {
+            var defs = Metadata.StyleDefinitions;
+            var builtIns = BuiltInStyles.Select(b =>
+            {
+                var d = defs?.FirstOrDefault(x => x.Key == b.Key && !string.IsNullOrEmpty(x.Name));
+                return (Name: d?.Name ?? b.Name, Key: b.Key);
+            });
+            var defCustoms = defs?
+                .Where(d => !string.IsNullOrEmpty(d.Key) && !string.IsNullOrEmpty(d.Name)
+                            && !BuiltInStyles.Any(b => b.Key == d.Key))
+                .Select(d => (d.Name, d.Key))
+                ?? Enumerable.Empty<(string Name, string Key)>();
+            return builtIns.Concat(defCustoms)
+                .Concat(_customStyles.Select(r => (r.Name, r.Key))).ToList();
+        }
 
         // ---------- Table of contents & custom styles ----------
 

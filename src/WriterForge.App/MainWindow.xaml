@@ -2650,13 +2650,15 @@
                                 Background="Transparent" BorderThickness="0" Click="BackstageHome_Click"/>
                         <Separator Margin="0,0,0,10"/>
                         <Button Content="New" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
-                                Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.NewDocumentCommand}"/>
+                                Background="Transparent" BorderThickness="0" Click="NewFromTemplate_Click"/>
                         <Button Content="Open" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.OpenDocumentCommand}"/>
                         <Button Content="Save" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.SaveDocumentCommand}"/>
                         <Button Content="Save As" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.SaveDocumentAsCommand}"/>
+                        <Button Content="Save as Template" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
+                                Background="Transparent" BorderThickness="0" Click="SaveAsTemplate_Click"/>
                         <Separator Margin="0,10"/>
                         <Button Content="Export as PDF" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Click="ExportPdf_Click"/>

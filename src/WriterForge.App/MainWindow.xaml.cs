@@ -569,12 +569,58 @@ public partial class MainWindow : RibbonWindow
 
     private void NewDocument_Executed(object sender, ExecutedRoutedEventArgs e)
     {
+        // Ctrl+N / default New: built-in template plus the user's saved
+        // design defaults (Design → Set as Default).
         if (!ConfirmDiscard()) return;
         Editor.NewDocument();
         Editor.ApplyDefaultDesign(_settings);
         _filePath = null;
         CloseBackstage();
         UpdateTitle();
+    }
+
+    /// <summary>Backstage New: pick a template first (Word's New backstage).</summary>
+    private void NewFromTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new TemplatePickerWindow { Owner = this };
+        if (picker.ShowDialog() != true || picker.SelectedPath is null) return;
+        var pkg = TemplateService.TryLoad(picker.SelectedPath);
+        if (pkg is null)
+        {
+            MessageBox.Show("Could not load that template.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        if (!ConfirmDiscard()) return;
+        Editor.NewDocument(pkg);
+        _filePath = null;
+        CloseBackstage();
+        UpdateTitle();
+    }
+
+    /// <summary>Backstage Save as Template: capture the document as a .forgedotm.</summary>
+    private void SaveAsTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Save as Template",
+            Filter = "WriterForge template (*.forgedotm)|*.forgedotm",
+            FileName = "My Template.forgedotm",
+            InitialDirectory = TemplateService.TemplatesDir,
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            var name = Path.GetFileNameWithoutExtension(dialog.FileName);
+            var pkg = Editor.ExportTemplatePackage(name);
+            pkg.Save(dialog.FileName);
+            Editor.TemplatePath = dialog.FileName;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not save the template:\n{ex.Message}", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void OpenDocument_Executed(object sender, ExecutedRoutedEventArgs e)

@@ -235,6 +235,124 @@ namespace WriterForge.Editor.Services
         public static string BodyFontFor(DocumentMetadata meta) =>
             meta.BodyFont ?? meta.HeadingFont ?? "Georgia";
 
+        // ---------- Template style records (<-> WPF Style) ----------
+
+        /// <summary>
+        /// Build a paragraph <see cref="Style"/> from a template style record.
+        /// Null numeric fields become NaN margin/indent components ("auto").
+        /// </summary>
+        public static Style BuildStyleFromRecord(TemplateStyleRecord r, Brush? ruleBrush = null)
+        {
+            var style = new Style(typeof(Paragraph));
+
+            if (r.FontFamily is not null)
+                style.Setters.Add(new Setter(TextElement.FontFamilyProperty, new FontFamily(r.FontFamily)));
+            if (r.FontSize is { } size)
+                style.Setters.Add(new Setter(TextElement.FontSizeProperty, size));
+            style.Setters.Add(new Setter(TextElement.FontWeightProperty,
+                r.Bold ? FontWeights.Bold : FontWeights.Normal));
+            style.Setters.Add(new Setter(TextElement.FontStyleProperty,
+                r.Italic ? FontStyles.Italic : FontStyles.Normal));
+            if (Enum.TryParse<TextAlignment>(r.Alignment, out var align))
+                style.Setters.Add(new Setter(Paragraph.TextAlignmentProperty, align));
+
+            if (r.MarginLeft is not null || r.MarginTop is not null ||
+                r.MarginRight is not null || r.MarginBottom is not null)
+            {
+                style.Setters.Add(new Setter(Block.MarginProperty, new Thickness(
+                    r.MarginLeft ?? double.NaN, r.MarginTop ?? double.NaN,
+                    r.MarginRight ?? double.NaN, r.MarginBottom ?? double.NaN)));
+            }
+            if (r.TextIndent is { } ti)
+                style.Setters.Add(new Setter(Paragraph.TextIndentProperty, ti));
+            if (r.LineHeight is { } lh)
+            {
+                style.Setters.Add(new Setter(Paragraph.LineHeightProperty, lh));
+                var rule = r.LineHeightRule switch
+                {
+                    "atLeast" => 1,
+                    "exact" => 2,
+                    _ => 0,
+                };
+                style.Setters.Add(new Setter(EditorTags.LineHeightRuleProperty, rule));
+            }
+            if (r.RuleBelow is { } rb)
+            {
+                style.Setters.Add(new Setter(Paragraph.BorderBrushProperty, ruleBrush ?? Brushes.Gray));
+                style.Setters.Add(new Setter(Paragraph.BorderThicknessProperty, new Thickness(0, 0, 0, rb)));
+            }
+
+            // Keep flags only need a setter when they differ from the default.
+            if (!r.WidowOrphan)
+                style.Setters.Add(new Setter(EditorTags.WidowOrphanProperty, false));
+            if (r.KeepWithNext)
+                style.Setters.Add(new Setter(EditorTags.KeepWithNextProperty, true));
+            if (r.KeepLinesTogether)
+                style.Setters.Add(new Setter(EditorTags.KeepLinesTogetherProperty, true));
+            if (r.PageBreakBefore)
+                style.Setters.Add(new Setter(EditorTags.PageBreakBeforeProperty, true));
+            if (r.SuppressLineNumbers)
+                style.Setters.Add(new Setter(EditorTags.SuppressLineNumbersProperty, true));
+            if (r.NoHyphenate)
+                style.Setters.Add(new Setter(EditorTags.NoHyphenateProperty, true));
+
+            return style;
+        }
+
+        /// <summary>Snapshot a WPF paragraph style into a persistable record.</summary>
+        public static TemplateStyleRecord CaptureStyle(string key, string name, Style style)
+        {
+            var r = new TemplateStyleRecord { Key = key, Name = name };
+            foreach (SetterBase sb in style.Setters)
+            {
+                if (sb is not Setter s) continue;
+                switch (s.Property)
+                {
+                    case var p when p == TextElement.FontFamilyProperty:
+                        r.FontFamily = (s.Value as FontFamily)?.Source; break;
+                    case var p when p == TextElement.FontSizeProperty:
+                        r.FontSize = s.Value as double?; break;
+                    case var p when p == TextElement.FontWeightProperty:
+                        r.Bold = s.Value is FontWeight w && w.ToOpenTypeWeight() >= 600; break;
+                    case var p when p == TextElement.FontStyleProperty:
+                        r.Italic = s.Value is FontStyle fs && fs == FontStyles.Italic; break;
+                    case var p when p == Paragraph.TextAlignmentProperty:
+                        r.Alignment = s.Value?.ToString(); break;
+                    case var p when p == Block.MarginProperty:
+                        if (s.Value is Thickness m)
+                        {
+                            r.MarginLeft = Valid(m.Left); r.MarginTop = Valid(m.Top);
+                            r.MarginRight = Valid(m.Right); r.MarginBottom = Valid(m.Bottom);
+                        }
+                        break;
+                    case var p when p == Paragraph.TextIndentProperty:
+                        r.TextIndent = Valid(s.Value as double?); break;
+                    case var p when p == Paragraph.LineHeightProperty:
+                        r.LineHeight = s.Value as double?; break;
+                    case var p when p == EditorTags.LineHeightRuleProperty:
+                        r.LineHeightRule = s.Value switch { 1 => "atLeast", 2 => "exact", _ => "multiple" }; break;
+                    case var p when p == Paragraph.BorderThicknessProperty:
+                        if (s.Value is Thickness bt) r.RuleBelow = Valid(bt.Bottom); break;
+                    case var p when p == EditorTags.WidowOrphanProperty:
+                        r.WidowOrphan = s.Value is true; break;
+                    case var p when p == EditorTags.KeepWithNextProperty:
+                        r.KeepWithNext = s.Value is true; break;
+                    case var p when p == EditorTags.KeepLinesTogetherProperty:
+                        r.KeepLinesTogether = s.Value is true; break;
+                    case var p when p == EditorTags.PageBreakBeforeProperty:
+                        r.PageBreakBefore = s.Value is true; break;
+                    case var p when p == EditorTags.SuppressLineNumbersProperty:
+                        r.SuppressLineNumbers = s.Value is true; break;
+                    case var p when p == EditorTags.NoHyphenateProperty:
+                        r.NoHyphenate = s.Value is true; break;
+                }
+            }
+            return r;
+        }
+
+        private static double? Valid(double? v) =>
+            v is { } x && !double.IsNaN(x) ? x : null;
+
         public static Brush? ParseColor(string? hex)
         {
             if (string.IsNullOrWhiteSpace(hex)) return null;

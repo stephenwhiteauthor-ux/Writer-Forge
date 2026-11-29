@@ -149,6 +149,61 @@ namespace WriterForge.Editor.Documents
         public List<RepeatingSectionRecord>? RepeatingSections { get; set; }
         /// <summary>Custom XML part bound via the XML Mapping pane.</summary>
         public string? CustomXml { get; set; }
+
+        // ---------- Templates (.forgedotm) ----------
+        /// <summary>Typing default font size in points (null = app default 10.5/14px).</summary>
+        public double? DefaultFontSize { get; set; }
+        /// <summary>
+        /// Paragraph style definitions captured from the document's template.
+        /// When present they override the theme-generated built-in styles.
+        /// </summary>
+        public List<TemplateStyleRecord>? StyleDefinitions { get; set; }
+
+        /// <summary>
+        /// Copy the presentation/page-setup fields from another metadata object
+        /// (used to apply template defaults to a fresh document). Content lists
+        /// and identity fields are not copied.
+        /// </summary>
+        public void CopyPresentationFrom(DocumentMetadata src)
+        {
+            ThemeName = src.ThemeName;
+            StyleSet = src.StyleSet;
+            HeadingFont = src.HeadingFont;
+            BodyFont = src.BodyFont;
+            AccentColor = src.AccentColor;
+            ParagraphSpacing = src.ParagraphSpacing;
+            PageColor = src.PageColor;
+            PageBorderColor = src.PageBorderColor;
+            PageBorderWidth = src.PageBorderWidth;
+            PageBorderStyle = src.PageBorderStyle;
+            WatermarkText = src.WatermarkText;
+            WatermarkFont = src.WatermarkFont;
+            WatermarkSize = src.WatermarkSize;
+            WatermarkColor = src.WatermarkColor;
+            WatermarkLayout = src.WatermarkLayout;
+            PageWidth = src.PageWidth;
+            PageHeight = src.PageHeight;
+            MarginLeft = src.MarginLeft;
+            MarginTop = src.MarginTop;
+            MarginRight = src.MarginRight;
+            MarginBottom = src.MarginBottom;
+            PageNumberPosition = src.PageNumberPosition;
+            PageNumberFormat = src.PageNumberFormat;
+            LineNumbering = src.LineNumbering;
+            VerticalAlignment = src.VerticalAlignment;
+            Gutter = src.Gutter;
+            DifferentOddEven = src.DifferentOddEven;
+            DifferentFirstPage = src.DifferentFirstPage;
+            HeaderEven = src.HeaderEven;
+            FooterEven = src.FooterEven;
+            HeaderFirst = src.HeaderFirst;
+            FooterFirst = src.FooterFirst;
+            Header = src.Header;
+            Footer = src.Footer;
+            Columns = src.Columns;
+            ColumnRule = src.ColumnRule;
+            DefaultFontSize = src.DefaultFontSize;
+        }
     }
 
     /// <summary>A repeating-section block anchored before a paragraph.</summary>

@@ -39,13 +39,16 @@ namespace WriterForge.Editor.Services
 
         /// <summary>Space before for pagination: local → style → 0 (no font fallback).</summary>
         public static double SpacingBefore(Paragraph p) =>
-            !double.IsNaN(p.Margin.Top) ? p.Margin.Top : StyleMargin(p)?.Top ?? 0;
+            !double.IsNaN(p.Margin.Top) ? p.Margin.Top : Valid(StyleMargin(p)?.Top) ?? 0;
 
         /// <summary>Space after for pagination: local → style → 0.</summary>
         public static double SpacingAfter(Paragraph p) =>
-            !double.IsNaN(p.Margin.Bottom) ? p.Margin.Bottom : StyleMargin(p)?.Bottom ?? 0;
+            !double.IsNaN(p.Margin.Bottom) ? p.Margin.Bottom : Valid(StyleMargin(p)?.Bottom) ?? 0;
+
+        private static double? Valid(double? v) =>
+            v is { } x && !double.IsNaN(x) ? x : null;
 
         private static double Pick(double local, double? style, double fallback) =>
-            !double.IsNaN(local) ? local : style ?? fallback;
+            !double.IsNaN(local) ? local : Valid(style) ?? fallback;
     }
 }
