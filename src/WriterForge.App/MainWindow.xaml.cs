@@ -407,66 +407,8 @@ public partial class MainWindow : RibbonWindow
 
     private void ParagraphLauncher_Click(object sender, RoutedEventArgs e)
     {
-        MenuItem Item(string header, string tag)
-        {
-            var mi = new MenuItem { Header = header, Tag = tag };
-            mi.Click += ParagraphMenuItem_Click;
-            return mi;
-        }
-        var menu = new ContextMenu();
-
-        var align = new MenuItem { Header = "Alignment" };
-        align.Items.Add(Item("Left", "align:Left"));
-        align.Items.Add(Item("Centre", "align:Center"));
-        align.Items.Add(Item("Right", "align:Right"));
-        align.Items.Add(Item("Justify", "align:Justify"));
-        menu.Items.Add(align);
-
-        var spacing = new MenuItem { Header = "Line spacing" };
-        foreach (var s in new[] { "1.0", "1.15", "1.5", "2.0", "2.5", "3.0" })
-            spacing.Items.Add(Item(s, $"spacing:{s}"));
-        menu.Items.Add(spacing);
-
-        var before = new MenuItem { Header = "Space before paragraph" };
-        before.Items.Add(Item("Auto", "before:auto"));
-        foreach (var pt in new[] { "0", "6", "12", "18" }) before.Items.Add(Item($"{pt} pt", $"before:{pt}"));
-        menu.Items.Add(before);
-
-        var after = new MenuItem { Header = "Space after paragraph" };
-        after.Items.Add(Item("Auto", "after:auto"));
-        foreach (var pt in new[] { "0", "6", "12", "18" }) after.Items.Add(Item($"{pt} pt", $"after:{pt}"));
-        menu.Items.Add(after);
-
-        menu.Items.Add(new Separator());
-        var indl = new MenuItem { Header = "Indent left" };
-        indl.Items.Add(Item("None", "indl:"));
-        foreach (var pt in new[] { "18", "36", "72" }) indl.Items.Add(Item($"{pt} pt", $"indl:{pt}"));
-        menu.Items.Add(indl);
-        var indr = new MenuItem { Header = "Indent right" };
-        indr.Items.Add(Item("None", "indr:"));
-        foreach (var pt in new[] { "18", "36", "72" }) indr.Items.Add(Item($"{pt} pt", $"indr:{pt}"));
-        menu.Items.Add(indr);
-
-        menu.PlacementTarget = sender as UIElement;
-        menu.Placement = PlacementMode.Bottom;
-        menu.IsOpen = true;
-    }
-
-    private void ParagraphMenuItem_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string tag }) return;
-        var sep = tag.IndexOf(':');
-        var cmd = sep < 0 ? tag : tag[..sep];
-        var arg = sep < 0 ? "" : tag[(sep + 1)..];
-        switch (cmd)
-        {
-            case "align": if (Enum.TryParse<TextAlignment>(arg, out var a)) Editor.SetAlignment(a); break;
-            case "spacing": Editor.SetLineSpacing(arg); break;
-            case "before": Editor.SetSpaceBefore(arg); break;
-            case "after": Editor.SetSpaceAfter(arg); break;
-            case "indl": Editor.SetIndentLeft(arg); break;
-            case "indr": Editor.SetIndentRight(arg); break;
-        }
+        var dlg = new ParagraphDialogWindow(Editor) { Owner = this };
+        dlg.ShowDialog();
     }
 
     private void ClearFormatting_Click(object sender, RoutedEventArgs e) => Editor.ClearFormatting();

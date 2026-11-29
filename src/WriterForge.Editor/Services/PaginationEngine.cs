@@ -209,8 +209,10 @@ namespace WriterForge.Editor.Services
             bool PageHasContent(PageModel? p) =>
                 p is not null && (p.Lines.Count > 0 || p.Tables.Count > 0 || p.UiBlocks.Count > 0);
 
-            foreach (var block in BlockTree.FlowBlocks(document))
+            var flowBlocks = BlockTree.FlowBlocks(document).ToList();
+            for (var fbi = 0; fbi < flowBlocks.Count; fbi++)
             {
+                var block = flowBlocks[fbi];
                 // Section break marker: switch layout for subsequent content.
                 if (block is Paragraph marker && EditorTags.GetSectionBreak(marker) is > 0 and var bi
                     && specFor(bi) is { } newSpec)
@@ -296,13 +298,80 @@ namespace WriterForge.Editor.Services
                 if (para.Margin.Top > 0 && PageHasContent(page))
                     y += para.Margin.Top;
 
-                for (var i = 0; i < pm.Lines.Count; i++)
+                var pmLines = pm.Lines;
+                var widowOrphan = EditorTags.GetWidowOrphan(para);
+                var para_fits_one_page = pmLines.Count > 0 &&
+                    pmLines.Sum(l => l.Height) <= (page?.ContentHeight ?? double.MaxValue);
+
+                // Page break before: always start this paragraph on a fresh page.
+                if (EditorTags.GetPageBreakBefore(para) && PageHasContent(page))
                 {
-                    var ml = pm.Lines[i];
+                    page = null;
+                    y = 0;
+                    colSlot = 0;
+                }
+
+                // Keep lines together: if the whole paragraph can't fit in the
+                // remaining space, move it entirely to the next page/column.
+                if (EditorTags.GetKeepLinesTogether(para) && PageHasContent(page) &&
+                    y + pmLines.Sum(l => l.Height) > page!.ContentHeight - reservedHeight(page.Index))
+                {
+                    page = null;
+                    y = 0;
+                    colSlot = 0;
+                }
+
+                // Keep with next: this paragraph can't be the last content on a
+                // page — the following paragraph's first line must also fit,
+                // otherwise the whole paragraph moves to the next page.
+                if (EditorTags.GetKeepWithNext(para) && PageHasContent(page))
+                {
+                    for (var ni = fbi + 1; ni < flowBlocks.Count; ni++)
+                    {
+                        var nb = flowBlocks[ni];
+                        if (nb is not Paragraph np) break;
+                        if (EditorTags.GetSectionBreak(np) > 0) continue;
+                        if (EditorTags.GetStyleKey(np) == FootnoteService.FootnoteStyleKey) continue;
+                        if (!measureFor(spec.MeasureWidth).ByParagraph.TryGetValue(np, out var npm)
+                            || npm.Lines.Count == 0) continue;
+                        var need = npm.Lines[0].Height + np.Margin.Top;
+                        if (y + need > page!.ContentHeight - reservedHeight(page.Index))
+                        {
+                            page = null;
+                            y = 0;
+                            colSlot = 0;
+                        }
+                        break;
+                    }
+                }
+
+                for (var i = 0; i < pmLines.Count; i++)
+                {
+                    var ml = pmLines[i];
                     var lineHeight = ml.Height;
                     if (PageHasContent(page) &&
                         y + lineHeight > page!.ContentHeight - reservedHeight(page.Index))
                     {
+                        // Widow/orphan control: a page break mid-paragraph must not
+                        // strand a single line — neither the last line alone at the
+                        // bottom (orphan) nor the first line alone at the top (widow).
+                        // Fix: pull this paragraph's already-placed lines off the page
+                        // and restart the whole paragraph on a fresh page.
+                        var placed = i;
+                        var remaining = pmLines.Count - i;
+                        if (widowOrphan && para_fits_one_page && pmLines.Count > 2 &&
+                            (placed == 1 || remaining == 1) &&
+                            page!.Lines.Count > 0 &&
+                            ReferenceEquals(page.Lines[^1].Paragraph, para))
+                        {
+                            while (page.Lines.Count > 0 &&
+                                   ReferenceEquals(page.Lines[^1].Paragraph, para))
+                                page.Lines.RemoveAt(page.Lines.Count - 1);
+                            page = null;
+                            y = 0;
+                            i = -1;
+                            continue;
+                        }
                         page = null; // break to a new page/column
                         y = 0;
                     }

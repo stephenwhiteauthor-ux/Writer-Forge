@@ -1,0 +1,201 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using WriterForge.Editor.Controls;
+
+namespace WriterForge.Editor.Windows
+{
+    /// <summary>
+    /// Word-style Paragraph dialog: "Indents and Spacing" + "Line and Page Breaks".
+    /// Reads/writes <see cref="EditorControl.ParagraphFormat"/> on the selection.
+    /// </summary>
+    public partial class ParagraphDialogWindow : Window
+    {
+        private const double DipPerPoint = 96.0 / 72.0;
+
+        private readonly EditorControl _editor;
+        private bool _loading;
+
+        public ParagraphDialogWindow(EditorControl editor)
+        {
+            InitializeComponent();
+            _editor = editor;
+            LoadFormat(editor.GetParagraphFormat());
+        }
+
+        // ---------- load ----------
+
+        private void LoadFormat(EditorControl.ParagraphFormat f)
+        {
+            _loading = true;
+            try
+            {
+                SelectByTag(AlignBox, f.Alignment switch
+                {
+                    TextAlignment.Center => "Center",
+                    TextAlignment.Right => "Right",
+                    TextAlignment.Justify => "Justify",
+                    _ => "Left",
+                });
+                SelectByTag(OutlineBox, f.OutlineLevel.ToString(CultureInfo.InvariantCulture));
+
+                IndentLeftBox.Text = Pt(f.IndentLeft);
+                IndentRightBox.Text = Pt(f.IndentRight);
+
+                SpecialBox.SelectedIndex = Math.Clamp(f.SpecialIndent, 0, 2);
+                SpecialByBox.Text = Pt(f.SpecialIndentBy);
+                SpecialByBox.IsEnabled = f.SpecialIndent != 0;
+
+                SpaceBeforeBox.Text = Pt(f.SpaceBefore);
+                SpaceAfterBox.Text = Pt(f.SpaceAfter);
+
+                switch (f.LineSpacingRule)
+                {
+                    case 1:
+                        LineSpacingBox.SelectedIndex = 3; // At least
+                        LineSpacingValueBox.Text = Pt(f.LineSpacingAt);
+                        LineSpacingUnit.Text = "pt";
+                        break;
+                    case 2:
+                        LineSpacingBox.SelectedIndex = 4; // Exactly
+                        LineSpacingValueBox.Text = Pt(f.LineSpacingAt);
+                        LineSpacingUnit.Text = "pt";
+                        break;
+                    default:
+                        var mult = f.LineSpacing;
+                        if (Math.Abs(mult - 1.0) < 0.001) LineSpacingBox.SelectedIndex = 0;
+                        else if (Math.Abs(mult - 1.5) < 0.001) LineSpacingBox.SelectedIndex = 1;
+                        else if (Math.Abs(mult - 2.0) < 0.001) LineSpacingBox.SelectedIndex = 2;
+                        else
+                        {
+                            LineSpacingBox.SelectedIndex = 5; // Multiple
+                            LineSpacingValueBox.Text = mult.ToString("0.##", CultureInfo.InvariantCulture);
+                        }
+                        LineSpacingUnit.Text = "×";
+                        break;
+                }
+                SyncLineSpacingEnabled();
+
+                ChkWidowOrphan.IsChecked = f.WidowOrphan;
+                ChkKeepNext.IsChecked = f.KeepWithNext;
+                ChkKeepLines.IsChecked = f.KeepLinesTogether;
+                ChkPageBreak.IsChecked = f.PageBreakBefore;
+                ChkSuppressNumbers.IsChecked = f.SuppressLineNumbers;
+                ChkNoHyphenate.IsChecked = f.NoHyphenate;
+            }
+            finally { _loading = false; }
+        }
+
+        // ---------- collect ----------
+
+        private EditorControl.ParagraphFormat Collect()
+        {
+            var f = new EditorControl.ParagraphFormat
+            {
+                Alignment = (AlignBox.SelectedItem as ComboBoxItem)?.Tag as string switch
+                {
+                    "Center" => TextAlignment.Center,
+                    "Right" => TextAlignment.Right,
+                    "Justify" => TextAlignment.Justify,
+                    _ => TextAlignment.Left,
+                },
+                OutlineLevel = int.TryParse(
+                    (OutlineBox.SelectedItem as ComboBoxItem)?.Tag as string,
+                    NumberStyles.Integer, CultureInfo.InvariantCulture, out var ol) ? ol : 0,
+                IndentLeft = Dip(ParsePt(IndentLeftBox.Text)),
+                IndentRight = Dip(ParsePt(IndentRightBox.Text)),
+                SpecialIndent = SpecialBox.SelectedIndex,
+                SpecialIndentBy = Dip(ParsePt(SpecialByBox.Text)),
+                SpaceBefore = Dip(ParsePt(SpaceBeforeBox.Text)),
+                SpaceAfter = Dip(ParsePt(SpaceAfterBox.Text)),
+                WidowOrphan = ChkWidowOrphan.IsChecked == true,
+                KeepWithNext = ChkKeepNext.IsChecked == true,
+                KeepLinesTogether = ChkKeepLines.IsChecked == true,
+                PageBreakBefore = ChkPageBreak.IsChecked == true,
+                SuppressLineNumbers = ChkSuppressNumbers.IsChecked == true,
+                NoHyphenate = ChkNoHyphenate.IsChecked == true,
+            };
+
+            switch (LineSpacingBox.SelectedIndex)
+            {
+                case 3: // At least
+                    f.LineSpacingRule = 1;
+                    f.LineSpacingAt = Dip(ParsePt(LineSpacingValueBox.Text));
+                    break;
+                case 4: // Exactly
+                    f.LineSpacingRule = 2;
+                    f.LineSpacingAt = Dip(ParsePt(LineSpacingValueBox.Text));
+                    break;
+                case 5: // Multiple
+                    f.LineSpacing = ParseDouble(LineSpacingValueBox.Text, 1.0);
+                    break;
+                case 1:
+                    f.LineSpacing = 1.5;
+                    break;
+                case 2:
+                    f.LineSpacing = 2.0;
+                    break;
+                default:
+                    f.LineSpacing = 1.0;
+                    break;
+            }
+            return f;
+        }
+
+        // ---------- events ----------
+
+        private void Ok_Click(object sender, RoutedEventArgs e)
+        {
+            _editor.ApplyParagraphFormat(Collect());
+            DialogResult = true;
+        }
+
+        private void Field_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_loading) return;
+            _editor.ApplyParagraphFormat(Collect());
+        }
+
+        private void Special_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_loading)
+                SpecialByBox.IsEnabled = SpecialBox.SelectedIndex != 0;
+            Field_Changed(sender, e);
+        }
+
+        private void LineSpacing_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+            SyncLineSpacingEnabled();
+            Field_Changed(sender, e);
+        }
+
+        private void SyncLineSpacingEnabled()
+        {
+            var idx = LineSpacingBox.SelectedIndex;
+            LineSpacingValueBox.IsEnabled = idx is 3 or 4 or 5;
+            LineSpacingUnit.Text = idx is 3 or 4 ? "pt" : "×";
+        }
+
+        // ---------- helpers ----------
+
+        private static void SelectByTag(ComboBox box, string tag)
+        {
+            foreach (ComboBoxItem item in box.Items)
+                if ((item.Tag as string) == tag) { box.SelectedItem = item; return; }
+            box.SelectedIndex = 0;
+        }
+
+        private static string Pt(double dips) =>
+            (dips / DipPerPoint).ToString("0.##", CultureInfo.InvariantCulture);
+
+        private static double Dip(double points) => points * DipPerPoint;
+
+        private static double ParsePt(string text) => ParseDouble(text, 0);
+
+        private static double ParseDouble(string text, double fallback) =>
+            double.TryParse(text.Trim(), NumberStyles.Float,
+                CultureInfo.InvariantCulture, out var v) ? v : fallback;
+    }
+}

@@ -422,6 +422,7 @@ namespace WriterForge.Editor.Controls
             var x = Math.Max(2, cp.Padding.Left - sheetPad.Left - 22);
             foreach (var line in cp.Lines)
             {
+                if (EditorTags.GetSuppressLineNumbers(line.Paragraph)) continue;
                 _lineCounter++;
                 var tb = new TextBlock
                 {

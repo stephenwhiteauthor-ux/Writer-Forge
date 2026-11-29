@@ -5790,6 +5790,156 @@ namespace WriterForge.Editor.Controls
             SetDirty(true);
         }
 
+        // ---------- Paragraph dialog (Word-style) ----------
+
+        /// <summary>All paragraph-format properties exposed by the Paragraph dialog.</summary>
+        public sealed class ParagraphFormat
+        {
+            public TextAlignment Alignment { get; set; } = TextAlignment.Left;
+            public int OutlineLevel { get; set; }          // 0 = body text, 1–3 = TOC level
+            public double IndentLeft { get; set; }         // DIPs
+            public double IndentRight { get; set; }        // DIPs
+            public int SpecialIndent { get; set; }         // 0 = none, 1 = first line, 2 = hanging
+            public double SpecialIndentBy { get; set; }    // DIPs
+            public double SpaceBefore { get; set; }        // DIPs
+            public double SpaceAfter { get; set; }         // DIPs
+            public double LineSpacing { get; set; }        // multiplier (1.0, 1.5, 2.0 ...)
+            public int LineSpacingRule { get; set; }       // 0 = multiple, 1 = atLeast, 2 = exact
+            public double LineSpacingAt { get; set; }      // DIPs for atLeast/exact
+            public bool WidowOrphan { get; set; } = true;
+            public bool KeepWithNext { get; set; }
+            public bool KeepLinesTogether { get; set; }
+            public bool PageBreakBefore { get; set; }
+            public bool SuppressLineNumbers { get; set; }
+            public bool NoHyphenate { get; set; }
+        }
+
+        /// <summary>Read the paragraph format of the first selected paragraph (for dialog init).</summary>
+        public ParagraphFormat GetParagraphFormat()
+        {
+            var f = new ParagraphFormat();
+            var p = SelectedParagraphs().FirstOrDefault();
+            if (p is null) return f;
+            f.Alignment = p.TextAlignment;
+            f.OutlineLevel = Math.Clamp(EditorTags.GetTocLevel(p), 0, 9);
+            var m = EffectiveMargin(p);
+            f.IndentLeft = m.Left;
+            f.IndentRight = m.Right;
+            f.SpecialIndent = EditorTags.GetHangingIndent(p) > 0 ? 2
+                : EditorTags.GetFirstLineIndent(p) > 0 ? 1 : 0;
+            f.SpecialIndentBy = f.SpecialIndent == 2 ? EditorTags.GetHangingIndent(p)
+                : EditorTags.GetFirstLineIndent(p);
+            f.SpaceBefore = m.Top;
+            f.SpaceAfter = m.Bottom;
+            // Recover spacing multiplier: LineHeight / (fontSize * lineSpacing).
+            var size = p.FontSize;
+            var lineSpacingFactor = p.FontFamily?.LineSpacing ?? 1.2;
+            f.LineSpacing = p.LineHeight > 0 && size > 0 ? p.LineHeight / (size * lineSpacingFactor) : 1.0;
+            f.LineSpacingRule = EditorTags.GetLineHeightRule(p);
+            f.LineSpacingAt = p.LineHeight;
+            f.WidowOrphan = EditorTags.GetWidowOrphan(p);
+            f.KeepWithNext = EditorTags.GetKeepWithNext(p);
+            f.KeepLinesTogether = EditorTags.GetKeepLinesTogether(p);
+            f.PageBreakBefore = EditorTags.GetPageBreakBefore(p);
+            f.SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p);
+            f.NoHyphenate = EditorTags.GetNoHyphenate(p);
+            return f;
+        }
+
+        /// <summary>Apply a full paragraph format to all selected paragraphs.</summary>
+        public void ApplyParagraphFormat(ParagraphFormat f)
+        {
+            const double dipPerPoint = 96.0 / 72.0;
+            foreach (var p in SelectedParagraphs())
+            {
+                p.TextAlignment = f.Alignment;
+                EditorTags.SetTocLevel(p, f.OutlineLevel);
+
+                var m = EffectiveMargin(p);
+                p.Margin = new Thickness(
+                    f.SpecialIndent == 2 ? f.IndentLeft + f.SpecialIndentBy : f.IndentLeft,
+                    f.SpaceBefore, f.IndentRight, f.SpaceAfter);
+
+                // Special indent: first line gets a leading fixed-width spacer;
+                // hanging shifts the whole paragraph right and pulls line 1 back.
+                RemoveIndentMarkers(p);
+                if (f.SpecialIndent == 1 && f.SpecialIndentBy > 0)
+                {
+                    EditorTags.SetFirstLineIndent(p, f.SpecialIndentBy);
+                    p.Inlines.InsertBefore(p.Inlines.FirstInline, MakeIndentSpacer(f.SpecialIndentBy));
+                }
+                else if (f.SpecialIndent == 2 && f.SpecialIndentBy > 0)
+                {
+                    EditorTags.SetHangingIndent(p, f.SpecialIndentBy);
+                    // Pull the first line back by the hanging amount: a spacer whose
+                    // child carries a compensating negative left margin.
+                    var spacer = MakeIndentSpacer(f.SpecialIndentBy);
+                    if (spacer.Child is FrameworkElement fe)
+                        fe.Margin = new Thickness(-f.SpecialIndentBy, 0, 0, 0);
+                    p.Inlines.InsertBefore(p.Inlines.FirstInline, spacer);
+                }
+
+                if (f.LineSpacingRule == 0)
+                {
+                    var size = p.FontSize;
+                    var factor = p.FontFamily?.LineSpacing ?? 1.2;
+                    p.LineHeight = size * factor * f.LineSpacing;
+                }
+                else
+                {
+                    p.LineHeight = f.LineSpacingAt;
+                }
+                EditorTags.SetLineHeightRule(p, f.LineSpacingRule);
+
+                EditorTags.SetWidowOrphan(p, f.WidowOrphan);
+                EditorTags.SetKeepWithNext(p, f.KeepWithNext);
+                EditorTags.SetKeepLinesTogether(p, f.KeepLinesTogether);
+                EditorTags.SetPageBreakBefore(p, f.PageBreakBefore);
+                EditorTags.SetSuppressLineNumbers(p, f.SuppressLineNumbers);
+                EditorTags.SetNoHyphenate(p, f.NoHyphenate);
+                if (f.NoHyphenate)
+                    StripSoftHyphensIn(p);
+            }
+            NoteStructureChanged();
+            SetDirty(true);
+            SyncToolbar();
+        }
+
+        private static InlineUIContainer MakeIndentSpacer(double widthDips)
+        {
+            var c = new InlineUIContainer
+            {
+                Child = new System.Windows.Controls.Border
+                {
+                    Width = widthDips,
+                    Height = 1,
+                    Background = Brushes.Transparent,
+                }
+            };
+            EditorTags.SetIndentMarker(c, true);
+            return c;
+        }
+
+        private static void RemoveIndentMarkers(Paragraph p)
+        {
+            var doomed = p.Inlines.OfType<InlineUIContainer>()
+                .Where(c => EditorTags.GetIndentMarker(c)).ToList();
+            foreach (var c in doomed) p.Inlines.Remove(c);
+        }
+
+        private static void StripSoftHyphensIn(Paragraph p)
+        {
+            var stack = new Stack<Inline>(p.Inlines);
+            while (stack.Count > 0)
+            {
+                var inline = stack.Pop();
+                if (inline is Run r && r.Text.Contains('­'))
+                    r.Text = HyphenationService.StripSoftHyphens(r.Text);
+                if (inline is Span s)
+                    foreach (var c in s.Inlines) stack.Push(c);
+            }
+        }
+
         // ---------- References: citations & bibliography ----------
 
         public IReadOnlyList<SourceRecord> GetSources() =>
@@ -6032,12 +6182,13 @@ namespace WriterForge.Editor.Controls
             var changed = 0;
             foreach (var para in BlockTree.AllParagraphs(Document.Document))
             {
+                var paraNoHyphenate = EditorTags.GetNoHyphenate(para);
                 foreach (var run in DocumentTextMap.EnumerateRuns(para.Inlines).ToList())
                 {
                     var text = run.Text;
                     if (string.IsNullOrEmpty(text)) continue;
                     string updated;
-                    if (on)
+                    if (on && !paraNoHyphenate)
                     {
                         updated = HyphenateText(text);
                         if (updated == text) continue;

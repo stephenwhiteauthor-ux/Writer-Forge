@@ -123,6 +123,132 @@ namespace WriterForge.Editor.Services
 
         public static int GetSectionBreak(DependencyObject element) =>
             element.GetValue(SectionBreakProperty) is int id ? id : 0;
+
+        /// <summary>Widow/orphan control flag for the Paragraph dialog (default on).</summary>
+        public static readonly DependencyProperty WidowOrphanProperty =
+            DependencyProperty.RegisterAttached(
+                "WidowOrphan", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(true));
+
+        public static void SetWidowOrphan(DependencyObject element, bool value) =>
+            element.SetValue(WidowOrphanProperty, value);
+
+        public static bool GetWidowOrphan(DependencyObject element) =>
+            element.GetValue(WidowOrphanProperty) is true;
+
+        /// <summary>Suppress line numbers for this paragraph (legal documents).</summary>
+        public static readonly DependencyProperty SuppressLineNumbersProperty =
+            DependencyProperty.RegisterAttached(
+                "SuppressLineNumbers", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetSuppressLineNumbers(DependencyObject element, bool value) =>
+            element.SetValue(SuppressLineNumbersProperty, value);
+
+        public static bool GetSuppressLineNumbers(DependencyObject element) =>
+            element.GetValue(SuppressLineNumbersProperty) is true;
+
+        /// <summary>Don't hyphenate flag for this paragraph.</summary>
+        public static readonly DependencyProperty NoHyphenateProperty =
+            DependencyProperty.RegisterAttached(
+                "NoHyphenate", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetNoHyphenate(DependencyObject element, bool value) =>
+            element.SetValue(NoHyphenateProperty, value);
+
+        public static bool GetNoHyphenate(DependencyObject element) =>
+            element.GetValue(NoHyphenateProperty) is true;
+
+        /// <summary>Keep this paragraph on the same page as the next one (headings).</summary>
+        public static readonly DependencyProperty KeepWithNextProperty =
+            DependencyProperty.RegisterAttached(
+                "KeepWithNext", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetKeepWithNext(DependencyObject element, bool value) =>
+            element.SetValue(KeepWithNextProperty, value);
+
+        public static bool GetKeepWithNext(DependencyObject element) =>
+            element.GetValue(KeepWithNextProperty) is true;
+
+        /// <summary>Keep all lines of this paragraph together on one page.</summary>
+        public static readonly DependencyProperty KeepLinesTogetherProperty =
+            DependencyProperty.RegisterAttached(
+                "KeepLinesTogether", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetKeepLinesTogether(DependencyObject element, bool value) =>
+            element.SetValue(KeepLinesTogetherProperty, value);
+
+        public static bool GetKeepLinesTogether(DependencyObject element) =>
+            element.GetValue(KeepLinesTogetherProperty) is true;
+
+        /// <summary>Force this paragraph to start on a new page.</summary>
+        public static readonly DependencyProperty PageBreakBeforeProperty =
+            DependencyProperty.RegisterAttached(
+                "PageBreakBefore", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetPageBreakBefore(DependencyObject element, bool value) =>
+            element.SetValue(PageBreakBeforeProperty, value);
+
+        public static bool GetPageBreakBefore(DependencyObject element) =>
+            element.GetValue(PageBreakBeforeProperty) is true;
+
+        /// <summary>
+        /// Line spacing rule: 0 = multiple (LineHeight is a factor of font size),
+        /// 1 = at least, 2 = exactly (LineHeight is absolute DIPs).
+        /// </summary>
+        public static readonly DependencyProperty LineHeightRuleProperty =
+            DependencyProperty.RegisterAttached(
+                "LineHeightRule", typeof(int), typeof(EditorTags),
+                new FrameworkPropertyMetadata(0));
+
+        public static void SetLineHeightRule(DependencyObject element, int value) =>
+            element.SetValue(LineHeightRuleProperty, value);
+
+        public static int GetLineHeightRule(DependencyObject element) =>
+            element.GetValue(LineHeightRuleProperty) is int i ? i : 0;
+
+        /// <summary>
+        /// First-line indent in DIPs (0 = none). Implemented by a leading
+        /// fixed-width InlineUIContainer tagged with <see cref="IndentMarkerProperty"/>.
+        /// </summary>
+        public static readonly DependencyProperty FirstLineIndentProperty =
+            DependencyProperty.RegisterAttached(
+                "FirstLineIndent", typeof(double), typeof(EditorTags),
+                new FrameworkPropertyMetadata(0.0));
+
+        public static void SetFirstLineIndent(DependencyObject element, double value) =>
+            element.SetValue(FirstLineIndentProperty, value);
+
+        public static double GetFirstLineIndent(DependencyObject element) =>
+            element.GetValue(FirstLineIndentProperty) is double d ? d : 0;
+
+        /// <summary>Hanging indent in DIPs (0 = none); applied via paragraph left margin plus a compensating first-line pull.</summary>
+        public static readonly DependencyProperty HangingIndentProperty =
+            DependencyProperty.RegisterAttached(
+                "HangingIndent", typeof(double), typeof(EditorTags),
+                new FrameworkPropertyMetadata(0.0));
+
+        public static void SetHangingIndent(DependencyObject element, double value) =>
+            element.SetValue(HangingIndentProperty, value);
+
+        public static double GetHangingIndent(DependencyObject element) =>
+            element.GetValue(HangingIndentProperty) is double d ? d : 0;
+
+        /// <summary>Marks an InlineUIContainer injected to implement first-line indent.</summary>
+        public static readonly DependencyProperty IndentMarkerProperty =
+            DependencyProperty.RegisterAttached(
+                "IndentMarker", typeof(bool), typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetIndentMarker(DependencyObject element, bool value) =>
+            element.SetValue(IndentMarkerProperty, value);
+
+        public static bool GetIndentMarker(DependencyObject element) =>
+            element.GetValue(IndentMarkerProperty) is true;
     }
 
     /// <summary>Shared brushes/decoration helpers for spell and grammar proof underlines.</summary>
