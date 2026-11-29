@@ -171,6 +171,8 @@ namespace WriterForge.Editor.Windows
 
         private void Field_Changed(object sender, RoutedEventArgs e) => ApplyLive();
 
+        private void Measurement_Changed(object sender, TextChangedEventArgs e) => ApplyLive();
+
         private void Special_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (!_loading)
