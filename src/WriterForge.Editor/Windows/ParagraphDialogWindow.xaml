@@ -63,12 +63,10 @@
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Left:" VerticalAlignment="Center"/>
                             <ed:MeasurementBox x:Name="IndentLeftBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6"
-                                               TextChanged="Measurement_Changed"/>
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="pt" VerticalAlignment="Center"/>
+                                               DisplayUnit="cm" Step="0.1" TextChanged="Measurement_Changed"/>
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Right:" VerticalAlignment="Center"/>
                             <ed:MeasurementBox x:Name="IndentRightBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"
-                                               TextChanged="Measurement_Changed"/>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="pt" VerticalAlignment="Center"/>
+                                               DisplayUnit="cm" Step="0.1" TextChanged="Measurement_Changed"/>
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Special:" VerticalAlignment="Center"/>
                             <ComboBox x:Name="SpecialBox" Grid.Row="2" Grid.Column="1" Margin="0,0,8,0"
                                       SelectionChanged="Special_Changed">
@@ -79,8 +77,7 @@
                             <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
                                 <TextBlock Text="By:" VerticalAlignment="Center" Margin="0,0,4,0"/>
                                 <ed:MeasurementBox x:Name="SpecialByBox" Width="64" IsEnabled="False"
-                                                   TextChanged="Measurement_Changed"/>
-                                <TextBlock Text="pt" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                                                   DisplayUnit="cm" Step="0.1" TextChanged="Measurement_Changed"/>
                             </StackPanel>
                         </Grid>
                     </GroupBox>
@@ -129,9 +126,7 @@
                             </ComboBox>
                             <StackPanel Grid.Row="2" Grid.Column="2" Orientation="Horizontal">
                                 <ed:MeasurementBox x:Name="LineSpacingValueBox" Width="64" IsEnabled="False"
-                                                   TextChanged="Measurement_Changed"/>
-                                <TextBlock x:Name="LineSpacingUnit" Text="pt" VerticalAlignment="Center"
-                                           Margin="4,0,0,0"/>
+                                                   DisplayUnit="cm" Step="0.1" TextChanged="Measurement_Changed"/>
                             </StackPanel>
                         </Grid>
                     </GroupBox>

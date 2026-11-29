@@ -13,17 +13,18 @@ namespace WriterForge.Editor.Controls
     /// </summary>
     public partial class MeasurementBox : UserControl
     {
-        private const double DipPerPoint = 96.0 / 72.0;
-
         /// <summary>Raised when the inner text changes (TextChangedEventArgs : RoutedEventArgs).</summary>
         public event TextChangedEventHandler? TextChanged;
 
-        /// <summary>True = parse/step as a measurement (pt display, unit suffixes allowed).</summary>
+        /// <summary>True = parse/step as a measurement (unit suffixes allowed).</summary>
         public bool MeasurementMode { get; set; } = true;
 
+        /// <summary>Unit used for display and spinner steps: pt, cm, mm or in.</summary>
+        public string DisplayUnit { get; set; } = "pt";
+
         /// <summary>
-        /// Spinner step: points per click in measurement mode, plain units per
-        /// click otherwise.
+        /// Spinner step: display units per click in measurement mode, plain
+        /// units per click otherwise.
         /// </summary>
         public double Step { get; set; } = 1.0;
 
@@ -46,9 +47,9 @@ namespace WriterForge.Editor.Controls
             double value;
             if (MeasurementMode)
             {
-                if (!MeasurementText.TryParseDips(InnerBox.Text, out var dips)) return;
-                value = dips + dir * Step * DipPerPoint;
-                InnerBox.Text = (value / DipPerPoint).ToString("0.##", CultureInfo.InvariantCulture);
+                if (!MeasurementText.TryParseDips(InnerBox.Text, out var dips, DisplayUnit)) return;
+                value = dips + dir * Step * MeasurementText.UnitDips(DisplayUnit);
+                InnerBox.Text = MeasurementText.Format(value, DisplayUnit);
             }
             else
             {
@@ -70,7 +71,33 @@ namespace WriterForge.Editor.Controls
             @"^\s*([+-]?(?:\d+[\.,]?\d*|[\.,]\d+))\s*([a-zA-Z″""']*)\s*$",
             RegexOptions.Compiled);
 
-        public static bool TryParseDips(string? text, out double dips)
+        /// <summary>How many of the given unit fit in one inch (pt=72, cm=2.54…).</summary>
+        private static double PerInch(string? unit) => (unit ?? "").Trim().ToLowerInvariant() switch
+        {
+            "mm" => 25.4,
+            "cm" => 2.54,
+            "in" or "inch" or "inches" or "\"" or "″" => 1.0,
+            _ => 72.0, // pt / points / empty
+        };
+
+        /// <summary>DIPs per display unit (for spinner steps).</summary>
+        public static double UnitDips(string? unit) => 96.0 / PerInch(unit);
+
+        /// <summary>Format DIPs as "value+unit" in the given unit (default pt).</summary>
+        public static string Format(double dips, string? unit = "pt")
+        {
+            var u = (unit ?? "pt").Trim().ToLowerInvariant();
+            var suffix = u switch
+            {
+                "mm" => "mm",
+                "cm" => "cm",
+                "in" or "inch" or "inches" => "in",
+                _ => "pt",
+            };
+            return (dips / 96.0 * PerInch(u)).ToString("0.##", CultureInfo.InvariantCulture) + suffix;
+        }
+
+        public static bool TryParseDips(string? text, out double dips, string? defaultUnit = null)
         {
             dips = 0;
             var m = Pattern.Match(text ?? "");
@@ -78,17 +105,13 @@ namespace WriterForge.Editor.Controls
             var num = m.Groups[1].Value.Replace(',', '.');
             if (!double.TryParse(num, NumberStyles.Float, CultureInfo.InvariantCulture, out var v))
                 return false;
-            var unit = m.Groups[2].Value.ToLowerInvariant();
-            var perInch = unit switch
-            {
-                "" or "pt" or "point" or "points" => 72.0,
-                "mm" => 25.4,
-                "cm" => 2.54,
-                "in" or "inch" or "inches" or "\"" or "″" => 1.0,
-                _ => -1.0,
-            };
-            if (perInch < 0) return false;
-            dips = v / perInch * 96.0;
+            var unit = m.Groups[2].Value;
+            // Reject unknown unit suffixes.
+            if (unit.Length > 0 && PerInch(unit) == 72.0 &&
+                unit.ToLowerInvariant() is not ("pt" or "point" or "points"))
+                return false;
+            var effective = unit.Length == 0 ? (defaultUnit ?? "") : unit;
+            dips = v / PerInch(effective) * 96.0;
             return true;
         }
     }

@@ -58,11 +58,11 @@ namespace WriterForge.Editor.Windows
                 });
                 SelectByTag(OutlineBox, f.OutlineLevel.ToString(CultureInfo.InvariantCulture));
 
-                IndentLeftBox.Text = Pt(f.IndentLeft);
-                IndentRightBox.Text = Pt(f.IndentRight);
+                IndentLeftBox.Text = Cm(f.IndentLeft);
+                IndentRightBox.Text = Cm(f.IndentRight);
 
                 SpecialBox.SelectedIndex = Math.Clamp(f.SpecialIndent, 0, 2);
-                SpecialByBox.Text = Pt(f.SpecialIndentBy);
+                SpecialByBox.Text = Cm(f.SpecialIndentBy);
                 SpecialByBox.IsEnabled = f.SpecialIndent != 0;
 
                 SpaceBeforeBox.Text = double.IsNaN(f.SpaceBefore) ? "Auto" : Pt(f.SpaceBefore);
@@ -72,13 +72,11 @@ namespace WriterForge.Editor.Windows
                 {
                     case 1:
                         LineSpacingBox.SelectedIndex = 3; // At least
-                        LineSpacingValueBox.Text = Pt(f.LineSpacingAt);
-                        LineSpacingUnit.Text = "pt";
+                        LineSpacingValueBox.Text = Cm(f.LineSpacingAt);
                         break;
                     case 2:
                         LineSpacingBox.SelectedIndex = 4; // Exactly
-                        LineSpacingValueBox.Text = Pt(f.LineSpacingAt);
-                        LineSpacingUnit.Text = "pt";
+                        LineSpacingValueBox.Text = Cm(f.LineSpacingAt);
                         break;
                     default:
                         var mult = f.LineSpacing;
@@ -90,7 +88,6 @@ namespace WriterForge.Editor.Windows
                             LineSpacingBox.SelectedIndex = 5; // Multiple
                             LineSpacingValueBox.Text = mult.ToString("0.##", CultureInfo.InvariantCulture);
                         }
-                        LineSpacingUnit.Text = "×";
                         break;
                 }
                 SyncLineSpacingEnabled();
@@ -191,11 +188,11 @@ namespace WriterForge.Editor.Windows
         {
             var idx = LineSpacingBox.SelectedIndex;
             LineSpacingValueBox.IsEnabled = idx is 3 or 4 or 5;
-            LineSpacingUnit.Text = idx is 3 or 4 ? "pt" : "×";
             // At least/Exactly take a measurement (units allowed); Multiple is
             // a bare factor.
             LineSpacingValueBox.MeasurementMode = idx is 3 or 4;
-            LineSpacingValueBox.Step = idx == 5 ? 0.1 : 1.0;
+            LineSpacingValueBox.Step = 0.1;
+            LineSpacingValueBox.DisplayUnit = "cm";
         }
 
         // ---------- helpers ----------
@@ -210,9 +207,12 @@ namespace WriterForge.Editor.Windows
         private static string Pt(double dips) =>
             (dips / DipPerPoint).ToString("0.##", CultureInfo.InvariantCulture);
 
-        /// <summary>Parse a measurement ("12", "12pt", "2cm", "10mm", "1in") to DIPs.</summary>
+        /// <summary>Format DIPs as "valuecm" for the spinner boxes.</summary>
+        private static string Cm(double dips) => MeasurementText.Format(dips, "cm");
+
+        /// <summary>Parse a measurement ("2.5", "2.5cm", "10mm", "12pt") to DIPs; bare numbers are cm.</summary>
         private static double MeasurementDips(string text) =>
-            MeasurementText.TryParseDips(text, out var dips) ? dips : 0;
+            MeasurementText.TryParseDips(text, out var dips, "cm") ? dips : 0;
 
         /// <summary>"Auto" (or blank) → NaN (inherit from style); otherwise a measurement in DIPs.</summary>
         private static double ParseSpacing(string text)
