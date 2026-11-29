@@ -97,13 +97,25 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Before:" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SpaceBeforeBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6"
-                                     TextChanged="Field_Changed"/>
-                            <TextBlock Grid.Row="0" Grid.Column="2" Text="pt" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SpaceBeforeBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,6"
+                                      IsEditable="True" SelectionChanged="Field_Changed">
+                                <ComboBoxItem Content="Auto" Tag="auto"/>
+                                <ComboBoxItem Content="0 pt" Tag="0"/>
+                                <ComboBoxItem Content="6 pt" Tag="6"/>
+                                <ComboBoxItem Content="12 pt" Tag="12"/>
+                                <ComboBoxItem Content="18 pt" Tag="18"/>
+                                <ComboBoxItem Content="24 pt" Tag="24"/>
+                            </ComboBox>
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="After:" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SpaceAfterBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"
-                                     TextChanged="Field_Changed"/>
-                            <TextBlock Grid.Row="1" Grid.Column="2" Text="pt" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="SpaceAfterBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"
+                                      IsEditable="True" SelectionChanged="Field_Changed">
+                                <ComboBoxItem Content="Auto" Tag="auto"/>
+                                <ComboBoxItem Content="0 pt" Tag="0"/>
+                                <ComboBoxItem Content="6 pt" Tag="6"/>
+                                <ComboBoxItem Content="12 pt" Tag="12"/>
+                                <ComboBoxItem Content="18 pt" Tag="18"/>
+                                <ComboBoxItem Content="24 pt" Tag="24"/>
+                            </ComboBox>
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Line spacing:" VerticalAlignment="Center"/>
                             <ComboBox x:Name="LineSpacingBox" Grid.Row="2" Grid.Column="1" Margin="0,0,8,0"
                                       SelectionChanged="LineSpacing_Changed">

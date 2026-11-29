@@ -22,6 +22,24 @@ namespace WriterForge.Editor.Windows
             InitializeComponent();
             _editor = editor;
             LoadFormat(editor.GetParagraphFormat());
+            // Editable combos don't expose TextChanged — hook their inner text box
+            // so typed values apply live like the preset selections do.
+            HookEditableText(SpaceBeforeBox);
+            HookEditableText(SpaceAfterBox);
+        }
+
+        private void HookEditableText(ComboBox box)
+        {
+            box.Loaded += (_, _) =>
+            {
+                if (box.Template.FindName("PART_EditableTextBox", box) is TextBox tb)
+                    tb.TextChanged += (_, _) => ApplyLive();
+            };
+        }
+
+        private void ApplyLive()
+        {
+            if (!_loading) _editor.ApplyParagraphFormat(Collect());
         }
 
         // ---------- load ----------
@@ -47,8 +65,8 @@ namespace WriterForge.Editor.Windows
                 SpecialByBox.Text = Pt(f.SpecialIndentBy);
                 SpecialByBox.IsEnabled = f.SpecialIndent != 0;
 
-                SpaceBeforeBox.Text = Pt(f.SpaceBefore);
-                SpaceAfterBox.Text = Pt(f.SpaceAfter);
+                SpaceBeforeBox.Text = double.IsNaN(f.SpaceBefore) ? "Auto" : Pt(f.SpaceBefore);
+                SpaceAfterBox.Text = double.IsNaN(f.SpaceAfter) ? "Auto" : Pt(f.SpaceAfter);
 
                 switch (f.LineSpacingRule)
                 {
@@ -107,8 +125,8 @@ namespace WriterForge.Editor.Windows
                 IndentRight = Dip(ParsePt(IndentRightBox.Text)),
                 SpecialIndent = SpecialBox.SelectedIndex,
                 SpecialIndentBy = Dip(ParsePt(SpecialByBox.Text)),
-                SpaceBefore = Dip(ParsePt(SpaceBeforeBox.Text)),
-                SpaceAfter = Dip(ParsePt(SpaceAfterBox.Text)),
+                SpaceBefore = ParseSpacing(SpaceBeforeBox.Text),
+                SpaceAfter = ParseSpacing(SpaceAfterBox.Text),
                 WidowOrphan = ChkWidowOrphan.IsChecked == true,
                 KeepWithNext = ChkKeepNext.IsChecked == true,
                 KeepLinesTogether = ChkKeepLines.IsChecked == true,
@@ -151,11 +169,7 @@ namespace WriterForge.Editor.Windows
             DialogResult = true;
         }
 
-        private void Field_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_loading) return;
-            _editor.ApplyParagraphFormat(Collect());
-        }
+        private void Field_Changed(object sender, RoutedEventArgs e) => ApplyLive();
 
         private void Special_Changed(object sender, SelectionChangedEventArgs e)
         {
@@ -193,6 +207,18 @@ namespace WriterForge.Editor.Windows
         private static double Dip(double points) => points * DipPerPoint;
 
         private static double ParsePt(string text) => ParseDouble(text, 0);
+
+        /// <summary>"Auto" (or blank) → NaN (inherit from style); otherwise points→DIPs.</summary>
+        private static double ParseSpacing(string text)
+        {
+            var t = text.Trim();
+            if (t.Length == 0 || t.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                return double.NaN;
+            // Strip a trailing "pt" if the user typed it.
+            if (t.EndsWith("pt", StringComparison.OrdinalIgnoreCase))
+                t = t[..^2].Trim();
+            return Dip(ParseDouble(t, 0));
+        }
 
         private static double ParseDouble(string text, double fallback) =>
             double.TryParse(text.Trim(), NumberStyles.Float,

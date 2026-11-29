@@ -5801,8 +5801,8 @@ namespace WriterForge.Editor.Controls
             public double IndentRight { get; set; }        // DIPs
             public int SpecialIndent { get; set; }         // 0 = none, 1 = first line, 2 = hanging
             public double SpecialIndentBy { get; set; }    // DIPs
-            public double SpaceBefore { get; set; }        // DIPs
-            public double SpaceAfter { get; set; }         // DIPs
+            public double SpaceBefore { get; set; }        // DIPs, NaN = auto (style)
+            public double SpaceAfter { get; set; }         // DIPs, NaN = auto (style)
             public double LineSpacing { get; set; }        // multiplier (1.0, 1.5, 2.0 ...)
             public int LineSpacingRule { get; set; }       // 0 = multiple, 1 = atLeast, 2 = exact
             public double LineSpacingAt { get; set; }      // DIPs for atLeast/exact
@@ -5829,8 +5829,8 @@ namespace WriterForge.Editor.Controls
                 : EditorTags.GetFirstLineIndent(p) > 0 ? 1 : 0;
             f.SpecialIndentBy = f.SpecialIndent == 2 ? EditorTags.GetHangingIndent(p)
                 : EditorTags.GetFirstLineIndent(p);
-            f.SpaceBefore = m.Top;
-            f.SpaceAfter = m.Bottom;
+            f.SpaceBefore = double.IsNaN(p.Margin.Top) ? double.NaN : m.Top;
+            f.SpaceAfter = double.IsNaN(p.Margin.Bottom) ? double.NaN : m.Bottom;
             // Recover spacing multiplier: LineHeight / (fontSize * lineSpacing).
             var size = p.FontSize;
             var lineSpacingFactor = p.FontFamily?.LineSpacing ?? 1.2;
@@ -5858,7 +5858,9 @@ namespace WriterForge.Editor.Controls
                 var m = EffectiveMargin(p);
                 p.Margin = new Thickness(
                     f.SpecialIndent == 2 ? f.IndentLeft + f.SpecialIndentBy : f.IndentLeft,
-                    f.SpaceBefore, f.IndentRight, f.SpaceAfter);
+                    double.IsNaN(f.SpaceBefore) ? double.NaN : f.SpaceBefore,
+                    f.IndentRight,
+                    double.IsNaN(f.SpaceAfter) ? double.NaN : f.SpaceAfter);
 
                 // Special indent: first line gets a leading fixed-width spacer;
                 // hanging shifts the whole paragraph right and pulls line 1 back.
