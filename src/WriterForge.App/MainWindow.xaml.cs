@@ -61,10 +61,11 @@ public partial class MainWindow : RibbonWindow
         // a real tab now, so suppress it.
         MainRibbon.ApplicationMenu = null;
 
-        // Start on the File backstage (Word-style): the user picks New or Open
-        // before landing in the editor. Arm first so selecting FileTab opens it.
+        // Open maximized on the File backstage (Word-style): fullscreen file
+        // picker first, then the normal windowed editor on Home.
         Loaded += (_, _) =>
         {
+            WindowState = WindowState.Maximized;
             _backstageArmed = true;
             MainRibbon.SelectedItem = FileTab;
         };
