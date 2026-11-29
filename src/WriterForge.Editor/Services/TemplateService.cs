@@ -81,5 +81,38 @@ namespace WriterForge.Editor.Services
             pkg.Save(path);
             return path;
         }
+
+        /// <summary>
+        /// Word's "Set as Default": write paragraph-format defaults into the
+        /// Normal style record of the built-in template so future documents
+        /// inherit them. Font fields on the record are preserved.
+        /// </summary>
+        public static void SetDefaultParagraphFormat(TemplateStyleRecord patch)
+        {
+            var pkg = LoadDefault();
+            var rec = pkg.Styles.FirstOrDefault(s => s.Key == "StyleNormal");
+            if (rec is null)
+            {
+                rec = new TemplateStyleRecord { Key = "StyleNormal", Name = "Normal" };
+                pkg.Styles.Add(rec);
+            }
+            rec.Alignment = patch.Alignment;
+            rec.MarginLeft = patch.MarginLeft;
+            rec.MarginTop = patch.MarginTop;
+            rec.MarginRight = patch.MarginRight;
+            rec.MarginBottom = patch.MarginBottom;
+            rec.TextIndent = patch.TextIndent;
+            rec.LineHeight = patch.LineHeight;
+            rec.LineHeightRule = patch.LineHeightRule;
+            rec.WidowOrphan = patch.WidowOrphan;
+            rec.KeepWithNext = patch.KeepWithNext;
+            rec.KeepLinesTogether = patch.KeepLinesTogether;
+            rec.PageBreakBefore = patch.PageBreakBefore;
+            rec.SuppressLineNumbers = patch.SuppressLineNumbers;
+            rec.NoHyphenate = patch.NoHyphenate;
+            rec.MirrorIndents = patch.MirrorIndents;
+            rec.ContextualSpacing = patch.ContextualSpacing;
+            pkg.Save(DefaultTemplatePath);
+        }
     }
 }

@@ -3,6 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using WriterForge.Editor.Controls;
+using WriterForge.Editor.Documents;
+using WriterForge.Editor.Services;
 
 namespace WriterForge.Editor.Windows
 {
@@ -177,6 +179,75 @@ namespace WriterForge.Editor.Windows
         private void Cancel_Click(object sender, RoutedEventArgs e)
         {
             _editor.RestoreParagraphFormatState(_original);
+        }
+
+        private void Tabs_Click(object sender, RoutedEventArgs e)
+        {
+            MessageBox.Show(this,
+                "Tab stops are not yet supported.",
+                "Tabs", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+
+        /// <summary>
+        /// Word's "Set as Default": write the current paragraph format into the
+        /// Normal style record of template.forgedotm so future documents
+        /// inherit it. The current document is not changed.
+        /// </summary>
+        private void SetDefault_Click(object sender, RoutedEventArgs e)
+        {
+            var f = Collect();
+            var cur = _editor.GetParagraphFormat();
+            double? D(double v) => double.IsNaN(v) ? null : v;
+
+            var rec = new TemplateStyleRecord
+            {
+                Alignment = f.Alignment switch
+                {
+                    TextAlignment.Center => "Center",
+                    TextAlignment.Right => "Right",
+                    TextAlignment.Justify => "Justify",
+                    _ => "Left",
+                },
+                MarginLeft = D(f.IndentLeft),
+                MarginRight = D(f.IndentRight),
+                MarginTop = D(f.SpaceBefore),
+                MarginBottom = D(f.SpaceAfter),
+                TextIndent = f.SpecialIndent switch
+                {
+                    1 => f.SpecialIndentBy,
+                    2 => -f.SpecialIndentBy,
+                    _ => (double?)null,
+                },
+                LineHeight = cur.LineSpacingAt > 0 ? cur.LineSpacingAt : null,
+                LineHeightRule = f.LineSpacingRule switch
+                {
+                    1 => "atLeast",
+                    2 => "exact",
+                    _ => "multiple",
+                },
+                WidowOrphan = f.WidowOrphan,
+                KeepWithNext = f.KeepWithNext,
+                KeepLinesTogether = f.KeepLinesTogether,
+                PageBreakBefore = f.PageBreakBefore,
+                SuppressLineNumbers = f.SuppressLineNumbers,
+                NoHyphenate = f.NoHyphenate,
+                MirrorIndents = f.MirrorIndents,
+                ContextualSpacing = f.ContextualSpacing,
+            };
+
+            try
+            {
+                TemplateService.SetDefaultParagraphFormat(rec);
+                MessageBox.Show(this,
+                    "Paragraph formatting saved as the default for new documents.",
+                    "Set as Default", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this,
+                    $"Could not update the default template:\n{ex.Message}",
+                    "Set as Default", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         private void Field_Changed(object sender, RoutedEventArgs e) => ApplyLive();
