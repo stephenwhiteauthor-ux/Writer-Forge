@@ -121,10 +121,10 @@ namespace WriterForge.Editor.Windows
                 OutlineLevel = int.TryParse(
                     (OutlineBox.SelectedItem as ComboBoxItem)?.Tag as string,
                     NumberStyles.Integer, CultureInfo.InvariantCulture, out var ol) ? ol : 0,
-                IndentLeft = Dip(ParsePt(IndentLeftBox.Text)),
-                IndentRight = Dip(ParsePt(IndentRightBox.Text)),
+                IndentLeft = MeasurementDips(IndentLeftBox.Text),
+                IndentRight = MeasurementDips(IndentRightBox.Text),
                 SpecialIndent = SpecialBox.SelectedIndex,
-                SpecialIndentBy = Dip(ParsePt(SpecialByBox.Text)),
+                SpecialIndentBy = MeasurementDips(SpecialByBox.Text),
                 SpaceBefore = ParseSpacing(SpaceBeforeBox.Text),
                 SpaceAfter = ParseSpacing(SpaceAfterBox.Text),
                 WidowOrphan = ChkWidowOrphan.IsChecked == true,
@@ -139,11 +139,11 @@ namespace WriterForge.Editor.Windows
             {
                 case 3: // At least
                     f.LineSpacingRule = 1;
-                    f.LineSpacingAt = Dip(ParsePt(LineSpacingValueBox.Text));
+                    f.LineSpacingAt = MeasurementDips(LineSpacingValueBox.Text);
                     break;
                 case 4: // Exactly
                     f.LineSpacingRule = 2;
-                    f.LineSpacingAt = Dip(ParsePt(LineSpacingValueBox.Text));
+                    f.LineSpacingAt = MeasurementDips(LineSpacingValueBox.Text);
                     break;
                 case 5: // Multiple
                     f.LineSpacing = ParseDouble(LineSpacingValueBox.Text, 1.0);
@@ -190,6 +190,10 @@ namespace WriterForge.Editor.Windows
             var idx = LineSpacingBox.SelectedIndex;
             LineSpacingValueBox.IsEnabled = idx is 3 or 4 or 5;
             LineSpacingUnit.Text = idx is 3 or 4 ? "pt" : "×";
+            // At least/Exactly take a measurement (units allowed); Multiple is
+            // a bare factor.
+            LineSpacingValueBox.MeasurementMode = idx is 3 or 4;
+            LineSpacingValueBox.Step = idx == 5 ? 0.1 : 1.0;
         }
 
         // ---------- helpers ----------
@@ -204,20 +208,17 @@ namespace WriterForge.Editor.Windows
         private static string Pt(double dips) =>
             (dips / DipPerPoint).ToString("0.##", CultureInfo.InvariantCulture);
 
-        private static double Dip(double points) => points * DipPerPoint;
+        /// <summary>Parse a measurement ("12", "12pt", "2cm", "10mm", "1in") to DIPs.</summary>
+        private static double MeasurementDips(string text) =>
+            MeasurementText.TryParseDips(text, out var dips) ? dips : 0;
 
-        private static double ParsePt(string text) => ParseDouble(text, 0);
-
-        /// <summary>"Auto" (or blank) → NaN (inherit from style); otherwise points→DIPs.</summary>
+        /// <summary>"Auto" (or blank) → NaN (inherit from style); otherwise a measurement in DIPs.</summary>
         private static double ParseSpacing(string text)
         {
             var t = text.Trim();
             if (t.Length == 0 || t.Equals("auto", StringComparison.OrdinalIgnoreCase))
                 return double.NaN;
-            // Strip a trailing "pt" if the user typed it.
-            if (t.EndsWith("pt", StringComparison.OrdinalIgnoreCase))
-                t = t[..^2].Trim();
-            return Dip(ParseDouble(t, 0));
+            return MeasurementText.TryParseDips(t, out var dips) ? dips : 0;
         }
 
         private static double ParseDouble(string text, double fallback) =>
