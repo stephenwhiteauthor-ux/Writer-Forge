@@ -2508,10 +2508,15 @@ namespace WriterForge.Editor.Controls
             var paragraphs = BlockTree.AllParagraphs(ActiveDocument)
                 .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 &&
                             p.ContentEnd.CompareTo(sel.Start) >= 0)
-                .Where(p => BlockTree.ParentList(p) is null)
                 .ToList();
             if (paragraphs.Count == 0) return;
-            WrapInList(paragraphs, marker);
+            // Paragraphs already in a list get their marker updated (a list
+            // style redefines numbering); the rest are wrapped in a new list.
+            var listed = paragraphs.Where(p => BlockTree.ParentList(p) is not null).ToList();
+            var unlisted = paragraphs.Where(p => BlockTree.ParentList(p) is null).ToList();
+            foreach (var l in listed.Select(BlockTree.ParentList).Distinct())
+                if (l is not null) l.MarkerStyle = marker;
+            if (unlisted.Count > 0) WrapInList(unlisted, marker);
             NoteStructureChanged();
             SyncToolbar();
         }
@@ -8254,7 +8259,8 @@ namespace WriterForge.Editor.Controls
                     SpaceAfter = rec?.MarginBottom,
                     IndentLeft = rec?.MarginLeft,
                     Hidden = rec?.Hidden == true,
-                    Type = "Paragraph",
+                    Type = FindExplicitStyleRecord(key)?.StyleType == "List"
+                        ? "List" : "Paragraph",
                 });
             }
 
@@ -8546,6 +8552,7 @@ namespace WriterForge.Editor.Controls
                 if (_styleFilter == "recommended" && s.IsCustom) continue;
                 if (_styleFilter == "inuse" && s.UsageCount == 0) continue;
                 if (_styleFilter == "character" && s.Type != "Character") continue;
+                if (_styleFilter == "list" && s.Type != "List") continue;
                 if (query.Length > 0 &&
                     s.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
@@ -8589,7 +8596,7 @@ namespace WriterForge.Editor.Controls
                           (s.FollowingKey is { Length: > 0 } fk
                               ? $"\nNext style: {StyleDisplayName(fk)}" : "") +
                           $"\nUsed {s.UsageCount}×" +
-                          (s.Type == "Character" ? "\n(Character style)" : "") +
+                          (s.Type != "Paragraph" ? $"\n({s.Type} style)" : "") +
                           (s.IsCustom ? "\n(Custom style)" : "") +
                           (s.Hidden ? "\n(Hidden)" : ""),
             };

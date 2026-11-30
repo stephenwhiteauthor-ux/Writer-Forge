@@ -25,6 +25,7 @@
                           SelectionChanged="TypeBox_SelectionChanged">
                     <ComboBoxItem Content="Paragraph" Tag="Paragraph"/>
                     <ComboBoxItem Content="Character" Tag="Character"/>
+                    <ComboBoxItem Content="List" Tag="List"/>
                 </ComboBox>
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
