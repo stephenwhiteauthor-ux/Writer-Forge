@@ -369,11 +369,6 @@
     </RibbonGroup.GroupSizeDefinitions>
 
                     <local:StyleGalleryStrip x:Name="StyleStrip"/>
-                    <local:MenuButton Label="Gallery" ToolTip="Full style gallery" SmallImageSource="pack://application:,,,/assets/icons/styles.png" LargeImageSource="pack://application:,,,/assets/icons/styles.png">
-                        <RibbonGallery x:Name="StyleGallery" SelectionChanged="StyleGallery_SelectionChanged">
-                        <RibbonGalleryCategory x:Name="StyleGalleryCat" Header="Quick Styles"/>
-                        </RibbonGallery>
-                    </local:MenuButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">    <RibbonGroup.GroupSizeDefinitions>
