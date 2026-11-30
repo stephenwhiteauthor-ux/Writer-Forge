@@ -155,7 +155,7 @@ namespace WriterForge.Editor.Controls
                 _pageEditTimer.Stop();
                 _pageEditTimer.Start();
             };
-            PagePreview.BodySelectionChanged += (_, _) => SyncToolbar();
+            PagePreview.BodySelectionChanged += (_, _) => { SyncToolbar(); RefreshActiveStyleHighlight(); };
             PagePreview.HeaderFooterEdited += (slot, h, f) =>
             {
                 switch (slot)
@@ -452,6 +452,7 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
             NotifyCaretParagraph();
             if (_inspectorVisible) RefreshInspector();
+            RefreshActiveStyleHighlight();
         }
 
         // ---------- Status ----------
@@ -8699,6 +8700,7 @@ namespace WriterForge.Editor.Controls
                 StylesList.Items.Add(BuildStyleListItem(s));
             }
             RefreshInspector();
+            RefreshActiveStyleHighlight();
         }
 
         private ListBoxItem BuildStyleListItem(StyleSummary s)
@@ -8773,9 +8775,10 @@ namespace WriterForge.Editor.Controls
 
         private void StylesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // Single click selects only — applying happens on double-click or
+            // the Apply button (spec: pane list selects, doesn't apply).
             if (StylesList.SelectedItem is ListBoxItem { Tag: string key })
             {
-                SetStyle(key);
                 var custom = !BuiltInStyles.Any(b => b.Key == key);
                 StylesGalleryMenuItem.Header = IsStyleInGallery(key) && custom
                     ? "Remove from Gallery" : "Add to Gallery";
@@ -8783,6 +8786,50 @@ namespace WriterForge.Editor.Controls
                 StylesHideMenuItem.Header =
                     GetStyleSummaries().FirstOrDefault(s => s.Key == key)?.Hidden == true
                         ? "Unhide Style" : "Hide Style";
+            }
+            RefreshActiveStyleHighlight();
+        }
+
+        private void StylesList_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            if (SelectedStyleKey is { } key) SetStyle(key);
+        }
+
+        /// <summary>
+        /// Style keys currently in effect at the caret/selection: the
+        /// paragraph's style, the character style on the run under the caret,
+        /// and any table style on an enclosing table.
+        /// </summary>
+        private HashSet<string> ActiveStyleKeys()
+        {
+            var keys = new HashSet<string>();
+            var sel = ActiveSelection;
+            var para = BlockTree.AllParagraphs(ActiveDocument)
+                .FirstOrDefault(p => p.ContentStart.CompareTo(sel.Start) <= 0 &&
+                                     p.ContentEnd.CompareTo(sel.Start) >= 0);
+            if (para is null) return keys;
+            if (EditorTags.GetStyleKey(para) is { } pk) keys.Add(pk);
+            var run = DocumentTextMap.EnumerateRuns(para.Inlines)
+                .FirstOrDefault(r => r.ContentStart.CompareTo(sel.Start) <= 0 &&
+                                     r.ContentEnd.CompareTo(sel.Start) >= 0)
+                ?? DocumentTextMap.EnumerateRuns(para.Inlines).FirstOrDefault();
+            if (run is not null && EditorTags.GetCharacterStyleKey(run) is { } ck)
+                keys.Add(ck);
+            foreach (var t in TablesTouchingSelection())
+                if (EditorTags.GetTableStyleKey(t) is { } tk) keys.Add(tk);
+            return keys;
+        }
+
+        /// <summary>Highlight pane items whose style is active at the caret.</summary>
+        private void RefreshActiveStyleHighlight()
+        {
+            if (!_paneReady || StylesPane.Visibility != Visibility.Visible) return;
+            var active = ActiveStyleKeys();
+            var highlight = new SolidColorBrush(Color.FromArgb(0x2E, 0x00, 0x78, 0xD7));
+            foreach (var item in StylesList.Items.OfType<ListBoxItem>())
+            {
+                var isActive = item.Tag is string k && active.Contains(k);
+                item.Background = isActive ? highlight : Brushes.Transparent;
             }
         }
 

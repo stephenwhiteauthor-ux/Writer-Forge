@@ -315,7 +315,8 @@
                         </StackPanel>
                     </Border>
                     <ListBox x:Name="StylesList" BorderThickness="0" Background="Transparent"
-                             SelectionChanged="StylesList_SelectionChanged">
+                             SelectionChanged="StylesList_SelectionChanged"
+                             MouseDoubleClick="StylesList_MouseDoubleClick">
                         <ListBox.ContextMenu>
                             <ContextMenu>
                                 <MenuItem Header="Apply Style" Click="StylesList_Apply_Click"/>
