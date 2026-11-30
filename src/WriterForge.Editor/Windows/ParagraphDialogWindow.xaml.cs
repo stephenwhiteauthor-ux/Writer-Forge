@@ -119,7 +119,7 @@ namespace WriterForge.Editor.Windows
         {
             var f = new EditorControl.ParagraphFormat
             {
-                Alignment = (AlignBox.SelectedItem as ComboBoxItem)?.Tag as string switch
+                Alignment = ((AlignBox.SelectedItem as ComboBoxItem)?.Tag as string) switch
                 {
                     "Center" => TextAlignment.Center,
                     "Right" => TextAlignment.Right,

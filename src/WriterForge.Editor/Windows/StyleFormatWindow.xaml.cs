@@ -461,7 +461,7 @@ namespace WriterForge.Editor.Windows
         private void FmtStrike_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_loading) return;
-            _draft.Strikethrough = (FmtStrikeBox.SelectedItem as ComboBoxItem)?.Tag as string switch
+            _draft.Strikethrough = ((FmtStrikeBox.SelectedItem as ComboBoxItem)?.Tag as string) switch
             {
                 "on" => true, "off" => false, _ => (bool?)null,
             };
@@ -565,13 +565,13 @@ namespace WriterForge.Editor.Windows
         {
             if (!MeasurementText.TryParseDips(FmtTabPos.Text, out var dips, "cm") || dips <= 0)
                 return;
-            var align = (FmtTabAlign.SelectedItem as ComboBoxItem)?.Tag as string switch
+            var align = ((FmtTabAlign.SelectedItem as ComboBoxItem)?.Tag as string) switch
             {
                 "Center" => TabAlignment.Center, "Right" => TabAlignment.Right,
                 "Decimal" => TabAlignment.Decimal, "Bar" => TabAlignment.Bar,
                 _ => TabAlignment.Left,
             };
-            var leader = (FmtTabLeader.SelectedItem as ComboBoxItem)?.Tag as string switch
+            var leader = ((FmtTabLeader.SelectedItem as ComboBoxItem)?.Tag as string) switch
             {
                 "Dots" => TabLeader.Dots, "Dashes" => TabLeader.Dashes,
                 "Underline" => TabLeader.Underline, _ => TabLeader.None,
