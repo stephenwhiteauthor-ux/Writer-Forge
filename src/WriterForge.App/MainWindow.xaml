@@ -393,6 +393,7 @@
 
                     <local:MenuButton Label="Find" ToolTip="Find" SmallImageSource="pack://application:,,,/assets/icons/find.png" LargeImageSource="pack://application:,,,/assets/icons/find.png">
                         <MenuItem Header="Find..." Command="{x:Static local:MainWindow.FindCommand}" Icon="pack://application:,,,/assets/icons/find-s2e-s2e-s2e.png"/>
+                        <MenuItem Header="Advanced Find..." Click="AdvancedFind_Click"/>
                         <MenuItem Header="Replace..." Command="{x:Static local:MainWindow.ReplaceCommand}" Icon="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png"/>
                         <Separator/>
                         <MenuItem Header="Go To..." Click="GoTo_Click"/>

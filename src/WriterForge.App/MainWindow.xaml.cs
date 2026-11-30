@@ -555,6 +555,8 @@ public partial class MainWindow : RibbonWindow
 
     private void SelectionPane_Click(object sender, RoutedEventArgs e) => Editor.ShowSelectionPane();
 
+    private void AdvancedFind_Click(object sender, RoutedEventArgs e) => Editor.ShowFindReplace();
+
     // ---------- Font family box (system fonts + recents + type-to-filter) ----------
 
     private List<string> _allFonts = new();
@@ -1391,7 +1393,7 @@ public partial class MainWindow : RibbonWindow
 
     // ---------- Find / Replace ----------
 
-    private void Find_Executed(object sender, ExecutedRoutedEventArgs e) => Editor.ShowFindReplace();
+    private void Find_Executed(object sender, ExecutedRoutedEventArgs e) => Editor.ShowNavigationPane();
 
     private void Replace_Executed(object sender, ExecutedRoutedEventArgs e) => Editor.ShowFindReplace();
 

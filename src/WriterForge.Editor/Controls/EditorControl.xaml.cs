@@ -496,6 +496,14 @@ namespace WriterForge.Editor.Controls
             if (on) RefreshNav();
         }
 
+        /// <summary>Open the navigation pane and focus its search box (Find command).</summary>
+        public void ShowNavigationPane()
+        {
+            SetNavigationPane(true);
+            NavSearchBox.Focus();
+            NavSearchBox.SelectAll();
+        }
+
         /// <summary>Toggle table gridlines (borders) document-wide.</summary>
         public void SetGridlines(bool on)
         {
@@ -2173,7 +2181,54 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Navigation pane ----------
 
+        private sealed class NavResult
+        {
+            public required TextPointer Start;
+            public required TextPointer End;
+        }
+
+        private bool _navPagesMode;
+
+        private void NavSearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshNav();
+
+        private void NavTab_Checked(object sender, RoutedEventArgs e)
+        {
+            _navPagesMode = NavPagesTab.IsChecked == true;
+            RefreshNav();
+        }
+
         private void RefreshNav()
+        {
+            var query = NavSearchBox.Text.Trim();
+            // Search mode always rebuilds (the query itself is the signature);
+            // headings/pages use a cheap content signature to skip no-op refreshes.
+            var signature = query.Length > 0 ? $"s:{query}" : NavContentSignature();
+            if (signature == _navSignature) return;
+            _navSignature = signature;
+
+            _navBuilding = true;
+            try
+            {
+                NavList.Items.Clear();
+                if (query.Length > 0) PopulateSearchResults(query);
+                else if (_navPagesMode) PopulatePages();
+                else PopulateHeadings();
+            }
+            finally
+            {
+                _navBuilding = false;
+            }
+        }
+
+        private string NavContentSignature()
+        {
+            if (_navPagesMode) return $"pages:{_navPagesMode}:{PagePreview.GetPageDocuments().Count}";
+            return "h|" + string.Join("|", BlockTree.AllParagraphs(Document.Document)
+                .Select(p => $"{StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p))}:" +
+                    string.Concat(DocumentTextMap.EnumerateRuns(p.Inlines).Select(r => r.Text)).Trim()));
+        }
+
+        private void PopulateHeadings()
         {
             var headings = BlockTree.AllParagraphs(Document.Document)
                 .Select(p => (Para: p, Level: StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p))))
@@ -2186,44 +2241,136 @@ namespace WriterForge.Editor.Controls
                 .Where(x => x.Text.Length > 0)
                 .ToList();
 
-            var signature = string.Join("|", headings.Select(h => $"{h.Level}:{h.Text}"));
-            if (signature == _navSignature) return;
-            _navSignature = signature;
-
-            _navBuilding = true;
-            try
+            foreach (var h in headings)
             {
-                NavList.Items.Clear();
-                foreach (var h in headings)
+                NavList.Items.Add(new ListBoxItem
                 {
-                    NavList.Items.Add(new ListBoxItem
+                    Content = new TextBlock
                     {
-                        Content = new TextBlock
-                        {
-                            Text = h.Text,
-                            FontSize = h.Level == 0 ? 14 : h.Level == 1 ? 13 : 12,
-                            FontWeight = h.Level == 0 ? FontWeights.SemiBold : FontWeights.Normal,
-                            TextTrimming = TextTrimming.CharacterEllipsis,
-                            Margin = new Thickness(h.Level * 14, 3, 0, 3),
-                        },
-                        Tag = h.Para,
-                        Padding = new Thickness(8, 2, 8, 2),
-                    });
-                }
+                        Text = h.Text,
+                        FontSize = h.Level == 0 ? 14 : h.Level == 1 ? 13 : 12,
+                        FontWeight = h.Level == 0 ? FontWeights.SemiBold : FontWeights.Normal,
+                        TextTrimming = TextTrimming.CharacterEllipsis,
+                        Margin = new Thickness(h.Level * 14, 3, 0, 3),
+                    },
+                    Tag = h.Para,
+                    Padding = new Thickness(8, 2, 8, 2),
+                });
             }
-            finally
+        }
+
+        private void PopulatePages()
+        {
+            var count = PagePreview.GetPageDocuments().Count;
+            if (count == 0)
             {
-                _navBuilding = false;
+                NavList.Items.Add(new ListBoxItem
+                {
+                    Content = new TextBlock { Text = "Switch to page view to see pages.", Foreground = Brushes.Gray },
+                    IsEnabled = false,
+                });
+                return;
             }
+            for (var i = 1; i <= count; i++)
+            {
+                NavList.Items.Add(new ListBoxItem
+                {
+                    Content = $"Page {i}",
+                    Tag = i,
+                    Padding = new Thickness(8, 2, 8, 2),
+                });
+            }
+        }
+
+        private const int MaxNavResults = 200;
+
+        private void PopulateSearchResults(string query)
+        {
+            var comparison = StringComparison.OrdinalIgnoreCase;
+            var found = 0;
+            foreach (var run in EnumerateDocRuns())
+            {
+                var text = run.Text;
+                if (string.IsNullOrEmpty(text)) continue;
+                var index = 0;
+                while (found < MaxNavResults && index <= text.Length - query.Length)
+                {
+                    var at = text.IndexOf(query, index, comparison);
+                    if (at < 0) break;
+                    var s = run.ContentStart.GetPositionAtOffset(at);
+                    var e = run.ContentStart.GetPositionAtOffset(at + query.Length);
+                    if (s is not null && e is not null)
+                    {
+                        NavList.Items.Add(new ListBoxItem
+                        {
+                            Content = ResultContent(text, at, query.Length),
+                            Tag = new NavResult { Start = s, End = e },
+                            Padding = new Thickness(8, 2, 8, 2),
+                            ToolTip = $"{at + 1}",
+                        });
+                        found++;
+                    }
+                    index = at + Math.Max(1, query.Length);
+                }
+                if (found >= MaxNavResults) break;
+            }
+            if (found == 0)
+            {
+                NavList.Items.Add(new ListBoxItem
+                {
+                    Content = new TextBlock { Text = "No results", Foreground = Brushes.Gray },
+                    IsEnabled = false,
+                });
+            }
+            else if (found >= MaxNavResults)
+            {
+                NavList.Items.Add(new ListBoxItem
+                {
+                    Content = new TextBlock { Text = $"First {MaxNavResults} results shown", Foreground = Brushes.Gray },
+                    IsEnabled = false,
+                });
+            }
+        }
+
+        private static TextBlock ResultContent(string text, int at, int len)
+        {
+            const int ctx = 30;
+            var lo = Math.Max(0, at - ctx);
+            var hi = Math.Min(text.Length, at + len + ctx);
+            var tb = new TextBlock { TextTrimming = TextTrimming.CharacterEllipsis };
+            if (lo > 0) tb.Inlines.Add(new Run("…"));
+            if (lo < at) tb.Inlines.Add(new Run(text[lo..at]));
+            var hit = new Bold { Foreground = Brushes.DarkOrange };
+            hit.Inlines.Add(new Run(text[at..(at + len)]));
+            tb.Inlines.Add(hit);
+            if (at + len < hi) tb.Inlines.Add(new Run(text[(at + len)..hi]));
+            if (hi < text.Length) tb.Inlines.Add(new Run("…"));
+            return tb;
+        }
+
+        private IEnumerable<Run> EnumerateDocRuns()
+        {
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+                foreach (var r in DocumentTextMap.EnumerateRuns(p.Inlines))
+                    yield return r;
         }
 
         private void NavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            if (_navBuilding) return;
-            if (NavList.SelectedItem is ListBoxItem { Tag: Paragraph para })
+            if (_navBuilding || NavList.SelectedItem is not ListBoxItem item) return;
+            switch (item.Tag)
             {
-                Document.CaretPosition = para.ContentStart;
-                para.BringIntoView();
+                case Paragraph para:
+                    Document.CaretPosition = para.ContentStart;
+                    para.BringIntoView();
+                    break;
+                case NavResult result:
+                    Document.Selection.Select(result.Start, result.End);
+                    result.Start.Paragraph?.BringIntoView();
+                    break;
+                case int page:
+                    GoToTarget("page", page.ToString());
+                    break;
             }
         }
 
