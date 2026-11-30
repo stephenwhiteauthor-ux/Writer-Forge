@@ -88,7 +88,7 @@
                                                 <RowDefinition Height="*"/>
                                                 <RowDefinition Height="Auto"/>
                                             </Grid.RowDefinitions>
-                                            <Border Grid.Row="0" Padding="6,3" BorderThickness="0,0,0,1"
+                                            <Border Grid.Row="0" Padding="8,6" BorderThickness="0,0,0,1"
                                                     BorderBrush="#FFE4E4E4">
                                                 <ItemsPresenter/>
                                             </Border>
@@ -139,45 +139,32 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <local:RbMenuButton Grid.RowSpan="2" ButtonSize="Large" Label="Paste"
-                                         ToolTip="Paste" VerticalAlignment="Top"
-                                         Icon="pack://application:,,,/assets/icons/paste.png">
-                            <local:RbMenuButton.Menu>
-                                <ContextMenu>
-                                    <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
-                                    <Separator/>
-                                    <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/keep-source-formatting.png"/>
-                                    <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/merge-formatting.png"/>
-                                    <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/keep-text-only.png"/>
-                                    <Separator/>
-                                    <MenuItem x:Name="ClipboardRecentMenu" Header="Office Clipboard" ToolTip="Recently copied items" Icon="pack://application:,,,/assets/icons/office-clipboard.png"/>
-                                </ContextMenu>
-                            </local:RbMenuButton.Menu>
-                        </local:RbMenuButton>
-                        <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal">
-                            <local:RbButton ButtonSize="Medium" Label="Cut" ToolTip="Cut (Ctrl+X)"
-                                         Command="Cut" Icon="pack://application:,,,/assets/icons/cut.png"/>
-                            <local:RbButton ButtonSize="Medium" Label="Copy" ToolTip="Copy (Ctrl+C)"
-                                         Command="Copy" Icon="pack://application:,,,/assets/icons/copy.png"/>
+                        <local:MenuButton x:Name="PasteButton" Grid.RowSpan="2" Label="Paste"
+                                          ToolTip="Paste" VerticalAlignment="Top"
+                                          SmallImageSource="pack://application:,,,/assets/icons/paste.png"
+                                          LargeImageSource="pack://application:,,,/assets/icons/paste.png">
+                            <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
+                            <Separator/>
+                            <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/keep-source-formatting.png"/>
+                            <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/merge-formatting.png"/>
+                            <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/keep-text-only.png"/>
+                            <Separator/>
+                            <MenuItem x:Name="ClipboardRecentMenu" Header="Office Clipboard" ToolTip="Recently copied items" Icon="pack://application:,,,/assets/icons/office-clipboard.png"/>
+                        </local:MenuButton>
+                        <StackPanel Grid.Column="1" Grid.Row="0" Orientation="Horizontal"
+                                    LayoutTransform="{StaticResource CompactRowScale}">
+                            <RibbonButton Label="Cut" ToolTip="Cut (Ctrl+X)" Command="Cut" SmallImageSource="pack://application:,,,/assets/icons/cut.png" LargeImageSource="pack://application:,,,/assets/icons/cut.png"/>
+                            <RibbonButton Label="Copy" ToolTip="Copy (Ctrl+C)" Command="Copy" SmallImageSource="pack://application:,,,/assets/icons/copy.png" LargeImageSource="pack://application:,,,/assets/icons/copy.png"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal">
-                            <local:RbMenuButton ButtonSize="Medium" Label="Format Painter"
-                                             ToolTip="Copy formatting to another selection"
-                                             Icon="pack://application:,,,/assets/icons/format-painter.png">
-                                <local:RbMenuButton.Menu>
-                                    <ContextMenu>
-                                        <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click" Icon="pack://application:,,,/assets/icons/format-painter.png"/>
-                                        <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click" Icon="pack://application:,,,/assets/icons/format-painter-s28-locked-s29.png"/>
-                                    </ContextMenu>
-                                </local:RbMenuButton.Menu>
-                            </local:RbMenuButton>
-                            <Border Width="1" Background="#FFD0D0D0" Margin="6,4,4,4"/>
-                            <local:RbButton x:Name="UndoBtn" ButtonSize="Small" ToolTip="Undo (Ctrl+Z)"
-                                         Click="RibbonUndo_Click"
-                                         Icon="pack://application:,,,/assets/icons/undo.png"/>
-                            <local:RbButton x:Name="RedoBtn" ButtonSize="Small" ToolTip="Redo (Ctrl+Y)"
-                                         Click="RibbonRedo_Click"
-                                         Icon="pack://application:,,,/assets/icons/redo.png"/>
+                        <StackPanel Grid.Column="1" Grid.Row="1" Orientation="Horizontal"
+                                    LayoutTransform="{StaticResource CompactRowScale}">
+                            <local:MenuButton Label="Format Painter" ToolTip="Copy formatting to another selection" SmallImageSource="pack://application:,,,/assets/icons/format-painter.png" LargeImageSource="pack://application:,,,/assets/icons/format-painter.png">
+                                <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click" Icon="pack://application:,,,/assets/icons/format-painter.png"/>
+                                <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click" Icon="pack://application:,,,/assets/icons/format-painter-s28-locked-s29.png"/>
+                            </local:MenuButton>
+                            <Border Width="1" Background="#FFD0D0D0" Margin="6,2"/>
+                            <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click" SmallImageSource="pack://application:,,,/assets/icons/undo.png" LargeImageSource="pack://application:,,,/assets/icons/undo.png"/>
+                            <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click" SmallImageSource="pack://application:,,,/assets/icons/redo.png" LargeImageSource="pack://application:,,,/assets/icons/redo.png"/>
                         </StackPanel>
                     </Grid>
                 </RibbonGroup>
