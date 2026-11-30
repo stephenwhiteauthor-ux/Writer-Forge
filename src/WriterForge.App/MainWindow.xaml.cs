@@ -551,6 +551,8 @@ public partial class MainWindow : RibbonWindow
     }
     private void SelectAll_Click(object sender, RoutedEventArgs e) => Editor.SelectAllText();
 
+    private void GoTo_Click(object sender, RoutedEventArgs e) => Editor.ShowGoTo();
+
     // ---------- Font family box (system fonts + recents + type-to-filter) ----------
 
     private List<string> _allFonts = new();

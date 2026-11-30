@@ -6334,6 +6334,130 @@ namespace WriterForge.Editor.Controls
             return true;
         }
 
+        // ---------- Go To ----------
+
+        /// <summary>
+        /// Jump to a document location. <paramref name="target"/> is one of
+        /// page|section|line|bookmark|heading|table|graphic|footnote|endnote|
+        /// comment; <paramref name="arg"/> is the 1-based index or bookmark name.
+        /// Returns false when the target doesn't exist.
+        /// </summary>
+        public bool GoToTarget(string target, string arg)
+        {
+            switch (target)
+            {
+                case "bookmark": return GoToBookmark(arg);
+                case "heading": return GoToNth(Headings(), arg);
+                case "section": return GoToNth(Sections(), arg);
+                case "line": return GoToNth(Lines(), arg);
+                case "table": return GoToNth(Tables(), arg);
+                case "graphic": return GoToNth(Graphics(), arg);
+                case "footnote": return GoToNth(Notes(endnote: false), arg);
+                case "endnote": return GoToNth(Notes(endnote: true), arg);
+                case "comment": return GoToNth(CommentTargets(), arg);
+                case "page": return GoToPage(arg);
+                default: return false;
+            }
+        }
+
+        private static bool TryIndex(string arg, int count, out int index)
+        {
+            index = int.TryParse(arg, out var n) ? n : 0;
+            return index >= 1 && index <= count;
+        }
+
+        private bool GoToNth(List<TextPointer> targets, string arg)
+        {
+            if (!TryIndex(arg, targets.Count, out var i)) return false;
+            Document.CaretPosition = targets[i - 1];
+            Document.Focus();
+            return true;
+        }
+
+        private List<TextPointer> Headings() =>
+            BlockTree.AllParagraphs(Document.Document)
+                .Where(p => StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p)) > 0)
+                .Select(p => p.ContentStart).ToList();
+
+        private List<TextPointer> Sections() =>
+            BlockTree.AllParagraphs(Document.Document)
+                .Where(p => EditorTags.GetSectionBreak(p) > 0)
+                .Select(p => p.ContentStart).ToList();
+
+        // "Line" targets document paragraphs — the closest stable unit to a
+        // visual line in the draft view.
+        private List<TextPointer> Lines() =>
+            BlockTree.AllParagraphs(Document.Document)
+                .Select(p => p.ContentStart).ToList();
+
+        private List<TextPointer> Tables() =>
+            BlockTree.FlowTables(Document.Document)
+                .Select(t => PositionNear(t)).ToList();
+
+        private List<TextPointer> Graphics() =>
+            BlockTree.FlowBlocks(Document.Document)
+                .OfType<BlockUIContainer>()
+                .Select(b => PositionNear(b)).ToList();
+
+        /// <summary>Caret position just after a non-text block (table/image).</summary>
+        private static TextPointer PositionNear(Block block)
+        {
+            var next = block.ContentEnd.GetNextInsertionPosition(LogicalDirection.Forward);
+            return next ?? block.ContentStart;
+        }
+
+        private List<TextPointer> Notes(bool endnote)
+        {
+            var styleKey = endnote
+                ? FootnoteService.EndnoteStyleKey : FootnoteService.FootnoteStyleKey;
+            var noteParas = new HashSet<Paragraph>(BlockTree.AllParagraphs(Document.Document)
+                .Where(p => EditorTags.GetStyleKey(p) == styleKey));
+            // Marker runs live in body paragraphs; note paragraphs are excluded.
+            // Order by document position via paragraph order + run order.
+            return BlockTree.AllParagraphs(Document.Document)
+                .Where(p => !noteParas.Contains(p))
+                .SelectMany(p => DocumentTextMap.EnumerateRuns(p.Inlines)
+                    .Where(r => EditorTags.GetFootnoteId(r) != 0)
+                    .Select(r => r.ContentStart))
+                .ToList();
+        }
+
+        private List<TextPointer> CommentTargets()
+        {
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            return CommentList
+                .Select(c => c.ParagraphIndex)
+                .Where(i => i >= 0 && i < paras.Count)
+                .Distinct()
+                .OrderBy(i => i)
+                .Select(i => paras[i].ContentStart)
+                .ToList();
+        }
+
+        private bool GoToPage(string arg)
+        {
+            if (!int.TryParse(arg, out var page) || page < 1) return false;
+            var pages = PagePreview.GetPageDocuments();
+            if (pages.Count == 0 || page > pages.Count) return false;
+            // First paragraph on the page carries the source ordinal that
+            // PagePreview.SetCaret uses to locate the master-document spot.
+            var firstPara = BlockTree.AllParagraphs(pages[page - 1])
+                .FirstOrDefault(p => EditorTags.GetSourceOrdinal(p) > 0);
+            var ordinal = firstPara is null ? 0 : EditorTags.GetSourceOrdinal(firstPara);
+            PagePreview.SetCaret(page - 1, ordinal, 0);
+            return true;
+        }
+
+        /// <summary>Open the Go To dialog.</summary>
+        public void ShowGoTo()
+        {
+            var dlg = new Windows.GoToWindow(this)
+            {
+                Owner = Window.GetWindow(this),
+            };
+            dlg.ShowDialog();
+        }
+
         /// <summary>Delete a bookmark record.</summary>
         public bool DeleteBookmark(string name)
         {
