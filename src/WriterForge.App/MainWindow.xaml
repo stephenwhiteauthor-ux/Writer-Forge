@@ -368,7 +368,7 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:StyleGalleryStrip x:Name="StyleStrip"/>
+                    <local:StylePanelBox x:Name="StylePanel"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">    <RibbonGroup.GroupSizeDefinitions>

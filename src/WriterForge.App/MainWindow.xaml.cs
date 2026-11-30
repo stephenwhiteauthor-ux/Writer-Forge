@@ -41,11 +41,9 @@ public partial class MainWindow : RibbonWindow
         Editor.ToolbarStateChanged += (_, s) => ApplyEditorState(s);
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.GalleryStylesChanged += (_, _) => PopulateStyleBox();
-        StyleStrip.StylePicked += key => Editor.SetStyle(key);
-        StyleStrip.ModifyRequested += key => Editor.ModifyStyle(key);
-        StyleStrip.ExpandRequested += () => Editor.ToggleStylesPane();
+        StylePanel.StylePicked += key => Editor.SetStyle(key);
         Editor.CaretParagraphChanged += (_, _) =>
-            StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
+            StylePanel.SetActiveKeys(Editor.GetActiveStyleKeys());
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
@@ -128,9 +126,9 @@ public partial class MainWindow : RibbonWindow
         _syncingRibbon = true;
         try
         {
-            // Populate the visible styles gallery strip from live summaries.
-            StyleStrip.SetStyles(Editor.GetStyleSummaries());
-            StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
+            // Populate the embedded styles panel from live summaries.
+            StylePanel.SetStyles(Editor.GetStyleSummaries());
+            StylePanel.SetActiveKeys(Editor.GetActiveStyleKeys());
         }
         finally
         {
