@@ -2520,19 +2520,21 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>All tables whose content intersects the active selection
-        /// (including tables nested inside other tables' cells).</summary>
+        /// (including tables nested inside other tables' cells). The ancestor
+        /// walk is bounded — a cyclic logical tree must never hang the UI.</summary>
         private IEnumerable<Table> TablesTouchingSelection()
         {
             var found = new HashSet<Table>();
             var sel = ActiveSelection;
             foreach (var ptr in new[] { sel.Start, sel.End })
             {
-                for (var node = ptr.Parent as DependencyObject; node is not null;)
+                var visited = new HashSet<DependencyObject>();
+                for (var node = ptr.Parent as DependencyObject;
+                     node is not null && visited.Add(node) && visited.Count < 64;)
                 {
                     if (node is Table t) found.Add(t);
-                    node = node is FrameworkContentElement fce
-                        ? fce.Parent
-                        : LogicalTreeHelper.GetParent(node);
+                    node = (node as FrameworkContentElement)?.Parent
+                        ?? LogicalTreeHelper.GetParent(node);
                 }
             }
             return found;
