@@ -300,6 +300,7 @@
                                 <ComboBoxItem Content="Custom" Tag="custom"/>
                                 <ComboBoxItem Content="Character" Tag="character"/>
                                 <ComboBoxItem Content="List" Tag="list"/>
+                                <ComboBoxItem Content="Table" Tag="table"/>
                                 <ComboBoxItem Content="Hidden" Tag="hidden"/>
                             </ComboBox>
                             <ComboBox x:Name="StyleSortBox" FontSize="11" Margin="0,0,0,6"

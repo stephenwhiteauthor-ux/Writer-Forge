@@ -66,6 +66,14 @@ namespace WriterForge.Editor.Documents
         /// Not inherited — shortcuts belong to the style itself.</summary>
         public string? Shortcut { get; set; }
 
+        // Table-style fields (StyleType = "Table").
+        /// <summary>Cell border thickness in DIPs (null = none).</summary>
+        public double? TableBorder { get; set; }
+        /// <summary>Cell shading colour, hex RRGGBB (null = none).</summary>
+        public string? TableShading { get; set; }
+        /// <summary>Tri-state: bold text in the table's first row (null = inherit/off).</summary>
+        public bool? TableHeaderBold { get; set; }
+
         // Line and Page Breaks flags (Word stores these on styles too).
         public bool WidowOrphan { get; set; } = true;
         public bool KeepWithNext { get; set; }

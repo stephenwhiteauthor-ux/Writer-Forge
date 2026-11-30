@@ -314,6 +314,8 @@ namespace WriterForge.Editor.Windows
             OpenFormat(StyleFormatSection.Language);
         private void FormatNumbering_Click(object sender, RoutedEventArgs e) =>
             OpenFormat(StyleFormatSection.Numbering);
+        private void FormatTable_Click(object sender, RoutedEventArgs e) =>
+            OpenFormat(StyleFormatSection.Table);
         private void FormatShortcut_Click(object sender, RoutedEventArgs e) =>
             OpenFormat(StyleFormatSection.Shortcut);
         private void FormatEffects_Click(object sender, RoutedEventArgs e) =>
@@ -332,8 +334,11 @@ namespace WriterForge.Editor.Windows
             _dirty.Add("following");
         }
 
-        private bool IsCharacterDraft =>
-            (TypeBox.SelectedItem as ComboBoxItem)?.Tag as string == "Character";
+        private string DraftType =>
+            (TypeBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "Paragraph";
+
+        private bool IsCharacterDraft => DraftType == "Character";
+        private bool IsTableDraft => DraftType == "Table";
 
         private void TypeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -349,7 +354,7 @@ namespace WriterForge.Editor.Windows
         /// </summary>
         private void ApplyTypeState()
         {
-            var para = !IsCharacterDraft;
+            var para = !IsCharacterDraft && !IsTableDraft;
             AlignBox.IsEnabled = LineSpacingBox.IsEnabled = para;
             SpaceBeforeBox.IsEnabled = SpaceAfterBox.IsEnabled = IndentBox.IsEnabled = para;
             FollowingBox.IsEnabled = para;
@@ -358,6 +363,8 @@ namespace WriterForge.Editor.Windows
             FormatBorderItem.IsEnabled = para;
             FormatLanguageItem.IsEnabled = para;
             FormatNumberingItem.IsEnabled = para;
+            // Table styles keep font/effects (cell text) + their own section.
+            FormatTableItem.IsEnabled = IsTableDraft;
         }
 
         // ---------- buttons ----------

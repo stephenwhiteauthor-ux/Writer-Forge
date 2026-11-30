@@ -243,6 +243,33 @@
                        Text="Press the combination (e.g. Ctrl+Alt+1). Backspace clears, Esc cancels."/>
         </StackPanel>
 
+        <!-- Table -->
+        <StackPanel x:Name="TableSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Cell border:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtTableBorder" Width="70" HorizontalAlignment="Left"
+                         ToolTip="Points; blank = none"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Shading:" Width="110" VerticalAlignment="Center"/>
+                <Button x:Name="FmtTableShadeButton" Width="90" Height="22"
+                        HorizontalAlignment="Left" Click="FmtTableShade_Click"/>
+                <Button Content="None" Width="46" Height="22" Margin="8,0,0,0"
+                        HorizontalAlignment="Left" Click="FmtTableShadeNone_Click"/>
+            </DockPanel>
+            <DockPanel>
+                <TextBlock Text="Header row:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtTableHeaderBox" Width="160" HorizontalAlignment="Left"
+                          SelectionChanged="FmtTableHeader_Changed">
+                    <ComboBoxItem Content="(inherit)" Tag="inherit"/>
+                    <ComboBoxItem Content="Bold" Tag="on"/>
+                    <ComboBoxItem Content="Not bold" Tag="off"/>
+                </ComboBox>
+            </DockPanel>
+            <TextBlock Text="Border colour comes from the style's Colour (Format → Font). Font settings apply to the text inside cells."
+                       FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </StackPanel>
+
         <!-- Language -->
         <StackPanel x:Name="LangSection" Visibility="Collapsed">
             <DockPanel>

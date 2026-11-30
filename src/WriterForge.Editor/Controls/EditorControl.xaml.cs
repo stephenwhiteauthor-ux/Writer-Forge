@@ -260,6 +260,8 @@ namespace WriterForge.Editor.Controls
             Underline = r.Underline, Strikethrough = r.Strikethrough, Baseline = r.Baseline,
             TabStops = r.TabStops?.Select(t => t.Clone()).ToList(), Language = r.Language,
             Numbering = r.Numbering, Shortcut = r.Shortcut,
+            TableBorder = r.TableBorder, TableShading = r.TableShading,
+            TableHeaderBold = r.TableHeaderBold,
             MarginLeft = r.MarginLeft, MarginTop = r.MarginTop,
             MarginRight = r.MarginRight, MarginBottom = r.MarginBottom,
             TextIndent = r.TextIndent, LineHeight = r.LineHeight,
@@ -2424,6 +2426,7 @@ namespace WriterForge.Editor.Controls
         public void SetStyle(string key)
         {
             if (IsCharacterStyle(key)) ApplyCharacterStyle(key);
+            else if (IsTableStyle(key)) ApplyTableStyle(key);
             else ApplyParagraphStyle(key);
             MacroRecorder.Record("Style", key);
         }
@@ -2431,6 +2434,108 @@ namespace WriterForge.Editor.Controls
         /// <summary>True when the style's explicit record marks it as a character style.</summary>
         private bool IsCharacterStyle(string key) =>
             FindExplicitStyleRecord(key)?.StyleType == "Character";
+
+        /// <summary>True when the style's explicit record marks it as a table style.</summary>
+        private bool IsTableStyle(string key) =>
+            FindExplicitStyleRecord(key)?.StyleType == "Table";
+
+        /// <summary>Keys of all table styles (custom + template definitions).</summary>
+        private IEnumerable<string> GetTableStyleKeys()
+        {
+            var defs = Metadata.StyleDefinitions?
+                .Where(d => d.StyleType == "Table" && d.Key.Length > 0)
+                .Select(d => d.Key) ?? Enumerable.Empty<string>();
+            return defs.Concat(_customStyles
+                .Where(r => r.StyleType == "Table")
+                .Select(r => r.Key))
+                .Distinct();
+        }
+
+        /// <summary>
+        /// Apply a table style to every table touched by the selection: cell
+        /// borders/shading, font defaults on cell text, and header-row bold.
+        /// The table is tagged so usage counts and the inspector can see it.
+        /// </summary>
+        private void ApplyTableStyle(string key)
+        {
+            var rec = EffectiveStyleRecord(key);
+            if (rec is null) return;
+            var tables = TablesTouchingSelection().ToList();
+            if (tables.Count == 0) return;
+
+            var borderBrush = ThemeService.ParseColor(rec.Color)
+                ?? ThemeService.ParseColor(Metadata.AccentColor) ?? Brushes.Gray;
+            var shading = ThemeService.ParseColor(rec.TableShading);
+            foreach (var table in tables)
+            {
+                EditorTags.SetTableStyleKey(table, key);
+                var rows = table.RowGroups.SelectMany(g => g.Rows).ToList();
+                var headerRow = rows.FirstOrDefault();
+                foreach (var row in rows)
+                foreach (var cell in row.Cells)
+                {
+                    if (rec.TableBorder is { } tb)
+                    {
+                        cell.BorderThickness = new Thickness(tb);
+                        cell.BorderBrush = borderBrush;
+                    }
+                    if (shading is { } sh)
+                        cell.Background = sh;
+                    var isHeader = headerRow is not null && headerRow.Cells.Contains(cell);
+                    foreach (var p in BlockTree.WalkBlocks(cell.Blocks).OfType<Paragraph>())
+                    {
+                        ApplyStyleCharProps(p, rec);
+                        if (isHeader && rec.TableHeaderBold is { } hb)
+                            p.SetValue(TextElement.FontWeightProperty,
+                                hb ? FontWeights.Bold : FontWeights.Normal);
+                    }
+                }
+            }
+            NoteStructureChanged();
+            SyncToolbar();
+        }
+
+        /// <summary>Set a record's character-level props as local values on a paragraph.</summary>
+        private static void ApplyStyleCharProps(Paragraph p, TemplateStyleRecord rec)
+        {
+            if (rec.FontFamily is { Length: > 0 } ff)
+                p.SetValue(TextElement.FontFamilyProperty, new FontFamily(ff));
+            if (rec.FontSize is { } fs)
+                p.SetValue(TextElement.FontSizeProperty, fs);
+            if (rec.Bold is { } b)
+                p.SetValue(TextElement.FontWeightProperty,
+                    b ? FontWeights.Bold : FontWeights.Normal);
+            if (rec.Italic is { } i)
+                p.SetValue(TextElement.FontStyleProperty,
+                    i ? FontStyles.Italic : FontStyles.Normal);
+            if (rec.Color is { Length: > 0 } hex &&
+                ThemeService.ParseColor(hex) is { } brush)
+                p.SetValue(TextElement.ForegroundProperty, brush);
+            if (ThemeService.BuildTextDecorations(rec) is { } decs)
+                p.SetValue(Inline.TextDecorationsProperty, decs);
+            if (rec.Baseline is { Length: > 0 } bl &&
+                Enum.TryParse<BaselineAlignment>(bl, out var ba))
+                p.SetValue(Inline.BaselineAlignmentProperty, ba);
+        }
+
+        /// <summary>All tables whose content intersects the active selection
+        /// (including tables nested inside other tables' cells).</summary>
+        private IEnumerable<Table> TablesTouchingSelection()
+        {
+            var found = new HashSet<Table>();
+            var sel = ActiveSelection;
+            foreach (var ptr in new[] { sel.Start, sel.End })
+            {
+                for (var node = ptr.Parent as DependencyObject; node is not null;)
+                {
+                    if (node is Table t) found.Add(t);
+                    node = node is FrameworkContentElement fce
+                        ? fce.Parent
+                        : LogicalTreeHelper.GetParent(node);
+                }
+            }
+            return found;
+        }
 
         /// <summary>Keys of all character styles (custom + template definitions).</summary>
         private IEnumerable<string> GetCharacterStyleKeys()
@@ -7932,12 +8037,12 @@ namespace WriterForge.Editor.Controls
             });
             var defCustoms = defs?
                 .Where(d => !string.IsNullOrEmpty(d.Key) && !string.IsNullOrEmpty(d.Name)
-                            && d.StyleType != "Character"
+                            && d.StyleType is not ("Character" or "Table")
                             && !BuiltInStyles.Any(b => b.Key == d.Key))
                 .Select(d => (d.Name, d.Key))
                 ?? Enumerable.Empty<(string Name, string Key)>();
             return builtIns.Concat(defCustoms)
-                .Concat(_customStyles.Where(r => r.StyleType != "Character")
+                .Concat(_customStyles.Where(r => r.StyleType is not ("Character" or "Table"))
                     .Select(r => (r.Name, r.Key))).ToList();
         }
 
@@ -8291,6 +8396,33 @@ namespace WriterForge.Editor.Controls
                     Type = "Character",
                 });
             }
+
+            // Table styles: usage is counted on tagged tables.
+            var tableUsage = BlockTree.FlowTables(Document.Document)
+                .Select(t => EditorTags.GetTableStyleKey(t))
+                .Where(k => k is not null)
+                .GroupBy(k => k!)
+                .ToDictionary(g => g.Key, g => g.Count());
+            foreach (var key in GetTableStyleKeys())
+            {
+                var rec = EffectiveStyleRecord(key);
+                list.Add(new StyleSummary
+                {
+                    Key = key,
+                    Name = rec?.Name ?? StyleDisplayName(key),
+                    IsCustom = true,
+                    IsInGallery = IsStyleInGallery(key),
+                    UsageCount = tableUsage.GetValueOrDefault(key),
+                    BasedOnKey = rec?.BasedOn,
+                    FontFamily = rec?.FontFamily,
+                    FontSize = rec?.FontSize,
+                    Bold = rec?.Bold == true,
+                    Italic = rec?.Italic == true,
+                    Color = rec?.Color,
+                    Hidden = rec?.Hidden == true,
+                    Type = "Table",
+                });
+            }
             return list;
         }
 
@@ -8373,6 +8505,7 @@ namespace WriterForge.Editor.Controls
             if (removed is null && isBuiltIn) return false;   // untouched built-in
             if (removed is null) return false;
             var wasCharacter = removed.StyleType == "Character";
+            var wasTable = removed.StyleType == "Table";
 
             var fallback = removed.BasedOn ?? "StyleNormal";
             _customStyles.RemoveAll(c => c.Key == key);
@@ -8386,6 +8519,12 @@ namespace WriterForge.Editor.Controls
                              .SelectMany(p => DocumentTextMap.EnumerateRuns(p.Inlines)))
                     if (EditorTags.GetCharacterStyleKey(run) == key)
                         EditorTags.SetCharacterStyleKey(run, null);
+            }
+            else if (wasTable)
+            {
+                foreach (var t in BlockTree.FlowTables(Document.Document))
+                    if (EditorTags.GetTableStyleKey(t) == key)
+                        EditorTags.SetTableStyleKey(t, null);
             }
             else
             {
@@ -8491,9 +8630,9 @@ namespace WriterForge.Editor.Controls
                 rec.Language = lang.IetfLanguageTag;
             rec.Numbering = BlockTree.ParentList(para)?.MarkerStyle.ToString() ?? "None";
 
-            if (IsCharacterStyle(key))
+            if (IsCharacterStyle(key) || IsTableStyle(key))
             {
-                // Character styles carry no paragraph-level formatting.
+                // Character/table styles carry no paragraph-level formatting.
                 rec.Alignment = null;
                 rec.MarginTop = rec.MarginBottom = rec.MarginLeft = rec.MarginRight = null;
                 rec.TextIndent = null; rec.LineHeight = null; rec.LineHeightRule = null;
@@ -8553,6 +8692,7 @@ namespace WriterForge.Editor.Controls
                 if (_styleFilter == "inuse" && s.UsageCount == 0) continue;
                 if (_styleFilter == "character" && s.Type != "Character") continue;
                 if (_styleFilter == "list" && s.Type != "List") continue;
+                if (_styleFilter == "table" && s.Type != "Table") continue;
                 if (query.Length > 0 &&
                     s.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;

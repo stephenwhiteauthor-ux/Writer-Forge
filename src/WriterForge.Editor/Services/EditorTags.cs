@@ -44,6 +44,20 @@ namespace WriterForge.Editor.Services
         public static string? GetCharacterStyleKey(DependencyObject element) =>
             element.GetValue(CharacterStyleKeyProperty) as string;
 
+        /// <summary>Attached property recording which table style a Table uses.</summary>
+        public static readonly DependencyProperty TableStyleKeyProperty =
+            DependencyProperty.RegisterAttached(
+                "TableStyleKey",
+                typeof(string),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetTableStyleKey(DependencyObject element, string? value) =>
+            element.SetValue(TableStyleKeyProperty, value);
+
+        public static string? GetTableStyleKey(DependencyObject element) =>
+            element.GetValue(TableStyleKeyProperty) as string;
+
         /// <summary>Attached property linking a footnote marker run or note paragraph to a footnote id.</summary>
         public static readonly DependencyProperty FootnoteIdProperty =
             DependencyProperty.RegisterAttached(

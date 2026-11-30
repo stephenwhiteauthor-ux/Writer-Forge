@@ -11,7 +11,7 @@ using WriterForge.Editor.Services;
 namespace WriterForge.Editor.Windows
 {
     /// <summary>Which slice of the style record a <see cref="StyleFormatWindow"/> edits.</summary>
-    public enum StyleFormatSection { Font, TextEffects, Paragraph, Tabs, Border, Language, Numbering, Shortcut }
+    public enum StyleFormatSection { Font, TextEffects, Paragraph, Tabs, Border, Language, Numbering, Shortcut, Table }
 
     /// <summary>
     /// Word's Format button inside the style dialog: edits one component of the
@@ -55,6 +55,7 @@ namespace WriterForge.Editor.Windows
             LangSection.Visibility = section == StyleFormatSection.Language ? Visibility.Visible : Visibility.Collapsed;
             NumberingSection.Visibility = section == StyleFormatSection.Numbering ? Visibility.Visible : Visibility.Collapsed;
             ShortcutSection.Visibility = section == StyleFormatSection.Shortcut ? Visibility.Visible : Visibility.Collapsed;
+            TableSection.Visibility = section == StyleFormatSection.Table ? Visibility.Visible : Visibility.Collapsed;
             Title = section switch
             {
                 StyleFormatSection.Font => "Font",
@@ -64,6 +65,7 @@ namespace WriterForge.Editor.Windows
                 StyleFormatSection.Border => "Borders and Shading",
                 StyleFormatSection.Numbering => "Numbering",
                 StyleFormatSection.Shortcut => "Shortcut Key",
+                StyleFormatSection.Table => "Table",
                 _ => "Language",
             };
         }
@@ -125,6 +127,7 @@ namespace WriterForge.Editor.Windows
                 case StyleFormatSection.Language: LoadLanguage(); break;
                 case StyleFormatSection.Numbering: LoadNumbering(); break;
                 case StyleFormatSection.Shortcut: LoadShortcut(); break;
+                case StyleFormatSection.Table: LoadTable(); break;
             }
         }
 
@@ -264,6 +267,51 @@ namespace WriterForge.Editor.Windows
         {
             var numbering = D(_draft.Numbering, _eff?.Numbering);
             SelectTag(FmtNumberingBox, numbering ?? "");
+        }
+
+        private void LoadTable()
+        {
+            var tb = D(_draft.TableBorder, _eff?.TableBorder);
+            FmtTableBorder.Text = tb is { } v ? Pt(v) : "";
+            FmtTableBorder.TextChanged += (_, _) =>
+            {
+                if (_loading) return;
+                _draft.TableBorder = IsAuto(FmtTableBorder.Text)
+                    ? null : ParsePt(FmtTableBorder.Text);
+            };
+            var shade = D(_draft.TableShading, _eff?.TableShading);
+            FmtTableShadeButton.Background = ThemeService.ParseColor(shade) ?? Brushes.Transparent;
+            FmtTableShadeButton.Content = shade ?? "None";
+            var hb = D(_draft.TableHeaderBold, _eff?.TableHeaderBold);
+            SelectTag(FmtTableHeaderBox, hb is null ? "inherit" : hb == true ? "on" : "off");
+        }
+
+        private void FmtTableShade_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new ColourPickerWindow(_draft.TableShading ?? _eff?.TableShading)
+            { Owner = this };
+            if (dlg.ShowDialog() == true && dlg.ResultHex is { } hex)
+            {
+                _draft.TableShading = hex;
+                FmtTableShadeButton.Background = ThemeService.ParseColor(hex) ?? Brushes.Transparent;
+                FmtTableShadeButton.Content = hex;
+            }
+        }
+
+        private void FmtTableShadeNone_Click(object sender, RoutedEventArgs e)
+        {
+            _draft.TableShading = null;
+            FmtTableShadeButton.Background = Brushes.Transparent;
+            FmtTableShadeButton.Content = "None";
+        }
+
+        private void FmtTableHeader_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+            _draft.TableHeaderBold = ((FmtTableHeaderBox.SelectedItem as ComboBoxItem)?.Tag as string) switch
+            {
+                "on" => true, "off" => false, _ => (bool?)null,
+            };
         }
 
         private bool _capturingShortcut;

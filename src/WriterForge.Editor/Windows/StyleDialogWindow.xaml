@@ -26,6 +26,7 @@
                     <ComboBoxItem Content="Paragraph" Tag="Paragraph"/>
                     <ComboBoxItem Content="Character" Tag="Character"/>
                     <ComboBoxItem Content="List" Tag="List"/>
+                    <ComboBoxItem Content="Table" Tag="Table"/>
                 </ComboBox>
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
@@ -120,6 +121,7 @@
                         <MenuItem x:Name="FormatBorderItem" Header="Border…" Click="FormatBorder_Click"/>
                         <MenuItem x:Name="FormatLanguageItem" Header="Language…" Click="FormatLanguage_Click"/>
                         <MenuItem x:Name="FormatNumberingItem" Header="Numbering…" Click="FormatNumbering_Click"/>
+                        <MenuItem x:Name="FormatTableItem" Header="Table…" Click="FormatTable_Click"/>
                         <MenuItem Header="Shortcut Key…" Click="FormatShortcut_Click"/>
                         <Separator/>
                         <MenuItem Header="Text Effects…" Click="FormatEffects_Click"/>
