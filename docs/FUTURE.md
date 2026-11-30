@@ -25,18 +25,25 @@ Related template gaps already known:
 - DOCX `styles.xml` import/export mapping
 - Macros / AutoText carried inside templates (ZIP format has room)
 
-## Tab stops — remaining limitation
+## Tab stops — reflow is marker-based, not layout-time
 
-Tab expansion is insertion-time: pressing Tab measures the line and
-inserts literal spaces/leader characters (plus `│` for Bar tabs).
-Stops themselves persist per-paragraph in `.wforge` (`ParaFormats`
-records) and re-expand existing `\t` chars when applied or loaded.
+Tab expansion inserts a 1pt ZWSP marker followed by literal
+spaces/leader characters (plus `│` for Bar tabs). A debounced pass
+(`RunTabReexpandPass`, ~400ms after edits) re-measures every marked
+expansion and rewrites the ones whose geometry changed — text edits,
+font/format changes, indent changes and stop moves all reflow, on both
+the draft document and the page slices (slice edits merge back through
+the normal pipeline). Stops persist per-paragraph in `.wforge`
+(`ParaFormats` records) and `\t` chars expand retroactively.
 
-What still doesn't match Word: already-expanded text is literal — if
-the user later moves a stop, previous expansions don't reflow, and
-expanded runs can't be distinguished from typed spaces. True parity
-needs render-time expansion (keep `\t` in the document, expand during
-page slicing / draft layout) which WPF's RichTextBox can't do natively
-— it would require a custom text view or post-layout inline
-replacement. Parked unless the editor is ever rebuilt on a different
-text stack.
+Remaining gaps vs Word:
+
+- The marker is a real (invisible) character — deleting it orphans the
+  expansion as plain text; copying marker+expansion into another
+  paragraph re-flows against *that* paragraph's stops (usually desired).
+- Measurement is heuristic (line-start walk + FormattedText probing),
+  not a real layout engine — exotic wraps/inline objects near a tab can
+  mis-measure; regions under the caret are skipped until focus moves.
+- ZWSP survives RTF (`\u8203`) and `.wforge`, so exports stay intact.
+- True layout-time tabs (store `\t`, resolve in the renderer) remain
+  parked — WPF's RichTextBox has no tab-stop API.

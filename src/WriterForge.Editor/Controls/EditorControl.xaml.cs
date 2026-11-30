@@ -38,6 +38,12 @@ namespace WriterForge.Editor.Controls
         private readonly DispatcherTimer _pageEditTimer;
         private bool _pageViewEditable;
         private bool _previewRebuilding;
+        private readonly DispatcherTimer _tabReexpTimer = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(400),
+        };
+        private bool _reexpandingTabs;
+        private bool _suppressPageEditEvents;
         /// <summary>Theme-generated styles for the six built-in paragraph styles.</summary>
         private Dictionary<string, Style> _builtInStyles = new();
         private bool _outlineView;
@@ -110,12 +116,19 @@ namespace WriterForge.Editor.Controls
             Ruler.SizeChanged += (_, _) => { if (_ruler) DrawRuler(); };
 
             _pageEditTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-            _pageEditTimer.Tick += (_, _) => { _pageEditTimer.Stop(); FlushPageEdits(); };
+            _pageEditTimer.Tick += (_, _) =>
+            {
+                _pageEditTimer.Stop();
+                RunTabReexpandPass();
+                FlushPageEdits();
+            };
+
+            _tabReexpTimer.Tick += (_, _) => { _tabReexpTimer.Stop(); RunTabReexpandPass(); };
 
             _marksTimer.Tick += (_, _) => { _marksTimer.Stop(); RefreshMarks(); };
             PagePreview.PagesEdited += (_, _) =>
             {
-                if (_previewRebuilding) return;
+                if (_previewRebuilding || _suppressPageEditEvents) return;
                 _pageEditTimer.Stop();
                 _pageEditTimer.Start();
             };
@@ -316,6 +329,9 @@ namespace WriterForge.Editor.Controls
 
         private void SetDirty(bool dirty)
         {
+            // Any mutation can shift tab-expansion geometry — re-measure on idle.
+            // Scheduled before the early-out so repeat edits keep refreshing it.
+            if (dirty && !_suspendDirty) ScheduleTabReexpand();
             if (IsDirty == dirty) return;
             IsDirty = dirty;
             DirtyChanged?.Invoke(this, EventArgs.Empty);
@@ -5153,10 +5169,11 @@ namespace WriterForge.Editor.Controls
         /// <summary>
         /// Insert a tab at the caret. Paragraphs with custom tab stops get the
         /// advance expanded into spaces/leader characters sized to land on the
-        /// next stop — Word stores a \t and re-layouts, but our paged renderer
-        /// uses WPF's fixed default stops, so we expand at insertion time.
-        /// Paragraphs without custom stops (or inside lists/tables, where the
-        /// measurement origin is unreliable) get a raw \t.
+        /// next stop. The expansion is prefixed with an invisible marker char
+        /// (ZWSP at 1pt) so <see cref="RunTabReexpandPass"/> can find and
+        /// re-measure it when geometry changes — Word stores \t and re-layouts,
+        /// we re-expand. Paragraphs without custom stops (or inside lists/tables,
+        /// where the measurement origin is unreliable) get a raw \t.
         /// </summary>
         private bool InsertTabAtCaret()
         {
@@ -5172,9 +5189,33 @@ namespace WriterForge.Editor.Controls
                 rtb.CaretPosition = rtb.Selection.End;
                 return true;
             }
-            rtb.Selection.Text = ComputeTabExpansion(caret!, para, stops, rtb) ?? "\t";
+            var dpi = VisualTreeHelper.GetDpi(rtb).PixelsPerDip;
+            var exp = ComputeTabExpansion(caret!, para, stops, dpi);
+            if (exp is null)
+            {
+                rtb.Selection.Text = "\t";
+                rtb.CaretPosition = rtb.Selection.End;
+                return true;
+            }
+            rtb.Selection.Text = TabMarkChar + exp;
             rtb.CaretPosition = rtb.Selection.End;
+            ShrinkTabMarker(rtb, exp.Length + 1);
             return true;
+        }
+
+        /// <summary>
+        /// Shrink the leading marker char of just-inserted tab text to 1pt so
+        /// it renders sub-pixel. <paramref name="insertedLength"/> is the char
+        /// count inserted (marker + expansion); the caret sits at its end.
+        /// </summary>
+        private static void ShrinkTabMarker(RichTextBox rtb, int insertedLength)
+        {
+            var end = rtb.CaretPosition;
+            var start = end?.GetPositionAtOffset(-insertedLength, LogicalDirection.Backward);
+            var afterMark = start?.GetPositionAtOffset(1, LogicalDirection.Forward);
+            if (start is null || afterMark is null) return;
+            new TextRange(start, afterMark)
+                .ApplyPropertyValue(TextElement.FontSizeProperty, TabMarkFontSize);
         }
 
         /// <summary>
@@ -5189,6 +5230,7 @@ namespace WriterForge.Editor.Controls
             var stops = EditorTags.GetTabStops(para);
             if (stops is not { Count: > 0 } || InsideListOrTable(para)) return;
             rtb ??= Document;
+            var dpi = VisualTreeHelper.GetDpi(rtb).PixelsPerDip;
             var runs = new List<Run>();
             var stack = new Stack<Inline>(para.Inlines);
             while (stack.Count > 0)
@@ -5208,19 +5250,46 @@ namespace WriterForge.Editor.Controls
                     var pos = run.ContentStart.GetPositionAtOffset(i, LogicalDirection.Forward);
                     var end = pos?.GetPositionAtOffset(1, LogicalDirection.Forward);
                     if (pos is null || end is null) continue;
-                    var exp = ComputeTabExpansion(pos, para, stops, rtb, skipChars: 1);
+                    // caret = before the \t (its left edge is the insertion x);
+                    // segment starts after it so the \t's own width is excluded.
+                    var exp = ComputeTabExpansion(pos, para, stops, dpi, end);
                     if (exp is null) continue;
-                    new TextRange(pos, end).Text = exp;
+                    var ins = new TextRange(pos, end);
+                    ins.Text = TabMarkChar + exp;
+                    // ins tracks the inserted text — shrink its first char
+                    // (the marker) to 1pt, verifying it really is the ZWSP.
+                    var markStart = ins.Start;
+                    var markEnd = markStart?.GetPositionAtOffset(1, LogicalDirection.Forward);
+                    if (markStart is not null && markEnd is not null
+                        && new TextRange(markStart, markEnd).Text == "\u200B")
+                        new TextRange(markStart, markEnd)
+                            .ApplyPropertyValue(TextElement.FontSizeProperty, TabMarkFontSize);
                 }
             }
         }
 
-        /// <summary>Expand every \t in the document that has custom tab stops.</summary>
+        /// <summary>
+        /// Expand every \t in the document that has custom tab stops, then
+        /// re-measure any marked expansions (loaded docs may carry stale ones).
+        /// </summary>
         private void ExpandAllTabChars()
         {
             if (Document?.Document is not { } doc) return;
-            foreach (var para in BlockTree.AllParagraphs(doc))
-                ExpandTabCharsIn(para, Document);
+            var dpi = VisualTreeHelper.GetDpi(Document).PixelsPerDip;
+            _reexpandingTabs = true;
+            try
+            {
+                // Materialize: expansion edits invalidate the lazy enumerator.
+                foreach (var para in BlockTree.AllParagraphs(doc).ToList())
+                {
+                    ExpandTabCharsIn(para, Document);
+                    var stops = EditorTags.GetTabStops(para);
+                    if (stops is { Count: > 0 } && !InsideListOrTable(para)
+                        && ParagraphHasTabMark(para))
+                        ReexpandMarkedTabsInParagraph(para, stops, null, dpi);
+                }
+            }
+            finally { _reexpandingTabs = false; }
         }
 
         private static bool InsideListOrTable(Paragraph p)
@@ -5239,7 +5308,7 @@ namespace WriterForge.Editor.Controls
         /// when measurement fails and the caller should fall back to \t.
         /// </summary>
         private static string? ComputeTabExpansion(TextPointer caret, Paragraph para,
-            IReadOnlyList<TabStop> stops, RichTextBox rtb, int skipChars = 0)
+            IReadOnlyList<TabStop> stops, double dpi, TextPointer? segmentOrigin = null)
         {
             // Insertion x = position of the caret (GetCharacterRect returns a
             // zero-width point rect at each text offset).
@@ -5275,25 +5344,28 @@ namespace WriterForge.Editor.Controls
                 ? lineStartX - textIndent
                 : lineStartX;
 
-            // Segment = text after the caret up to the next tab/break/object,
-            // capped to keep measurement cheap. skipChars lets callers re-expand
-            // an existing \t: the caret sits before it and the segment begins
-            // after it (the \t's own rendered width must not count).
-            var after = new TextRange(caret, para.ContentEnd).Text ?? "";
+            // Segment = text after the tab up to the next tab/break/object,
+            // capped to keep measurement cheap. segmentOrigin lets callers
+            // re-expand existing content: the caret supplies the insertion x
+            // (line start, first-line indent) while the segment — and its char
+            // rects — begin at segmentOrigin, skipping whatever sits between
+            // (a \t's own width, or a previous expansion run).
+            var segPos = segmentOrigin ?? caret;
+            var after = new TextRange(segPos, para.ContentEnd).Text ?? "";
             var limit = Math.Min(after.Length, 400);
-            for (var i = skipChars; i < limit; i++)
+            for (var i = 0; i < limit; i++)
             {
                 if (after[i] is '\t' or '\n' or '\r' or '\v' or '￼') { limit = i; break; }
             }
             if (limit < after.Length && after[limit] == '￼') return null; // inline object — can't measure
 
-            // Char rects for offsets skipChars..limit; index i is the boundary
+            // Char rects for offsets 0..limit; index i is the boundary
             // before char i. Stop at line wraps / paragraph end — a tab can't
             // cross a line, and positions past ContentEnd belong to the next block.
             var rects = new List<Rect>();
-            for (var i = skipChars; i <= limit; i++)
+            for (var i = 0; i <= limit; i++)
             {
-                var pos = caret.GetPositionAtOffset(i, LogicalDirection.Forward);
+                var pos = segPos.GetPositionAtOffset(i, LogicalDirection.Forward);
                 if (pos is null || pos.CompareTo(para.ContentEnd) > 0) break;
                 var r = pos.GetCharacterRect(LogicalDirection.Forward);
                 if (r.IsEmpty || Math.Abs(r.Top - caretTop) > 0.5) break;
@@ -5307,7 +5379,6 @@ namespace WriterForge.Editor.Controls
                 para.FontFamily ?? new FontFamily("Georgia"),
                 para.FontStyle, para.FontWeight, FontStretches.Normal);
             var fontSize = para.FontSize > 0 ? para.FontSize : 14.0;
-            var dpi = VisualTreeHelper.GetDpi(rtb).PixelsPerDip;
             double ProbeWidth(string s) => new FormattedText(s, CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight, typeface, fontSize, Brushes.Black, dpi).Width;
             // A lone space collapses to zero width in FormattedText — measure
@@ -5349,6 +5420,214 @@ namespace WriterForge.Editor.Controls
                 return new string(leaderChar[0], count) + new string(' ', spaces) + bar;
             }
             return null;
+        }
+
+        // ---------- Tab-expansion markers ----------
+        // Each expanded tab is stored as: ZWSP (rendered at 1pt ≈ invisible)
+        // followed by the expansion characters (spaces / leader glyphs / │).
+        // The marker lets RunTabReexpandPass find every expansion and re-measure
+        // it when text, formatting or stops change — the closest we get to
+        // Word's layout-time tab resolution without a custom text engine.
+
+        private const char TabMarkChar = '\u200B';
+        private const double TabMarkFontSize = 1.0;
+        private const double TabMarkMaxFontSize = 4.0;
+        private static readonly HashSet<char> TabExpansionChars = new(" .-_│");
+
+        /// <summary>Schedule a debounced re-measure of all marked tab expansions.</summary>
+        private void ScheduleTabReexpand()
+        {
+            if (_reexpandingTabs) return;
+            _tabReexpTimer.Stop();
+            _tabReexpTimer.Start();
+        }
+
+        /// <summary>
+        /// Re-measure every marked tab expansion against current geometry and
+        /// rewrite the ones that changed. Runs on the page slices in page view
+        /// (so edits flow through the normal merge pipeline) or on the master
+        /// document otherwise. Suppresses dirty/page-edit side effects — the
+        /// changes are derived, not user input.
+        /// </summary>
+        private void RunTabReexpandPass()
+        {
+            if (_reexpandingTabs) return;
+            _reexpandingTabs = true;
+            var wasSuspended = _suspendDirty;
+            var wasSuppressed = _suppressPageEditEvents;
+            _suspendDirty = true;
+            _suppressPageEditEvents = true;
+            var changed = false;
+            try
+            {
+                if (_pageView && _pageViewEditable)
+                {
+                    var pages = PagePreview.GetPageDocuments();
+                    if (pages.Count > 0)
+                    {
+                        var dpi = VisualTreeHelper.GetDpi(
+                            PagePreview.FirstBodyEditor ?? Document).PixelsPerDip;
+                        var caret = PagePreview.GetFocusedCaret();
+                        foreach (var doc in pages)
+                            changed |= ReexpandMarkedTabsIn(doc, caret, dpi);
+                    }
+                }
+                else if (Document?.Document is { } master)
+                {
+                    var dpi = VisualTreeHelper.GetDpi(Document).PixelsPerDip;
+                    var caret = Document.IsKeyboardFocusWithin ? Document.CaretPosition : null;
+                    changed = ReexpandMarkedTabsIn(master, caret, dpi);
+                }
+            }
+            finally
+            {
+                _suppressPageEditEvents = wasSuppressed;
+                _suspendDirty = wasSuspended;
+                _reexpandingTabs = false;
+            }
+            // Slice edits were suppressed from PagesEdited — if the pass changed
+            // anything, re-arm the normal merge pipeline so master catches up.
+            if (changed && _pageView && _pageViewEditable)
+            {
+                _pageEditTimer.Stop();
+                _pageEditTimer.Start();
+            }
+        }
+
+        /// <summary>Re-expand all marked tabs in one flow document. Returns true if anything changed.</summary>
+        private bool ReexpandMarkedTabsIn(FlowDocument doc, TextPointer? caret, double dpi)
+        {
+            var changed = false;
+            // Materialize: re-expansion edits text, which invalidates the
+            // lazy block enumerator mid-iteration.
+            foreach (var para in BlockTree.AllParagraphs(doc).ToList())
+            {
+                var stops = EditorTags.GetTabStops(para);
+                if (stops is not { Count: > 0 } || InsideListOrTable(para)) continue;
+                if (!ParagraphHasTabMark(para)) continue;
+                changed |= ReexpandMarkedTabsInParagraph(para, stops, caret, dpi);
+            }
+            return changed;
+        }
+
+        /// <summary>True when any run in the paragraph contains the marker char.</summary>
+        private static bool ParagraphHasTabMark(Paragraph para)
+        {
+            var stack = new Stack<Inline>(para.Inlines);
+            while (stack.Count > 0)
+            {
+                var inline = stack.Pop();
+                if (inline is Run r && r.Text?.Contains(TabMarkChar) == true) return true;
+                if (inline is Span s) foreach (var c in s.Inlines) stack.Push(c);
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Find every marker in a paragraph, measure the expansion that should
+        /// follow it, and rewrite regions whose length changed. Regions are
+        /// processed right-to-left so replacements don't shift earlier offsets.
+        /// A region is the marker plus the maximal run of expansion characters
+        /// after it; typed letters terminate the run, so user text is never
+        /// absorbed. Regions containing the caret are skipped this pass.
+        /// </summary>
+        private bool ReexpandMarkedTabsInParagraph(Paragraph para,
+            IReadOnlyList<TabStop> stops, TextPointer? caret, double dpi)
+        {
+            var changed = false;
+            // Collect (position, char, runFontSize) for every char in the
+            // paragraph, in document order. Run text maps 1:1 to positions.
+            var chars = new List<(TextPointer Pos, char Ch, double FontSize)>();
+            var stack = new Stack<Inline>();
+            foreach (var i in para.Inlines) stack.Push(i);
+            // Stack pops reverse order — collect then rely on position sort.
+            while (stack.Count > 0)
+            {
+                var inline = stack.Pop();
+                if (inline is Run run && run.Text is { Length: > 0 } text)
+                {
+                    var fs = run.FontSize;
+                    for (var i = 0; i < text.Length; i++)
+                    {
+                        var pos = run.ContentStart.GetPositionAtOffset(i, LogicalDirection.Forward);
+                        if (pos is not null) chars.Add((pos, text[i], fs));
+                    }
+                }
+                else if (inline is Span span)
+                {
+                    foreach (var c in span.Inlines) stack.Push(c);
+                }
+            }
+            if (chars.Count == 0) return false;
+            chars.Sort((a, b) => a.Pos.CompareTo(b.Pos));
+
+            // Locate marker indices (tiny-font ZWSP only — our markers always
+            // carry an explicit small FontSize, which also survives RTF as \fs2).
+            var marks = new List<int>();
+            for (var i = 0; i < chars.Count; i++)
+                if (chars[i].Ch == TabMarkChar && chars[i].FontSize > 0
+                    && chars[i].FontSize <= TabMarkMaxFontSize)
+                    marks.Add(i);
+            if (marks.Count == 0) return false;
+
+            // Build regions right-to-left: [markIndex .. end of expansion run).
+            for (var m = marks.Count - 1; m >= 0; m--)
+            {
+                var mi = marks[m];
+                var end = mi + 1;
+                while (end < chars.Count && TabExpansionChars.Contains(chars[end].Ch))
+                    end++;
+                var markPos = chars[mi].Pos;
+                // Measure from AFTER the marker: the 1pt ZWSP has a distorted
+                // character rect (different top/left), which breaks the
+                // line-start walk. The next char's rect is reliable.
+                var afterMark = markPos.GetPositionAtOffset(1, LogicalDirection.Forward);
+                // Region end = one position past the last expansion char
+                // (or just past the marker when the expansion is empty).
+                // Bounding by char positions — not chars[end] — keeps LineBreaks
+                // and inline objects out of the replaced range.
+                var lastCharPos = end > mi + 1 ? chars[end - 1].Pos : markPos;
+                var endPos = lastCharPos.GetPositionAtOffset(1, LogicalDirection.Forward);
+                if (afterMark is null || endPos is null) continue;
+
+                // Don't touch the region under the caret — the user may be
+                // typing inside it; the next pass will catch it once they move.
+                if (caret is not null && caret.Paragraph == para
+                    && caret.CompareTo(markPos) >= 0 && caret.CompareTo(endPos) < 0)
+                    continue;
+
+                // Replace ONLY the expansion chars [afterMark, endPos) — the
+                // marker itself is never touched, so it keeps its tiny font
+                // and no position reacquisition is needed after the edit.
+                var actual = new TextRange(afterMark, endPos).Text;
+                if (actual is null) continue;
+                var pure = true;
+                for (var k = 0; k < actual.Length; k++)
+                    if (!TabExpansionChars.Contains(actual[k])) { pure = false; break; }
+                if (!pure) continue;
+
+                var oldExp = actual;
+                var newExp = ComputeTabExpansion(afterMark, para, stops, dpi, endPos);
+                if (newExp is null || newExp == oldExp) continue;
+
+                // Capture the font size the expansion should have — inserted
+                // text inherits the marker's 1pt font, so it must be reset.
+                // Prefer the char after the region, else the char before the
+                // marker; TextElement.GetFontSize resolves inheritance.
+                var sizePos = end < chars.Count ? chars[end].Pos
+                    : mi > 0 ? chars[mi - 1].Pos : null;
+                var expFontSize = (sizePos?.Parent ?? para) is DependencyObject dob
+                    ? TextElement.GetFontSize(dob) : double.NaN;
+
+                var ins = new TextRange(afterMark, endPos);
+                ins.Text = newExp;
+                if (!double.IsNaN(expFontSize) && ins.Start is not null && ins.End is not null
+                    && ins.Start.CompareTo(ins.End) < 0)
+                    new TextRange(ins.Start, ins.End)
+                        .ApplyPropertyValue(TextElement.FontSizeProperty, expFontSize);
+                changed = true;
+            }
+            return changed;
         }
 
         /// <summary>

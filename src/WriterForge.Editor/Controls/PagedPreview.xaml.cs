@@ -163,6 +163,13 @@ namespace WriterForge.Editor.Controls
         internal IReadOnlyList<FlowDocument> GetPageDocuments() =>
             _bodyEditors.Select(e => e.Document).ToList();
 
+        /// <summary>A rendered body editor (for DPI lookups); null before first layout.</summary>
+        internal RichTextBox? FirstBodyEditor => _bodyEditors.FirstOrDefault();
+
+        /// <summary>Caret position inside whichever page editor has focus (null otherwise).</summary>
+        internal TextPointer? GetFocusedCaret() =>
+            (Keyboard.FocusedElement as RichTextBox)?.CaretPosition;
+
         /// <summary>
         /// Caret position of the focused page editor as (pageIndex, sourceOrdinal, offsetInSlice).
         /// Returns null when no page editor has focus.
