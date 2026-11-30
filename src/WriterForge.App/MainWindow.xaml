@@ -355,20 +355,8 @@
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click" SmallImageSource="pack://application:,,,/assets/icons/pilcrow.png" LargeImageSource="pack://application:,,,/assets/icons/pilcrow.png"/>
                 </RibbonGroup>
 
-                <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition IsCollapsed="True"/>
-    </RibbonGroup.GroupSizeDefinitions>
-
-                    <local:StylePanelBox x:Name="StylePanel"/>
+                <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">
+                    <local:StylePanelBox x:Name="StylePanel" Width="300" Height="86"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">    <RibbonGroup.GroupSizeDefinitions>
