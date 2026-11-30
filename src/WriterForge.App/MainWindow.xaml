@@ -355,7 +355,7 @@
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click" SmallImageSource="pack://application:,,,/assets/icons/pilcrow.png" LargeImageSource="pack://application:,,,/assets/icons/pilcrow.png"/>
                 </RibbonGroup>
 
-                <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">
+                <RibbonGroup Header="Styles">
                     <local:StylePanelBox x:Name="StylePanel" Width="300" Height="86"/>
                 </RibbonGroup>
 
