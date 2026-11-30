@@ -75,7 +75,7 @@
 
             <!-- ================= HOME ================= -->
             <RibbonTab x:Name="HomeTab" Header="Home">
-                <RibbonGroup Header="Clipboard">    <RibbonGroup.GroupSizeDefinitions>
+                <RibbonGroup Header="Clipboard" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Clipboard options" local:RibbonGroupLauncher.LauncherClick="ClipboardLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>

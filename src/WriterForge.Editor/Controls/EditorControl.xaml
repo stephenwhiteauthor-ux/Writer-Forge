@@ -44,11 +44,12 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Document surface: nav pane | (ruler + editor/page-view) -->
+        <!-- Document surface: nav pane | (ruler + editor/page-view) | clipboard pane -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <Border x:Name="NavPane" Grid.Column="0" Width="220"
@@ -171,6 +172,51 @@
                     </Grid>
                 </Grid>
             </Grid>
+
+            <!-- Office Clipboard pane: docked right, spans ruler + editor height -->
+            <Border x:Name="ClipboardPane" Grid.Column="2" Width="300"
+                    Visibility="Collapsed" Background="White"
+                    BorderBrush="#FFDDDDDD" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#FFF3F3F3"
+                            BorderBrush="#FFDDDDDD" BorderThickness="0,0,0,1" Padding="8,4">
+                        <DockPanel>
+                            <TextBlock Text="Clipboard" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right"
+                                        HorizontalAlignment="Right">
+                                <Button Content="Clear All" Padding="8,1" Margin="0,0,6,0"
+                                        FontSize="11" Click="ClipboardClearAll_Click"
+                                        ToolTip="Remove all clipboard history"/>
+                                <Button Content="✕" Padding="6,1" FontSize="11"
+                                        Click="ClipboardPane_Closed"
+                                        ToolTip="Close clipboard pane"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ListBox x:Name="ClipboardList" BorderThickness="0" Background="Transparent"
+                             SelectionChanged="ClipboardList_SelectionChanged"
+                             PreviewMouseRightButtonDown="ClipboardList_PreviewMouseRightButtonDown">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Paste" Click="ClipboardItem_Paste_Click"/>
+                                <MenuItem Header="Remove" Click="ClipboardItem_Remove_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="6,5">
+                                    <TextBlock Text="{Binding Preview}" FontSize="12"
+                                               TextWrapping="Wrap" MaxHeight="36"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Text="{Binding SourceLine}" FontSize="10"
+                                               Foreground="Gray" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </DockPanel>
+            </Border>
         </Grid>
 
         <!-- Empty-document hint (non-editable overlay) -->

@@ -11,11 +11,26 @@ namespace WriterForge.Editor.Services
         public string? Rtf { get; init; }
         /// <summary>Plain-text payload.</summary>
         public string? Text { get; init; }
+        /// <summary>When the item was copied (local time).</summary>
+        public DateTime Timestamp { get; init; }
+        /// <summary>Application that produced the copy (e.g. "WriterForge").</summary>
+        public string SourceApp { get; init; } = "";
+        /// <summary>Display name of the source document (file name or "Untitled").</summary>
+        public string? SourceDoc { get; init; }
+        /// <summary>Full path of the source document, when saved.</summary>
+        public string? SourcePath { get; init; }
+        /// <summary>"Rich Text" | "Text" | "Object" — derived from captured formats.</summary>
+        public string ContentType { get; init; } = "Text";
+
+        /// <summary>One-line source summary for the clipboard pane.</summary>
+        public string SourceLine =>
+            $"{SourceDoc ?? "(no document)"} — {SourceApp} — {ContentType} — {Timestamp:HH:mm}";
     }
 
     /// <summary>
     /// In-memory clipboard history mirroring Word's Office Clipboard.
-    /// Entries capture whatever the clipboard held right after a Copy/Cut.
+    /// Entries capture whatever the clipboard held right after a Copy/Cut,
+    /// stamped with the source document known to the editor at that moment.
     /// </summary>
     public static class OfficeClipboard
     {
@@ -24,35 +39,73 @@ namespace WriterForge.Editor.Services
 
         public static List<OfficeClipboardItem> Items { get; } = new();
 
-        /// <summary>Raised after the history changes (for menu refresh).</summary>
+        /// <summary>Raised after the history changes (for menu/pane refresh).</summary>
         public static event Action? Changed;
 
-        /// <summary>Snapshot the current clipboard into the history (call after Copy/Cut).</summary>
-        public static void Record()
+        /// <summary>
+        /// Snapshot the current clipboard into the history (call after Copy/Cut).
+        /// <paramref name="sourceDoc"/>/<paramref name="sourcePath"/> identify the
+        /// document the copy came from; <paramref name="sourceApp"/> defaults to
+        /// this application's name. <paramref name="previewFallback"/> supplies
+        /// preview text when the clipboard's plain-text format isn't readable
+        /// yet (WPF flushes clipboard formats asynchronously after Copy/Cut).
+        /// </summary>
+        public static void Record(string? sourceDoc = null, string? sourcePath = null,
+            string sourceApp = "WriterForge", string? previewFallback = null)
         {
             string? rtf = null, text = null;
             try
             {
-                if (Clipboard.ContainsData(RtfFormat))
-                    rtf = Clipboard.GetData(RtfFormat) as string;
-            }
-            catch { /* clipboard busy */ }
-            try
-            {
-                if (Clipboard.ContainsText())
-                    text = Clipboard.GetText();
+                // One snapshot keeps the format reads consistent — separate
+                // Contains/Get calls can race the async clipboard flush.
+                if (Clipboard.GetDataObject() is { } data)
+                {
+                    if (data.GetDataPresent(RtfFormat))
+                        rtf = data.GetData(RtfFormat) as string;
+                    if (data.GetDataPresent(DataFormats.UnicodeText))
+                        text = data.GetData(DataFormats.UnicodeText) as string;
+                    else if (data.GetDataPresent(DataFormats.Text))
+                        text = data.GetData(DataFormats.Text) as string;
+                }
             }
             catch { /* clipboard busy */ }
 
             if (rtf is null && text is null) return;
             if (Items.Count > 0 && Items[0].Rtf == rtf && Items[0].Text == text) return;
 
-            var preview = (text ?? "").Replace("\r", " ").Replace("\n", " ").Trim();
+            var preview = (text ?? previewFallback ?? "")
+                .Replace("\r", " ").Replace("\n", " ").Trim();
             if (preview.Length > 60) preview = preview[..57] + "…";
             if (preview.Length == 0) preview = "(image or object)";
 
-            Items.Insert(0, new OfficeClipboardItem { Preview = preview, Rtf = rtf, Text = text });
+            Items.Insert(0, new OfficeClipboardItem
+            {
+                Preview = preview,
+                Rtf = rtf,
+                Text = text,
+                Timestamp = DateTime.Now,
+                SourceApp = sourceApp,
+                SourceDoc = sourceDoc,
+                SourcePath = sourcePath,
+                ContentType = rtf is not null ? "Rich Text" : text is not null || previewFallback is not null ? "Text" : "Object",
+            });
             while (Items.Count > MaxItems) Items.RemoveAt(Items.Count - 1);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Remove one entry by index.</summary>
+        public static void RemoveAt(int index)
+        {
+            if (index < 0 || index >= Items.Count) return;
+            Items.RemoveAt(index);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Remove all entries.</summary>
+        public static void Clear()
+        {
+            if (Items.Count == 0) return;
+            Items.Clear();
             Changed?.Invoke();
         }
 

@@ -25,6 +25,7 @@ namespace WriterForge.Editor.Controls
         private bool _editable;
         private bool _hfSync;
         private int _lineCounter;
+        private RichTextBox? _lastFocusedBody;
 
         /// <summary>Raised when any page-body editor's text changes.</summary>
         public event EventHandler? PagesEdited;
@@ -128,6 +129,7 @@ namespace WriterForge.Editor.Controls
             _source = source;
             _editable = editable;
             _bodyEditors.Clear();
+            _lastFocusedBody = null;
             _headerBoxes.Clear();
             _footerBoxes.Clear();
             _lineCounter = 0;
@@ -169,6 +171,9 @@ namespace WriterForge.Editor.Controls
         /// <summary>Caret position inside whichever page editor has focus (null otherwise).</summary>
         internal TextPointer? GetFocusedCaret() =>
             (Keyboard.FocusedElement as RichTextBox)?.CaretPosition;
+
+        /// <summary>Most recently focused body editor — survives pane focus theft.</summary>
+        internal RichTextBox? LastFocusedBodyEditor => _lastFocusedBody;
 
         /// <summary>
         /// Caret position of the focused page editor as (pageIndex, sourceOrdinal, offsetInSlice).
@@ -382,6 +387,7 @@ namespace WriterForge.Editor.Controls
                     AcceptsReturn = true,
                 };
                 rtb.TextChanged += (_, _) => PagesEdited?.Invoke(this, EventArgs.Empty);
+                rtb.GotFocus += (_, _) => _lastFocusedBody = rtb;
                 _bodyEditors.Add(rtb);
                 bodyHost = rtb;
             }

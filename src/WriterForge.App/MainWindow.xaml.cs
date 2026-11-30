@@ -417,6 +417,9 @@ public partial class MainWindow : RibbonWindow
     private void FontColor_Click(object sender, RoutedEventArgs e) => Editor.ShowFontColorMenu(FontColorBtn);
     private void Highlight_Click(object sender, RoutedEventArgs e) => Editor.ShowHighlightMenu(HighlightBtn);
 
+    private void ClipboardLauncher_Click(object sender, RoutedEventArgs e) =>
+        Editor.ToggleClipboardPane();
+
     // ---------- Clipboard ----------
     private void PasteMain_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepFormatting();
     private void PasteKeepFormatting_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepFormatting();
@@ -528,6 +531,9 @@ public partial class MainWindow : RibbonWindow
 
     private void UpdateTitle()
     {
+        // Stamp the source identity used by Office Clipboard entries.
+        Editor.ClipboardSourceName = _filePath is null ? "Untitled" : Path.GetFileName(_filePath);
+        Editor.ClipboardSourcePath = _filePath;
         if (_filePath is null)
         {
             Title = Editor.IsDirty ? "WriterForge *" : "WriterForge";

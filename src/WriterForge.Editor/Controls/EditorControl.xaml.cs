@@ -97,7 +97,10 @@ namespace WriterForge.Editor.Controls
             PreviewMouseLeftButtonDown += EditorControl_PreviewMouseLeftButtonDown;
             PreviewTextInput += EditorControl_PreviewTextInput;
             PreviewKeyDown += EditorControl_PreviewKeyDown;
-            CommandManager.AddExecutedHandler(Document, OnDocumentCommandExecuted);
+            // Attach at control level (not just Document) so Copy/Cut executed
+            // inside page-view slices also reach the Office Clipboard recorder.
+            CommandManager.AddExecutedHandler(this, OnDocumentCommandExecuted);
+            CommandManager.AddPreviewExecutedHandler(this, OnDocumentPreviewCommand);
             Document.SizeChanged += (_, _) =>
             {
                 if (_showMarks)
@@ -124,6 +127,12 @@ namespace WriterForge.Editor.Controls
             };
 
             _tabReexpTimer.Tick += (_, _) => { _tabReexpTimer.Stop(); RunTabReexpandPass(); };
+
+            // MainWindow separately refreshes its Paste>Office Clipboard menu.
+            OfficeClipboard.Changed += () =>
+            {
+                if (IsClipboardPaneVisible) RefreshClipboardList();
+            };
 
             _marksTimer.Tick += (_, _) => { _marksTimer.Stop(); RefreshMarks(); };
             PagePreview.PagesEdited += (_, _) =>
@@ -339,11 +348,28 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Events ----------
 
+        /// <summary>Preview text captured before Copy/Cut removes/alters the selection.</summary>
+        private string? _clipboardPreviewFallback;
+
+        /// <summary>Capture the selection's text ahead of Copy/Cut for clipboard previews.</summary>
+        private void OnDocumentPreviewCommand(object sender, ExecutedRoutedEventArgs e)
+        {
+            if (e.Command != ApplicationCommands.Copy && e.Command != ApplicationCommands.Cut) return;
+            var rtb = ActiveBodyEditor;
+            _clipboardPreviewFallback = rtb.Selection.IsEmpty ? null : rtb.Selection.Text;
+        }
+
+        /// <summary>The editor that currently owns the caret/selection.</summary>
+        private RichTextBox ActiveBodyEditor =>
+            Keyboard.FocusedElement as RichTextBox
+            ?? PagePreview.LastFocusedBodyEditor ?? Document;
+
         /// <summary>Record clipboard history after Copy/Cut executes.</summary>
         private void OnDocumentCommandExecuted(object sender, ExecutedRoutedEventArgs e)
         {
             if (e.Command == ApplicationCommands.Copy || e.Command == ApplicationCommands.Cut)
-                OfficeClipboard.Record();
+                OfficeClipboard.Record(ClipboardSourceName, ClipboardSourcePath,
+                    previewFallback: _clipboardPreviewFallback);
         }
 
         private void Document_TextChanged(object sender, TextChangedEventArgs e)
@@ -875,14 +901,84 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Office Clipboard ----------
 
-        /// <summary>Paste a history entry (restores its RTF/text onto the clipboard first).</summary>
+        /// <summary>Display name stamped onto clipboard entries (set by the host app).</summary>
+        public string? ClipboardSourceName { get; set; }
+        /// <summary>File path stamped onto clipboard entries (null until first save).</summary>
+        public string? ClipboardSourcePath { get; set; }
+
+        /// <summary>Paste a history entry at the caret (restores its RTF/text onto the clipboard first).</summary>
         public bool PasteClipboardItem(int index)
         {
             var item = OfficeClipboard.Items.ElementAtOrDefault(index);
             if (item is null || !OfficeClipboard.Restore(item)) return false;
-            Document.Focus();
-            Document.Paste();
+            // Paste into whichever editor holds the caret — the focused body
+            // editor in page view, or the last-focused one when the clipboard
+            // pane stole focus. Document is collapsed in page view.
+            var rtb = ActiveBodyEditor;
+            rtb.Focus();
+            rtb.Paste();
             return true;
+        }
+
+        /// <summary>Show or hide the Office Clipboard pane.</summary>
+        public void SetClipboardPaneVisible(bool on)
+        {
+            ClipboardPane.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on) RefreshClipboardList();
+        }
+
+        /// <summary>Toggle the Office Clipboard pane (ribbon launcher).</summary>
+        public void ToggleClipboardPane() =>
+            SetClipboardPaneVisible(ClipboardPane.Visibility != Visibility.Visible);
+
+        public bool IsClipboardPaneVisible => ClipboardPane.Visibility == Visibility.Visible;
+
+        private void RefreshClipboardList()
+        {
+            ClipboardList.ItemsSource = null;
+            ClipboardList.ItemsSource = OfficeClipboard.Items;
+        }
+
+        private void ClipboardPane_Closed(object sender, RoutedEventArgs e) =>
+            SetClipboardPaneVisible(false);
+
+        private void ClipboardClearAll_Click(object sender, RoutedEventArgs e) =>
+            OfficeClipboard.Clear();
+
+        private void ClipboardList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Single click pastes the entry, like Word's Office Clipboard.
+            if (ClipboardList.SelectedItem is OfficeClipboardItem item)
+            {
+                var index = OfficeClipboard.Items.IndexOf(item);
+                ClipboardList.SelectedItem = null;
+                if (index >= 0) PasteClipboardItem(index);
+            }
+        }
+
+        private void ClipboardList_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // Right-click selects the item under the cursor so the context
+            // menu acts on it, not on whatever was previously selected.
+            if (e.OriginalSource is DependencyObject src
+                && ItemsControl.ContainerFromElement(ClipboardList, src) is ListBoxItem item
+                && item.DataContext is OfficeClipboardItem)
+                ClipboardList.SelectedItem = item.DataContext;
+        }
+
+        private void ClipboardItem_Paste_Click(object sender, RoutedEventArgs e)
+        {
+            if (ClipboardList.SelectedItem is OfficeClipboardItem item)
+            {
+                var index = OfficeClipboard.Items.IndexOf(item);
+                if (index >= 0) PasteClipboardItem(index);
+            }
+        }
+
+        private void ClipboardItem_Remove_Click(object sender, RoutedEventArgs e)
+        {
+            if (ClipboardList.SelectedItem is OfficeClipboardItem item)
+                OfficeClipboard.RemoveAt(OfficeClipboard.Items.IndexOf(item));
         }
 
         /// <summary>Selected text for "Save Selection to Quick Part".</summary>
