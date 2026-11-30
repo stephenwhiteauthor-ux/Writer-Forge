@@ -53,6 +53,7 @@ public partial class MainWindow : RibbonWindow
         PopulateClipboardMenu();
         PopulateQuickPartsMenu();
         PopulateMathGallery();
+        InitFontBox();
         OfficeClipboard.Changed += PopulateClipboardMenu;
         UpdateTitle();
         ApplySettings();
@@ -175,15 +176,30 @@ public partial class MainWindow : RibbonWindow
 
     private static void SelectComboItem(ComboBox box, string? value)
     {
+        var matched = false;
         foreach (var item in box.Items)
         {
-            if (item is ComboBoxItem ci)
+            var itemText = item switch
             {
-                ci.IsSelected = string.Equals(
-                    ci.Tag as string ?? ci.Content as string, value,
-                    StringComparison.OrdinalIgnoreCase);
+                string s => s,
+                ComboBoxItem cbi => cbi.Tag as string ?? cbi.Content as string,
+                _ => item?.ToString(),
+            };
+            if (item is ComboBoxItem cb)
+                cb.IsSelected = string.Equals(itemText, value, StringComparison.OrdinalIgnoreCase);
+            else if (item is string)
+            {
+                if (string.Equals(itemText, value, StringComparison.OrdinalIgnoreCase))
+                {
+                    box.SelectedItem = item;
+                    matched = true;
+                }
             }
+            if (string.Equals(itemText, value, StringComparison.OrdinalIgnoreCase)) matched = true;
         }
+        // The font list may be filtered or lack the exact family — still show it.
+        if (!matched && value is not null && box.IsEditable)
+            box.Text = value;
     }
 
     // ---------- Ribbon: Home tab commands ----------
@@ -413,6 +429,12 @@ public partial class MainWindow : RibbonWindow
         dlg.ShowDialog();
     }
 
+    private void FontLauncher_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new FontDialogWindow(Editor, _settings) { Owner = this };
+        dlg.ShowDialog();
+    }
+
     private void ClearFormatting_Click(object sender, RoutedEventArgs e) => Editor.ClearFormatting();
     private void FontColor_Click(object sender, RoutedEventArgs e) => Editor.ShowFontColorMenu(FontColorBtn);
     private void Highlight_Click(object sender, RoutedEventArgs e) => Editor.ShowHighlightMenu(HighlightBtn);
@@ -453,18 +475,88 @@ public partial class MainWindow : RibbonWindow
     }
     private void SelectAll_Click(object sender, RoutedEventArgs e) => Editor.SelectAllText();
 
+    // ---------- Font family box (system fonts + recents + type-to-filter) ----------
+
+    private List<string> _allFonts = new();
+    private bool _rebuildingFonts;
+
+    private void InitFontBox()
+    {
+        _allFonts = Fonts.SystemFontFamilies
+            .Select(f => f.Source)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        RebuildFontItems("");
+        // The editable part of an editable ComboBox is a TextBox named
+        // PART_EditableTextBox once the template is applied.
+        FontBox.Loaded += (_, _) =>
+        {
+            if (FontBox.Template?.FindName("PART_EditableTextBox", FontBox) is TextBox tb)
+                tb.TextChanged += FontFilter_TextChanged;
+        };
+    }
+
+    private void RebuildFontItems(string filter)
+    {
+        IEnumerable<string> items;
+        if (string.IsNullOrWhiteSpace(filter))
+        {
+            var recents = _settings.RecentFonts
+                .Where(f => !string.IsNullOrWhiteSpace(f))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(6)
+                .ToList();
+            items = recents.Concat(_allFonts.Where(f => !recents.Contains(f, StringComparer.OrdinalIgnoreCase)));
+        }
+        else
+        {
+            items = _settings.RecentFonts
+                .Concat(_allFonts)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Where(f => f.Contains(filter, StringComparison.OrdinalIgnoreCase))
+                .Take(50);
+        }
+        _rebuildingFonts = true;
+        try { FontBox.ItemsSource = items.ToList(); }
+        finally { _rebuildingFonts = false; }
+    }
+
+    private void FontFilter_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_syncingRibbon || _rebuildingFonts) return;
+        // Only filter while the dropdown text is being edited, not when the
+        // selection is being synced from the editor state.
+        if (FontBox.IsDropDownOpen || FontBox.IsKeyboardFocusWithin)
+            RebuildFontItems(FontBox.Text ?? "");
+    }
+
+    private void RecordRecentFont(string name)
+    {
+        _settings.RecentFonts.RemoveAll(f => string.Equals(f, name, StringComparison.OrdinalIgnoreCase));
+        _settings.RecentFonts.Insert(0, name);
+        if (_settings.RecentFonts.Count > 6) _settings.RecentFonts.RemoveRange(6, _settings.RecentFonts.Count - 6);
+        _settings.Save();
+    }
+
     private void FontBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_syncingRibbon || Editor is null) return;
-        if (FontBox.SelectedItem is ComboBoxItem { Tag: string name })
+        if (_syncingRibbon || _rebuildingFonts || Editor is null) return;
+        if (FontBox.SelectedItem is string name)
+        {
             Editor.SetFontFamily(name);
+            RecordRecentFont(name);
+        }
     }
 
     private void FontBox_LostFocus(object sender, RoutedEventArgs e)
     {
         if (_syncingRibbon || Editor is null) return;
         if (!string.IsNullOrWhiteSpace(FontBox.Text))
+        {
             Editor.SetFontFamily(FontBox.Text.Trim());
+            RecordRecentFont(FontBox.Text.Trim());
+        }
     }
 
     private void SizeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)

@@ -2441,7 +2441,11 @@ namespace WriterForge.Editor.Controls
 
         private void ToggleDecoration(TextDecorationLocation location)
         {
-            var has = HasDecoration(Document.Selection, location);
+            SetDecoration(location, !HasDecoration(Document.Selection, location));
+        }
+
+        private void SetDecoration(TextDecorationLocation location, bool on)
+        {
             var decorations = new TextDecorationCollection();
 
             if (Document.Selection.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection current)
@@ -2450,7 +2454,7 @@ namespace WriterForge.Editor.Controls
                     if (d.Location != location)
                         decorations.Add(d);
             }
-            if (!has)
+            if (on)
             {
                 var add = location == TextDecorationLocation.Underline ? TextDecorations.Underline : TextDecorations.Strikethrough;
                 foreach (var d in add)
@@ -2478,6 +2482,78 @@ namespace WriterForge.Editor.Controls
         /// <summary>Toggle superscript on the selection.</summary>
         public void ToggleSuperscript() { ToggleBaseline(BaselineAlignment.Superscript, BaselineAlignment.Baseline); SyncToolbar(); MacroRecorder.Record("Superscript"); }
 
+        /// <summary>Set bold explicitly on/off (used by the Font dialog's live apply).</summary>
+        public void SetBold(bool on)
+        {
+            var weight = on ? FontWeights.Bold : FontWeights.Normal;
+            ApplyProperty(TextElement.FontWeightProperty, weight);
+            if (Document.Selection.IsEmpty) Document.FontWeight = weight;
+            SyncToolbar();
+            MacroRecorder.Record("Bold");
+        }
+
+        /// <summary>Set italic explicitly on/off.</summary>
+        public void SetItalic(bool on)
+        {
+            var style = on ? FontStyles.Italic : FontStyles.Normal;
+            ApplyProperty(TextElement.FontStyleProperty, style);
+            if (Document.Selection.IsEmpty) Document.FontStyle = style;
+            SyncToolbar();
+            MacroRecorder.Record("Italic");
+        }
+
+        /// <summary>Set strikethrough explicitly on/off.</summary>
+        public void SetStrikethrough(bool on)
+        {
+            SetDecoration(TextDecorationLocation.Strikethrough, on);
+            SyncToolbar();
+            MacroRecorder.Record("Strike");
+        }
+
+        /// <summary>Set baseline alignment explicitly (Baseline/Subscript/Superscript).</summary>
+        public void SetBaselineAlignment(BaselineAlignment alignment)
+        {
+            ApplyProperty(Inline.BaselineAlignmentProperty, alignment);
+            SyncToolbar();
+            MacroRecorder.Record("Baseline", alignment.ToString());
+        }
+
+        /// <summary>Set small caps on/off via the OpenType capitals feature.</summary>
+        public void SetSmallCaps(bool on)
+        {
+            ApplyProperty(Typography.CapitalsProperty,
+                on ? FontCapitals.AllSmallCaps : FontCapitals.Normal);
+            SyncToolbar();
+            MacroRecorder.Record("SmallCaps");
+        }
+
+        /// <summary>
+        /// Set an OpenType feature on the selection (Font dialog → Advanced tab).
+        /// Keys: Ligatures, Contextual, SlashedZero, Historical, Fractions.
+        /// </summary>
+        public void SetTypographyFeature(string key, bool on)
+        {
+            if (key == "Fractions")
+            {
+                ApplyProperty(Typography.FractionProperty,
+                    on ? FontFraction.Slashed : FontFraction.Normal);
+            }
+            else
+            {
+                var prop = key switch
+                {
+                    "Ligatures" => Typography.StandardLigaturesProperty,
+                    "Contextual" => Typography.ContextualAlternatesProperty,
+                    "SlashedZero" => Typography.SlashedZeroProperty,
+                    "Historical" => Typography.HistoricalFormsProperty,
+                    _ => null,
+                };
+                if (prop is null) return;
+                ApplyProperty(prop, on);
+            }
+            SyncToolbar();
+        }
+
         /// <summary>Set paragraph alignment on the selection.</summary>
         public void SetAlignment(TextAlignment align)
         {
@@ -2488,13 +2564,13 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Colour ----------
 
-        private static readonly (string Name, string Hex)[] FontColorPalette =
+        public static readonly (string Name, string Hex)[] FontColorPalette =
         {
             ("Dark Red", "#C00000"), ("Dark Green", "#00703C"), ("Dark Blue", "#1F4E9C"),
             ("Purple", "#5B2C8A"), ("Orange", "#C55A11"), ("Gray", "#595959"), ("Black", "#000000"),
         };
 
-        private static readonly (string Name, string Hex)[] HighlightPalette =
+        public static readonly (string Name, string Hex)[] HighlightPalette =
         {
             ("Yellow", "#FFF2A8"), ("Light Green", "#C6EFCE"), ("Light Blue", "#DDEBF7"),
             ("Pink", "#FCE4EC"), ("Orange", "#FBE5D6"), ("Gray", "#D9D9D9"),
@@ -4230,6 +4306,11 @@ namespace WriterForge.Editor.Controls
             if (settings.DefaultAccentColor is not null) Metadata.AccentColor = settings.DefaultAccentColor;
             if (settings.DefaultStyleSet is not null) Metadata.StyleSet = settings.DefaultStyleSet;
             if (settings.DefaultSpacing is not null) Metadata.ParagraphSpacing = settings.DefaultSpacing;
+            if (settings.DefaultFontSize is { } dfs)
+            {
+                Metadata.DefaultFontSize = dfs;
+                Document.FontSize = dfs;
+            }
             RefreshThemeStyles(markDirty: false);
             ThemeService.ApplySpacing(Document.Document, Metadata);
         }
@@ -4871,7 +4952,7 @@ namespace WriterForge.Editor.Controls
         }
 
         private static readonly double[] FontSizePresets =
-            { 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72 };
+            { 8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72 };
 
         /// <summary>Step the selection's font size up or down the standard preset list.</summary>
         public void AdjustFontSize(bool increase)
@@ -6665,6 +6746,93 @@ namespace WriterForge.Editor.Controls
             f.MirrorIndents = EditorTags.GetMirrorIndents(p);
             f.ContextualSpacing = EditorTags.GetContextualSpacing(p);
             return f;
+        }
+
+        /// <summary>Character-format state read by the Font dialog on open.</summary>
+        public sealed class FontState
+        {
+            public string? Family { get; set; }
+            public double Size { get; set; }              // WPF font-size units (same as ribbon)
+            public bool Bold { get; set; }
+            public bool Italic { get; set; }
+            public bool Underline { get; set; }
+            public bool Strikethrough { get; set; }
+            public bool Subscript { get; set; }
+            public bool Superscript { get; set; }
+            public bool SmallCaps { get; set; }
+            public string? ColorHex { get; set; }         // "#RRGGBB"; null = automatic/theme
+            public string? UnderlineStyleKey { get; set; } // Single/Thick/Dotted/…; null = none
+            public bool Ligatures { get; set; }
+            public bool Contextual { get; set; }
+            public bool SlashedZero { get; set; }
+            public bool Historical { get; set; }
+            public bool Fractions { get; set; }
+        }
+
+        /// <summary>Read the current character format of the selection (for dialog init).</summary>
+        public FontState GetFontState()
+        {
+            var sel = Document.Selection;
+            var s = new FontState();
+
+            if (GetValue(sel, TextElement.FontFamilyProperty) is FontFamily fam)
+                s.Family = fam.Source;
+            if (GetValue(sel, TextElement.FontSizeProperty) is double size)
+                s.Size = size;
+            if (GetValue(sel, TextElement.FontWeightProperty) is FontWeight w)
+                s.Bold = w.ToOpenTypeWeight() >= FontWeights.Bold.ToOpenTypeWeight();
+            if (GetValue(sel, TextElement.FontStyleProperty) is FontStyle st)
+                s.Italic = st == FontStyles.Italic || st == FontStyles.Oblique;
+            if (GetValue(sel, Inline.BaselineAlignmentProperty) is BaselineAlignment bl)
+            {
+                s.Subscript = bl == BaselineAlignment.Subscript;
+                s.Superscript = bl == BaselineAlignment.Superscript;
+            }
+            if (GetValue(sel, Typography.CapitalsProperty) is FontCapitals caps)
+                s.SmallCaps = caps is FontCapitals.AllSmallCaps or FontCapitals.SmallCaps;
+            if (GetValue(sel, TextElement.ForegroundProperty) is SolidColorBrush fg)
+            {
+                var c = fg.Color;
+                s.ColorHex = $"#{c.R:X2}{c.G:X2}{c.B:X2}";
+            }
+
+            s.Underline = HasDecoration(sel, TextDecorationLocation.Underline);
+            s.Strikethrough = HasDecoration(sel, TextDecorationLocation.Strikethrough);
+            if (s.Underline && sel.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection decs)
+            {
+                foreach (var d in decs)
+                {
+                    if (d.Location != TextDecorationLocation.Underline || d.Pen is not { } pen) continue;
+                    var dash = pen.DashStyle;
+                    s.UnderlineStyleKey =
+                        pen.Thickness > 1.5 ? "Thick" :
+                        dash.Equals(DashStyles.Dot) ? "Dotted" :
+                        dash.Equals(DashStyles.Dash) ? "Dashed" :
+                        dash.Equals(DashStyles.DashDot) ? "DashDot" :
+                        dash.Equals(DashStyles.DashDotDot) ? "DashDotDot" : "Single";
+                    break;
+                }
+            }
+            s.Ligatures = GetValue(sel, Typography.StandardLigaturesProperty) is true;
+            s.Contextual = GetValue(sel, Typography.ContextualAlternatesProperty) is true;
+            s.SlashedZero = GetValue(sel, Typography.SlashedZeroProperty) is true;
+            s.Historical = GetValue(sel, Typography.HistoricalFormsProperty) is true;
+            s.Fractions = GetValue(sel, Typography.FractionProperty) is FontFraction.Slashed;
+            return s;
+        }
+
+        /// <summary>
+        /// Word's "Set as Default" for fonts: store the family/size as the
+        /// defaults for new documents (AppSettings + template body font).
+        /// </summary>
+        public void SaveFontDefaults(AppSettings settings, string family, double size)
+        {
+            Metadata.BodyFont = family;
+            Metadata.DefaultFontSize = size;
+            settings.DefaultBodyFont = family;
+            settings.DefaultFontSize = size;
+            settings.Save();
+            RefreshThemeStyles(markDirty: false);
         }
 
         /// <summary>Apply a full paragraph format to all selected paragraphs.</summary>

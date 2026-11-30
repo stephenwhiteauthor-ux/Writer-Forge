@@ -19,6 +19,7 @@ namespace WriterForge.Editor.Services
         public string? DefaultThemeName { get; set; }
         public string? DefaultHeadingFont { get; set; }
         public string? DefaultBodyFont { get; set; }
+        public double? DefaultFontSize { get; set; }
         public string? DefaultAccentColor { get; set; }
         public string? DefaultStyleSet { get; set; }
         public string? DefaultSpacing { get; set; }
@@ -51,6 +52,9 @@ namespace WriterForge.Editor.Services
         public string DefaultAuthor { get; set; } = "";
         /// <summary>Developer > Legacy Tools: shaded form fields.</summary>
         public bool FormFieldShading { get; set; }
+
+        /// <summary>Most recently applied font families, newest first (Font box).</summary>
+        public List<string> RecentFonts { get; set; } = new();
 
         private static string SettingsDirectory =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "WriterForge");
