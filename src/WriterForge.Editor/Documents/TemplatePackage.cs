@@ -15,6 +15,8 @@ namespace WriterForge.Editor.Documents
         public string Key { get; set; } = "";
         /// <summary>Display name shown in the style gallery.</summary>
         public string Name { get; set; } = "";
+        /// <summary>"Paragraph" (default) or "Character" — what the style applies to.</summary>
+        public string? StyleType { get; set; }
         public string? FontFamily { get; set; }
         public double? FontSize { get; set; }
         /// <summary>Tri-state: null = inherit from the based-on style.</summary>

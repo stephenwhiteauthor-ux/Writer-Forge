@@ -42,6 +42,9 @@ namespace WriterForge.Editor.Windows
             PopulateFamilies();
             PopulateStyleBoxes();
             LoadFields();
+            // Style type is chosen at creation; locked on Modify like Word.
+            TypeBox.IsEnabled = key is null;
+            ApplyTypeState();
             HookEditable(FamilyBox);
             HookText(SizeBox); HookText(SpaceBeforeBox); HookText(SpaceAfterBox);
             HookText(IndentBox); HookText(NameBox);
@@ -72,7 +75,8 @@ namespace WriterForge.Editor.Windows
             {
                 if (s.Key == _key) continue;   // can't base a style on itself
                 BasedOnBox.Items.Add(new ComboBoxItem { Content = s.Name, Tag = s.Key });
-                FollowingBox.Items.Add(new ComboBoxItem { Content = s.Name, Tag = s.Key });
+                if (s.Type == "Paragraph")
+                    FollowingBox.Items.Add(new ComboBoxItem { Content = s.Name, Tag = s.Key });
             }
         }
 
@@ -124,6 +128,7 @@ namespace WriterForge.Editor.Windows
                 // Show the effective next style (defaults like Heading→Normal
                 // included); "" records select the same-style placeholder.
                 SelectByTag(FollowingBox, eff?.FollowingStyle is { Length: > 0 } nf ? nf : "");
+                SelectByTag(TypeBox, _draft.StyleType ?? "Paragraph");
 
                 FamilyBox.Text = eff?.FontFamily ?? "";
                 SizeBox.Text = eff?.FontSize?.ToString("0.#", CultureInfo.InvariantCulture) ?? "";
@@ -234,6 +239,8 @@ namespace WriterForge.Editor.Windows
                 _draft.BasedOn = (BasedOnBox.SelectedItem as ComboBoxItem)?.Tag as string;
             if (_dirty.Contains("following"))
                 _draft.FollowingStyle = (FollowingBox.SelectedItem as ComboBoxItem)?.Tag as string;
+            if (_dirty.Contains("type"))
+                _draft.StyleType = (TypeBox.SelectedItem as ComboBoxItem)?.Tag as string;
             if (_dirty.Contains("color"))
                 _draft.Color = _pickedColorHex;
         }
@@ -323,6 +330,34 @@ namespace WriterForge.Editor.Windows
         {
             if (_loading) return;
             _dirty.Add("following");
+        }
+
+        private bool IsCharacterDraft =>
+            (TypeBox.SelectedItem as ComboBoxItem)?.Tag as string == "Character";
+
+        private void TypeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+            _dirty.Add("type");
+            ApplyTypeState();
+            UpdatePreview();
+        }
+
+        /// <summary>
+        /// Character styles only carry character formatting — disable the
+        /// paragraph-level controls and Format-menu sections for them.
+        /// </summary>
+        private void ApplyTypeState()
+        {
+            var para = !IsCharacterDraft;
+            AlignBox.IsEnabled = LineSpacingBox.IsEnabled = para;
+            SpaceBeforeBox.IsEnabled = SpaceAfterBox.IsEnabled = IndentBox.IsEnabled = para;
+            FollowingBox.IsEnabled = para;
+            FormatParagraphItem.IsEnabled = para;
+            FormatTabsItem.IsEnabled = para;
+            FormatBorderItem.IsEnabled = para;
+            FormatLanguageItem.IsEnabled = para;
+            FormatNumberingItem.IsEnabled = para;
         }
 
         // ---------- buttons ----------

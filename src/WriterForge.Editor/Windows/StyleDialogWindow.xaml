@@ -21,7 +21,11 @@
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
                 <TextBlock Text="Style type:" Width="110" VerticalAlignment="Center"/>
-                <TextBlock Text="Paragraph" VerticalAlignment="Center"/>
+                <ComboBox x:Name="TypeBox" Width="140" HorizontalAlignment="Left"
+                          SelectionChanged="TypeBox_SelectionChanged">
+                    <ComboBoxItem Content="Paragraph" Tag="Paragraph"/>
+                    <ComboBoxItem Content="Character" Tag="Character"/>
+                </ComboBox>
             </DockPanel>
             <DockPanel Margin="0,0,0,8">
                 <TextBlock Text="Based on:" Width="110" VerticalAlignment="Center"/>
@@ -110,11 +114,11 @@
                 <Button.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="Font…" Click="FormatFont_Click"/>
-                        <MenuItem Header="Paragraph…" Click="FormatParagraph_Click"/>
-                        <MenuItem Header="Tabs…" Click="FormatTabs_Click"/>
-                        <MenuItem Header="Border…" Click="FormatBorder_Click"/>
-                        <MenuItem Header="Language…" Click="FormatLanguage_Click"/>
-                        <MenuItem Header="Numbering…" Click="FormatNumbering_Click"/>
+                        <MenuItem x:Name="FormatParagraphItem" Header="Paragraph…" Click="FormatParagraph_Click"/>
+                        <MenuItem x:Name="FormatTabsItem" Header="Tabs…" Click="FormatTabs_Click"/>
+                        <MenuItem x:Name="FormatBorderItem" Header="Border…" Click="FormatBorder_Click"/>
+                        <MenuItem x:Name="FormatLanguageItem" Header="Language…" Click="FormatLanguage_Click"/>
+                        <MenuItem x:Name="FormatNumberingItem" Header="Numbering…" Click="FormatNumbering_Click"/>
                         <MenuItem Header="Shortcut Key…" Click="FormatShortcut_Click"/>
                         <Separator/>
                         <MenuItem Header="Text Effects…" Click="FormatEffects_Click"/>

@@ -26,6 +26,24 @@ namespace WriterForge.Editor.Services
         public static string? GetStyleKey(DependencyObject element) =>
             element.GetValue(StyleKeyProperty) as string;
 
+        /// <summary>
+        /// Attached property recording which character style a run uses
+        /// ("Custom7", ...). Set when a character style is applied to a
+        /// selection; read by the styles pane/inspector and docx export.
+        /// </summary>
+        public static readonly DependencyProperty CharacterStyleKeyProperty =
+            DependencyProperty.RegisterAttached(
+                "CharacterStyleKey",
+                typeof(string),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.Inherits));
+
+        public static void SetCharacterStyleKey(DependencyObject element, string? value) =>
+            element.SetValue(CharacterStyleKeyProperty, value);
+
+        public static string? GetCharacterStyleKey(DependencyObject element) =>
+            element.GetValue(CharacterStyleKeyProperty) as string;
+
         /// <summary>Attached property linking a footnote marker run or note paragraph to a footnote id.</summary>
         public static readonly DependencyProperty FootnoteIdProperty =
             DependencyProperty.RegisterAttached(

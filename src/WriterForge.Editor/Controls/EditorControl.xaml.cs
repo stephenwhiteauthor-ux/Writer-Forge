@@ -253,7 +253,8 @@ namespace WriterForge.Editor.Controls
 
         private static TemplateStyleRecord CloneStyleRecord(TemplateStyleRecord r) => new()
         {
-            Key = r.Key, Name = r.Name, FontFamily = r.FontFamily, FontSize = r.FontSize,
+            Key = r.Key, Name = r.Name, StyleType = r.StyleType,
+            FontFamily = r.FontFamily, FontSize = r.FontSize,
             Bold = r.Bold, Italic = r.Italic, Alignment = r.Alignment, Color = r.Color,
             BasedOn = r.BasedOn, FollowingStyle = r.FollowingStyle, Hidden = r.Hidden,
             Underline = r.Underline, Strikethrough = r.Strikethrough, Baseline = r.Baseline,
@@ -2422,8 +2423,62 @@ namespace WriterForge.Editor.Controls
         /// <summary>Apply a named paragraph style (key from <see cref="GetParagraphStyles"/>).</summary>
         public void SetStyle(string key)
         {
-            ApplyParagraphStyle(key);
+            if (IsCharacterStyle(key)) ApplyCharacterStyle(key);
+            else ApplyParagraphStyle(key);
             MacroRecorder.Record("Style", key);
+        }
+
+        /// <summary>True when the style's explicit record marks it as a character style.</summary>
+        private bool IsCharacterStyle(string key) =>
+            FindExplicitStyleRecord(key)?.StyleType == "Character";
+
+        /// <summary>Keys of all character styles (custom + template definitions).</summary>
+        private IEnumerable<string> GetCharacterStyleKeys()
+        {
+            var defs = Metadata.StyleDefinitions?
+                .Where(d => d.StyleType == "Character" && d.Key.Length > 0)
+                .Select(d => d.Key) ?? Enumerable.Empty<string>();
+            return defs.Concat(_customStyles
+                .Where(r => r.StyleType == "Character")
+                .Select(r => r.Key))
+                .Distinct();
+        }
+
+        /// <summary>
+        /// Apply a character style to the selection: character-level properties
+        /// only (font, size, weight, style, colour, decorations, baseline), then
+        /// tag the covered runs so the style can be identified later.
+        /// </summary>
+        private void ApplyCharacterStyle(string key)
+        {
+            var rec = EffectiveStyleRecord(key);
+            if (rec is null) return;
+
+            if (rec.FontFamily is { Length: > 0 } ff)
+                ApplyProperty(TextElement.FontFamilyProperty, new FontFamily(ff));
+            if (rec.FontSize is { } fs)
+                ApplyProperty(TextElement.FontSizeProperty, fs);
+            if (rec.Bold is { } b)
+                ApplyProperty(TextElement.FontWeightProperty,
+                    b ? FontWeights.Bold : FontWeights.Normal);
+            if (rec.Italic is { } i)
+                ApplyProperty(TextElement.FontStyleProperty,
+                    i ? FontStyles.Italic : FontStyles.Normal);
+            if (rec.Color is { Length: > 0 } hex &&
+                ThemeService.ParseColor(hex) is { } brush)
+                ApplyProperty(TextElement.ForegroundProperty, brush);
+            if (ThemeService.BuildTextDecorations(rec) is { } decs)
+                ApplyProperty(Inline.TextDecorationsProperty, decs);
+            if (rec.Baseline is { Length: > 0 } bl &&
+                Enum.TryParse<BaselineAlignment>(bl, out var ba))
+                ApplyProperty(Inline.BaselineAlignmentProperty, ba);
+
+            // Tag the covered runs; on a collapsed caret the tag sits on the
+            // editor so inherited runs pick it up as they are typed.
+            ActiveSelection.ApplyPropertyValue(EditorTags.CharacterStyleKeyProperty, key);
+            if (ActiveSelection.IsEmpty)
+                ActiveEditor.SetValue(EditorTags.CharacterStyleKeyProperty, key);
+            SyncToolbar();
         }
 
         private void ApplyParagraphStyle(string key)
@@ -4043,7 +4098,9 @@ namespace WriterForge.Editor.Controls
         {
             if (Keyboard.Modifiers == ModifierKeys.None) return false;
             var chord = ChordOf(e.Key, Keyboard.Modifiers);
-            foreach (var (_, key) in GetParagraphStyles())
+            var candidates = GetParagraphStyles().Select(s => s.Key)
+                .Concat(GetCharacterStyleKeys());
+            foreach (var key in candidates)
             {
                 if (EffectiveStyleRecord(key)?.Shortcut == chord)
                 {
@@ -7870,11 +7927,13 @@ namespace WriterForge.Editor.Controls
             });
             var defCustoms = defs?
                 .Where(d => !string.IsNullOrEmpty(d.Key) && !string.IsNullOrEmpty(d.Name)
+                            && d.StyleType != "Character"
                             && !BuiltInStyles.Any(b => b.Key == d.Key))
                 .Select(d => (d.Name, d.Key))
                 ?? Enumerable.Empty<(string Name, string Key)>();
             return builtIns.Concat(defCustoms)
-                .Concat(_customStyles.Select(r => (r.Name, r.Key))).ToList();
+                .Concat(_customStyles.Where(r => r.StyleType != "Character")
+                    .Select(r => (r.Name, r.Key))).ToList();
         }
 
         // ---------- Table of contents & custom styles ----------
@@ -8159,6 +8218,8 @@ namespace WriterForge.Editor.Controls
             public double? SpaceAfter { get; set; }
             public double? IndentLeft { get; set; }
             public bool Hidden { get; set; }
+            /// <summary>"Paragraph" or "Character".</summary>
+            public string Type { get; set; } = "Paragraph";
         }
 
         /// <summary>All selectable styles with their effective formatting.</summary>
@@ -8193,6 +8254,35 @@ namespace WriterForge.Editor.Controls
                     SpaceAfter = rec?.MarginBottom,
                     IndentLeft = rec?.MarginLeft,
                     Hidden = rec?.Hidden == true,
+                    Type = "Paragraph",
+                });
+            }
+
+            // Character styles: usage is counted on tagged runs.
+            var charUsage = BlockTree.AllParagraphs(Document.Document)
+                .SelectMany(p => DocumentTextMap.EnumerateRuns(p.Inlines))
+                .Select(r => EditorTags.GetCharacterStyleKey(r))
+                .Where(k => k is not null)
+                .GroupBy(k => k!)
+                .ToDictionary(g => g.Key, g => g.Count());
+            foreach (var key in GetCharacterStyleKeys())
+            {
+                var rec = EffectiveStyleRecord(key);
+                list.Add(new StyleSummary
+                {
+                    Key = key,
+                    Name = rec?.Name ?? StyleDisplayName(key),
+                    IsCustom = true,
+                    IsInGallery = IsStyleInGallery(key),
+                    UsageCount = charUsage.GetValueOrDefault(key),
+                    BasedOnKey = rec?.BasedOn,
+                    FontFamily = rec?.FontFamily,
+                    FontSize = rec?.FontSize,
+                    Bold = rec?.Bold == true,
+                    Italic = rec?.Italic == true,
+                    Color = rec?.Color,
+                    Hidden = rec?.Hidden == true,
+                    Type = "Character",
                 });
             }
             return list;
@@ -8276,17 +8366,29 @@ namespace WriterForge.Editor.Controls
             var isBuiltIn = BuiltInStyles.Any(b => b.Key == key);
             if (removed is null && isBuiltIn) return false;   // untouched built-in
             if (removed is null) return false;
+            var wasCharacter = removed.StyleType == "Character";
 
             var fallback = removed.BasedOn ?? "StyleNormal";
             _customStyles.RemoveAll(c => c.Key == key);
             Metadata.StyleDefinitions?.RemoveAll(d => d.Key == key);
             Resources.Remove(key);
 
-            foreach (var para in BlockTree.AllParagraphs(Document.Document)
-                         .Where(p => EditorTags.GetStyleKey(p) == key))
+            if (wasCharacter)
             {
-                EditorTags.SetStyleKey(para, fallback);
-                if (_builtInStyles.TryGetValue(fallback, out var fs)) para.Style = fs;
+                // Untag runs that used the deleted character style.
+                foreach (var run in BlockTree.AllParagraphs(Document.Document)
+                             .SelectMany(p => DocumentTextMap.EnumerateRuns(p.Inlines)))
+                    if (EditorTags.GetCharacterStyleKey(run) == key)
+                        EditorTags.SetCharacterStyleKey(run, null);
+            }
+            else
+            {
+                foreach (var para in BlockTree.AllParagraphs(Document.Document)
+                             .Where(p => EditorTags.GetStyleKey(p) == key))
+                {
+                    EditorTags.SetStyleKey(para, fallback);
+                    if (_builtInStyles.TryGetValue(fallback, out var fs)) para.Style = fs;
+                }
             }
             RebuildStyles();
             return true;
@@ -8383,6 +8485,16 @@ namespace WriterForge.Editor.Controls
                 rec.Language = lang.IetfLanguageTag;
             rec.Numbering = BlockTree.ParentList(para)?.MarkerStyle.ToString() ?? "None";
 
+            if (IsCharacterStyle(key))
+            {
+                // Character styles carry no paragraph-level formatting.
+                rec.Alignment = null;
+                rec.MarginTop = rec.MarginBottom = rec.MarginLeft = rec.MarginRight = null;
+                rec.TextIndent = null; rec.LineHeight = null; rec.LineHeightRule = null;
+                rec.RuleBelow = null; rec.TabStops = null; rec.Language = null;
+                rec.Numbering = null; rec.FollowingStyle = null;
+            }
+
             UpdateStyleDefinition(rec);
             return true;
         }
@@ -8433,6 +8545,7 @@ namespace WriterForge.Editor.Controls
                 if (_styleFilter == "custom" && !s.IsCustom) continue;
                 if (_styleFilter == "recommended" && s.IsCustom) continue;
                 if (_styleFilter == "inuse" && s.UsageCount == 0) continue;
+                if (_styleFilter == "character" && s.Type != "Character") continue;
                 if (query.Length > 0 &&
                     s.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
@@ -8476,6 +8589,7 @@ namespace WriterForge.Editor.Controls
                           (s.FollowingKey is { Length: > 0 } fk
                               ? $"\nNext style: {StyleDisplayName(fk)}" : "") +
                           $"\nUsed {s.UsageCount}×" +
+                          (s.Type == "Character" ? "\n(Character style)" : "") +
                           (s.IsCustom ? "\n(Custom style)" : "") +
                           (s.Hidden ? "\n(Hidden)" : ""),
             };
@@ -8638,6 +8752,10 @@ namespace WriterForge.Editor.Controls
             var key = EditorTags.GetStyleKey(para);
             var rec = key is not null ? EffectiveStyleRecord(key) : null;
             rows.Add(("Paragraph style", rec?.Name ?? "(none)", "—"));
+            var charKey = ActiveSelection.GetPropertyValue(
+                EditorTags.CharacterStyleKeyProperty) as string;
+            rows.Add(("Character style",
+                charKey is { Length: > 0 } ck ? StyleDisplayName(ck) : "(none)", "—"));
             rows.Add(("Based on", rec?.BasedOn is { } b ? StyleDisplayName(b) : "(default)", "—"));
 
             object? DirectValue(DependencyProperty dp)

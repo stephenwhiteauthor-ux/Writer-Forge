@@ -298,6 +298,7 @@
                                 <ComboBoxItem Content="Recommended" Tag="recommended"/>
                                 <ComboBoxItem Content="In use" Tag="inuse"/>
                                 <ComboBoxItem Content="Custom" Tag="custom"/>
+                                <ComboBoxItem Content="Character" Tag="character"/>
                                 <ComboBoxItem Content="Hidden" Tag="hidden"/>
                             </ComboBox>
                             <ComboBox x:Name="StyleSortBox" FontSize="11" Margin="0,0,0,6"
