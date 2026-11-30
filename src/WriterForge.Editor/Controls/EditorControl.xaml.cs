@@ -9276,6 +9276,9 @@ namespace WriterForge.Editor.Controls
             return keys;
         }
 
+        /// <summary>Style keys currently in effect at the caret/selection.</summary>
+        public IReadOnlySet<string> GetActiveStyleKeys() => ActiveStyleKeys();
+
         /// <summary>Highlight pane items whose style is active at the caret.</summary>
         private void RefreshActiveStyleHighlight()
         {

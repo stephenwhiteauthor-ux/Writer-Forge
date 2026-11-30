@@ -103,8 +103,6 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click" SmallImageSource="pack://application:,,,/assets/icons/undo.png" LargeImageSource="pack://application:,,,/assets/icons/undo.png"/>
-                    <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click" SmallImageSource="pack://application:,,,/assets/icons/redo.png" LargeImageSource="pack://application:,,,/assets/icons/redo.png"/>
                     <local:MenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png">
                         <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
                         <Separator/>
@@ -120,6 +118,8 @@
                         <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click" Icon="pack://application:,,,/assets/icons/format-painter.png"/>
                         <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click" Icon="pack://application:,,,/assets/icons/format-painter-s28-locked-s29.png"/>
                     </local:MenuButton>
+                    <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click" SmallImageSource="pack://application:,,,/assets/icons/undo.png" LargeImageSource="pack://application:,,,/assets/icons/undo.png"/>
+                    <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click" SmallImageSource="pack://application:,,,/assets/icons/redo.png" LargeImageSource="pack://application:,,,/assets/icons/redo.png"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Font" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Font options" local:RibbonGroupLauncher.LauncherClick="FontLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
@@ -208,14 +208,6 @@
                     </ComboBox>
                     <RibbonButton Label="A▲" ToolTip="Increase font size" Click="SizeUp_Click" SmallImageSource="pack://application:,,,/assets/icons/a-bigup.png" LargeImageSource="pack://application:,,,/assets/icons/a-bigup.png"/>
                     <RibbonButton Label="A▼" ToolTip="Decrease font size" Click="SizeDown_Click" SmallImageSource="pack://application:,,,/assets/icons/a-bigdown.png" LargeImageSource="pack://application:,,,/assets/icons/a-bigdown.png"/>
-                    <local:MenuButton Label="Aa" ToolTip="Change case" SmallImageSource="pack://application:,,,/assets/icons/aa.png" LargeImageSource="pack://application:,,,/assets/icons/aa.png">
-                        <MenuItem Header="Sentence case." Click="Case_Click" Tag="Sentence" Icon="pack://application:,,,/assets/icons/sentence-case-s2e.png"/>
-                        <MenuItem Header="lowercase" Click="Case_Click" Tag="Lower" Icon="pack://application:,,,/assets/icons/lowercase.png"/>
-                        <MenuItem Header="UPPERCASE" Click="Case_Click" Tag="Upper" Icon="pack://application:,,,/assets/icons/uppercase.png"/>
-                        <MenuItem Header="Capitalize Each Word" Click="Case_Click" Tag="Title" Icon="pack://application:,,,/assets/icons/capitalize-each-word.png"/>
-                        <MenuItem Header="tOGGLE cASE" Click="Case_Click" Tag="Toggle" Icon="pack://application:,,,/assets/icons/toggle-case.png"/>
-                    </local:MenuButton>
-                    <RibbonButton Label="A✕" ToolTip="Clear all formatting" Click="ClearFormatting_Click" SmallImageSource="pack://application:,,,/assets/icons/a-s2715.png" LargeImageSource="pack://application:,,,/assets/icons/a-s2715.png"/>
                     <RibbonToggleButton x:Name="BoldToggle" Label="B" ToolTip="Bold (Ctrl+B)" FontWeight="Bold" Click="Bold_Click" SmallImageSource="pack://application:,,,/assets/icons/b.png" LargeImageSource="pack://application:,,,/assets/icons/b.png"/>
                     <RibbonToggleButton x:Name="ItalicToggle" Label="I" ToolTip="Italic (Ctrl+I)" FontStyle="Italic" Click="Italic_Click" SmallImageSource="pack://application:,,,/assets/icons/i.png" LargeImageSource="pack://application:,,,/assets/icons/i.png"/>
                     <RibbonToggleButton x:Name="UnderlineToggle" Label="U" ToolTip="Underline (Ctrl+U)" Click="Underline_Click" SmallImageSource="pack://application:,,,/assets/icons/u.png" LargeImageSource="pack://application:,,,/assets/icons/u.png"/>
@@ -247,6 +239,14 @@
                     </local:MenuButton>
                     <RibbonButton x:Name="HighlightBtn" Label="ab" ToolTip="Highlight colour" Click="Highlight_Click" SmallImageSource="pack://application:,,,/assets/icons/ab.png" LargeImageSource="pack://application:,,,/assets/icons/ab.png"/>
                     <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click" SmallImageSource="pack://application:,,,/assets/icons/a.png" LargeImageSource="pack://application:,,,/assets/icons/a.png"/>
+                    <local:MenuButton Label="Aa" ToolTip="Change case" SmallImageSource="pack://application:,,,/assets/icons/aa.png" LargeImageSource="pack://application:,,,/assets/icons/aa.png">
+                        <MenuItem Header="Sentence case." Click="Case_Click" Tag="Sentence" Icon="pack://application:,,,/assets/icons/sentence-case-s2e.png"/>
+                        <MenuItem Header="lowercase" Click="Case_Click" Tag="Lower" Icon="pack://application:,,,/assets/icons/lowercase.png"/>
+                        <MenuItem Header="UPPERCASE" Click="Case_Click" Tag="Upper" Icon="pack://application:,,,/assets/icons/uppercase.png"/>
+                        <MenuItem Header="Capitalize Each Word" Click="Case_Click" Tag="Title" Icon="pack://application:,,,/assets/icons/capitalize-each-word.png"/>
+                        <MenuItem Header="tOGGLE cASE" Click="Case_Click" Tag="Toggle" Icon="pack://application:,,,/assets/icons/toggle-case.png"/>
+                    </local:MenuButton>
+                    <RibbonButton Label="A✕" ToolTip="Clear all formatting" Click="ClearFormatting_Click" SmallImageSource="pack://application:,,,/assets/icons/a-s2715.png" LargeImageSource="pack://application:,,,/assets/icons/a-s2715.png"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Paragraph" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Paragraph options" local:RibbonGroupLauncher.LauncherClick="ParagraphLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
@@ -325,16 +325,12 @@
                         <MenuItem Header="Increase Level" ToolTip="Indent list item (Tab)" Click="ListLevelUp_Click" Icon="pack://application:,,,/assets/icons/increase-level.png"/>
                         <MenuItem Header="Decrease Level" ToolTip="Outdent list item (Shift+Tab)" Click="ListLevelDown_Click" Icon="pack://application:,,,/assets/icons/decrease-level.png"/>
                     </local:MenuButton>
-                    <RibbonButton Label="←|" ToolTip="Decrease indent" Click="IndentLeft_Click" SmallImageSource="pack://application:,,,/assets/icons/larr-s7c.png" LargeImageSource="pack://application:,,,/assets/icons/larr-s7c.png"/>
-                    <RibbonButton Label="→|" ToolTip="Increase indent" Click="IndentRight_Click" SmallImageSource="pack://application:,,,/assets/icons/rarr-s7c.png" LargeImageSource="pack://application:,,,/assets/icons/rarr-s7c.png"/>
-                    <local:MenuButton Label="Sort" ToolTip="Sort paragraphs" SmallImageSource="pack://application:,,,/assets/icons/sort.png" LargeImageSource="pack://application:,,,/assets/icons/sort.png">
-                        <MenuItem Header="A → Z" Click="SortAsc_Click" Icon="pack://application:,,,/assets/icons/a-rarr-z.png"/>
-                        <MenuItem Header="Z → A" Click="SortDesc_Click" Icon="pack://application:,,,/assets/icons/z-rarr-a.png"/>
-                    </local:MenuButton>
                     <RibbonToggleButton x:Name="AlignLeftToggle" Label="Left" ToolTip="Align left" Click="AlignLeft_Click" SmallImageSource="pack://application:,,,/assets/icons/left.png" LargeImageSource="pack://application:,,,/assets/icons/left.png"/>
                     <RibbonToggleButton x:Name="AlignCenterToggle" Label="Centre" ToolTip="Align centre" Click="AlignCenter_Click" SmallImageSource="pack://application:,,,/assets/icons/centre.png" LargeImageSource="pack://application:,,,/assets/icons/centre.png"/>
                     <RibbonToggleButton x:Name="AlignRightToggle" Label="Right" ToolTip="Align right" Click="AlignRight_Click" SmallImageSource="pack://application:,,,/assets/icons/right.png" LargeImageSource="pack://application:,,,/assets/icons/right.png"/>
                     <RibbonToggleButton x:Name="AlignJustifyToggle" Label="Justify" ToolTip="Justify" Click="AlignJustify_Click" SmallImageSource="pack://application:,,,/assets/icons/justify.png" LargeImageSource="pack://application:,,,/assets/icons/justify.png"/>
+                    <RibbonButton Label="←|" ToolTip="Decrease indent" Click="IndentLeft_Click" SmallImageSource="pack://application:,,,/assets/icons/larr-s7c.png" LargeImageSource="pack://application:,,,/assets/icons/larr-s7c.png"/>
+                    <RibbonButton Label="→|" ToolTip="Increase indent" Click="IndentRight_Click" SmallImageSource="pack://application:,,,/assets/icons/rarr-s7c.png" LargeImageSource="pack://application:,,,/assets/icons/rarr-s7c.png"/>
                     <ComboBox x:Name="SpacingBox" ToolTip="Line spacing" Width="80" SelectionChanged="SpacingBox_SelectionChanged">
                         <ComboBoxItem Content="1.0" Tag="1" IsSelected="True"/>
                         <ComboBoxItem Content="1.15" Tag="1.15"/>
@@ -343,6 +339,10 @@
                         <ComboBoxItem Content="2.5" Tag="2.5"/>
                         <ComboBoxItem Content="3.0" Tag="3"/>
                     </ComboBox>
+                    <local:MenuButton Label="Sort" ToolTip="Sort paragraphs" SmallImageSource="pack://application:,,,/assets/icons/sort.png" LargeImageSource="pack://application:,,,/assets/icons/sort.png">
+                        <MenuItem Header="A → Z" Click="SortAsc_Click" Icon="pack://application:,,,/assets/icons/a-rarr-z.png"/>
+                        <MenuItem Header="Z → A" Click="SortDesc_Click" Icon="pack://application:,,,/assets/icons/z-rarr-a.png"/>
+                    </local:MenuButton>
                     <local:MenuButton Label="Borders" ToolTip="Paragraph borders" SmallImageSource="pack://application:,,,/assets/icons/borders.png" LargeImageSource="pack://application:,,,/assets/icons/borders.png">
                         <MenuItem Header="Bottom border" Click="BorderPreset_Click" Tag="bottom" Icon="pack://application:,,,/assets/icons/bottom-border.png"/>
                         <MenuItem Header="Top border" Click="BorderPreset_Click" Tag="top" Icon="pack://application:,,,/assets/icons/top-border.png"/>
@@ -368,7 +368,8 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:MenuButton Label="Styles" ToolTip="Quick styles" SmallImageSource="pack://application:,,,/assets/icons/styles.png" LargeImageSource="pack://application:,,,/assets/icons/styles.png">
+                    <local:StyleGalleryStrip x:Name="StyleStrip"/>
+                    <local:MenuButton Label="Gallery" ToolTip="Full style gallery" SmallImageSource="pack://application:,,,/assets/icons/styles.png" LargeImageSource="pack://application:,,,/assets/icons/styles.png">
                         <RibbonGallery x:Name="StyleGallery" SelectionChanged="StyleGallery_SelectionChanged">
                         <RibbonGalleryCategory x:Name="StyleGalleryCat" Header="Quick Styles"/>
                         </RibbonGallery>
@@ -394,30 +395,15 @@
                     <local:MenuButton Label="Find" ToolTip="Find" SmallImageSource="pack://application:,,,/assets/icons/find.png" LargeImageSource="pack://application:,,,/assets/icons/find.png">
                         <MenuItem Header="Find..." Command="{x:Static local:MainWindow.FindCommand}" Icon="pack://application:,,,/assets/icons/find-s2e-s2e-s2e.png"/>
                         <MenuItem Header="Advanced Find..." Click="AdvancedFind_Click"/>
-                        <MenuItem Header="Replace..." Command="{x:Static local:MainWindow.ReplaceCommand}" Icon="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png"/>
                         <Separator/>
                         <MenuItem Header="Go To..." Click="GoTo_Click"/>
                     </local:MenuButton>
+                    <RibbonButton Label="Replace" ToolTip="Find and replace (Ctrl+H)" Command="{x:Static local:MainWindow.ReplaceCommand}" SmallImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png" LargeImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png"/>
                     <local:MenuButton Label="Select" ToolTip="Select" SmallImageSource="pack://application:,,,/assets/icons/select.png" LargeImageSource="pack://application:,,,/assets/icons/select.png">
                         <MenuItem Header="Select All" ToolTip="Ctrl+A" Click="SelectAll_Click" Icon="pack://application:,,,/assets/icons/select-all.png"/>
                         <Separator/>
                         <MenuItem Header="Selection Pane..." Click="SelectionPane_Click"/>
                     </local:MenuButton>
-                </RibbonGroup>
-
-                <RibbonGroup Header="Editor">    <RibbonGroup.GroupSizeDefinitions>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition IsCollapsed="True"/>
-    </RibbonGroup.GroupSizeDefinitions>
-
                     <RibbonButton Label="Editor" ToolTip="Writing analysis and suggestions" Click="Analysis_Click" SmallImageSource="pack://application:,,,/assets/icons/editor.png" LargeImageSource="pack://application:,,,/assets/icons/editor.png"/>
                 </RibbonGroup>
             </RibbonTab>

@@ -41,6 +41,11 @@ public partial class MainWindow : RibbonWindow
         Editor.ToolbarStateChanged += (_, s) => ApplyEditorState(s);
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.GalleryStylesChanged += (_, _) => PopulateStyleBox();
+        StyleStrip.StylePicked += key => Editor.SetStyle(key);
+        StyleStrip.ModifyRequested += key => Editor.ModifyStyle(key);
+        StyleStrip.ExpandRequested += () => Editor.ToggleStylesPane();
+        Editor.CaretParagraphChanged += (_, _) =>
+            StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
@@ -150,6 +155,8 @@ public partial class MainWindow : RibbonWindow
                 item.ContextMenu = BuildStyleContextMenu(s.Key);
                 StyleGalleryCat.Items.Add(item);
             }
+            StyleStrip.SetStyles(Editor.GetStyleSummaries());
+            StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
         }
         finally
         {
