@@ -103,23 +103,32 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:MenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png">
-                        <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
-                        <Separator/>
-                        <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/keep-source-formatting.png"/>
-                        <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/merge-formatting.png"/>
-                        <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/keep-text-only.png"/>
-                        <Separator/>
-                        <MenuItem x:Name="ClipboardRecentMenu" Header="Office Clipboard" ToolTip="Recently copied items" Icon="pack://application:,,,/assets/icons/office-clipboard.png"/>
-                    </local:MenuButton>
-                    <RibbonButton Label="Cut" ToolTip="Cut (Ctrl+X)" Command="Cut" SmallImageSource="pack://application:,,,/assets/icons/cut.png" LargeImageSource="pack://application:,,,/assets/icons/cut.png"/>
-                    <RibbonButton Label="Copy" ToolTip="Copy (Ctrl+C)" Command="Copy" SmallImageSource="pack://application:,,,/assets/icons/copy.png" LargeImageSource="pack://application:,,,/assets/icons/copy.png"/>
-                    <local:MenuButton Label="Format Painter" ToolTip="Copy formatting to another selection" SmallImageSource="pack://application:,,,/assets/icons/format-painter.png" LargeImageSource="pack://application:,,,/assets/icons/format-painter.png">
-                        <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click" Icon="pack://application:,,,/assets/icons/format-painter.png"/>
-                        <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click" Icon="pack://application:,,,/assets/icons/format-painter-s28-locked-s29.png"/>
-                    </local:MenuButton>
-                    <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click" SmallImageSource="pack://application:,,,/assets/icons/undo.png" LargeImageSource="pack://application:,,,/assets/icons/undo.png"/>
-                    <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click" SmallImageSource="pack://application:,,,/assets/icons/redo.png" LargeImageSource="pack://application:,,,/assets/icons/redo.png"/>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <local:MenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png" Height="46" FontSize="12">
+                            <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
+                            <Separator/>
+                            <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/keep-source-formatting.png"/>
+                            <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/merge-formatting.png"/>
+                            <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/keep-text-only.png"/>
+                            <Separator/>
+                            <MenuItem x:Name="ClipboardRecentMenu" Header="Office Clipboard" ToolTip="Recently copied items" Icon="pack://application:,,,/assets/icons/office-clipboard.png"/>
+                        </local:MenuButton>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
+                            <RibbonButton Label="Cut" ToolTip="Cut (Ctrl+X)" Command="Cut" SmallImageSource="pack://application:,,,/assets/icons/cut.png"/>
+                            <RibbonButton Label="Copy" ToolTip="Copy (Ctrl+C)" Command="Copy" SmallImageSource="pack://application:,,,/assets/icons/copy.png"/>
+                            <local:MenuButton Label="Format Painter" ToolTip="Copy formatting to another selection" SmallImageSource="pack://application:,,,/assets/icons/format-painter.png">
+                                <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click" Icon="pack://application:,,,/assets/icons/format-painter.png"/>
+                                <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click" Icon="pack://application:,,,/assets/icons/format-painter-s28-locked-s29.png"/>
+                            </local:MenuButton>
+                            <Border Width="1" Background="#FFD0D0D0" Margin="6,2"/>
+                            <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click" SmallImageSource="pack://application:,,,/assets/icons/undo.png"/>
+                            <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click" SmallImageSource="pack://application:,,,/assets/icons/redo.png"/>
+                        </StackPanel>
+                    </Grid>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Font" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Font options" local:RibbonGroupLauncher.LauncherClick="FontLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
@@ -181,6 +190,14 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal">
                     <ComboBox x:Name="FontBox" ToolTip="Font" Width="140" IsEditable="True" LostFocus="FontBox_LostFocus" SelectionChanged="FontBox_SelectionChanged">
                         <ComboBox.ItemTemplate>
                             <DataTemplate>
@@ -208,6 +225,8 @@
                     </ComboBox>
                     <RibbonButton Label="A▲" ToolTip="Increase font size" Click="SizeUp_Click" SmallImageSource="pack://application:,,,/assets/icons/a-bigup.png" LargeImageSource="pack://application:,,,/assets/icons/a-bigup.png"/>
                     <RibbonButton Label="A▼" ToolTip="Decrease font size" Click="SizeDown_Click" SmallImageSource="pack://application:,,,/assets/icons/a-bigdown.png" LargeImageSource="pack://application:,,,/assets/icons/a-bigdown.png"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
                     <RibbonToggleButton x:Name="BoldToggle" Label="B" ToolTip="Bold (Ctrl+B)" FontWeight="Bold" Click="Bold_Click" SmallImageSource="pack://application:,,,/assets/icons/b.png" LargeImageSource="pack://application:,,,/assets/icons/b.png"/>
                     <RibbonToggleButton x:Name="ItalicToggle" Label="I" ToolTip="Italic (Ctrl+I)" FontStyle="Italic" Click="Italic_Click" SmallImageSource="pack://application:,,,/assets/icons/i.png" LargeImageSource="pack://application:,,,/assets/icons/i.png"/>
                     <RibbonToggleButton x:Name="UnderlineToggle" Label="U" ToolTip="Underline (Ctrl+U)" Click="Underline_Click" SmallImageSource="pack://application:,,,/assets/icons/u.png" LargeImageSource="pack://application:,,,/assets/icons/u.png"/>
@@ -227,6 +246,10 @@
                     <RibbonToggleButton x:Name="StrikeToggle" Label="abc" ToolTip="Strikethrough" Click="Strike_Click" SmallImageSource="pack://application:,,,/assets/icons/abc.png" LargeImageSource="pack://application:,,,/assets/icons/abc.png"/>
                     <RibbonToggleButton x:Name="SubToggle" Label="x₂" ToolTip="Subscript" Click="Sub_Click" SmallImageSource="pack://application:,,,/assets/icons/x-sub2.png" LargeImageSource="pack://application:,,,/assets/icons/x-sub2.png"/>
                     <RibbonToggleButton x:Name="SupToggle" Label="x²" ToolTip="Superscript" Click="Sup_Click" SmallImageSource="pack://application:,,,/assets/icons/x-sb2.png" LargeImageSource="pack://application:,,,/assets/icons/x-sb2.png"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
+                    <RibbonButton x:Name="HighlightBtn" Label="ab" ToolTip="Highlight colour" Click="Highlight_Click" SmallImageSource="pack://application:,,,/assets/icons/ab.png" LargeImageSource="pack://application:,,,/assets/icons/ab.png"/>
+                    <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click" SmallImageSource="pack://application:,,,/assets/icons/a.png" LargeImageSource="pack://application:,,,/assets/icons/a.png"/>
                     <local:MenuButton Label="fx" ToolTip="Text effects and typography" SmallImageSource="pack://application:,,,/assets/icons/effects.png" LargeImageSource="pack://application:,,,/assets/icons/effects.png">
                         <MenuItem Header="Small caps" Click="TextEffect_Click" Tag="SmallCaps"/>
                         <MenuItem Header="Standard ligatures" Click="TextEffect_Click" Tag="Ligatures"/>
@@ -237,8 +260,8 @@
                         <Separator/>
                         <MenuItem Header="Font dialog..." Click="FontLauncher_Click"/>
                     </local:MenuButton>
-                    <RibbonButton x:Name="HighlightBtn" Label="ab" ToolTip="Highlight colour" Click="Highlight_Click" SmallImageSource="pack://application:,,,/assets/icons/ab.png" LargeImageSource="pack://application:,,,/assets/icons/ab.png"/>
-                    <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click" SmallImageSource="pack://application:,,,/assets/icons/a.png" LargeImageSource="pack://application:,,,/assets/icons/a.png"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,4,0,0">
                     <local:MenuButton Label="Aa" ToolTip="Change case" SmallImageSource="pack://application:,,,/assets/icons/aa.png" LargeImageSource="pack://application:,,,/assets/icons/aa.png">
                         <MenuItem Header="Sentence case." Click="Case_Click" Tag="Sentence" Icon="pack://application:,,,/assets/icons/sentence-case-s2e.png"/>
                         <MenuItem Header="lowercase" Click="Case_Click" Tag="Lower" Icon="pack://application:,,,/assets/icons/lowercase.png"/>
@@ -247,6 +270,8 @@
                         <MenuItem Header="tOGGLE cASE" Click="Case_Click" Tag="Toggle" Icon="pack://application:,,,/assets/icons/toggle-case.png"/>
                     </local:MenuButton>
                     <RibbonButton Label="A✕" ToolTip="Clear all formatting" Click="ClearFormatting_Click" SmallImageSource="pack://application:,,,/assets/icons/a-s2715.png" LargeImageSource="pack://application:,,,/assets/icons/a-s2715.png"/>
+                        </StackPanel>
+                    </Grid>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Paragraph" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Paragraph options" local:RibbonGroupLauncher.LauncherClick="ParagraphLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
@@ -298,6 +323,13 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal">
                     <local:MenuButton Label="Bullets" ToolTip="Bulleted list" SmallImageSource="pack://application:,,,/assets/icons/bullets.png" LargeImageSource="pack://application:,,,/assets/icons/bullets.png">
                         <MenuItem Header="•   Bulleted list" Tag="Disc" Click="ListStyle_Click" Icon="pack://application:,,,/assets/icons/bullet-bulleted-list.png"/>
                         <MenuItem Header="◦   Circle" Tag="Circle" Click="ListStyle_Click" Icon="pack://application:,,,/assets/icons/openbullet-circle.png"/>
@@ -325,10 +357,14 @@
                         <MenuItem Header="Increase Level" ToolTip="Indent list item (Tab)" Click="ListLevelUp_Click" Icon="pack://application:,,,/assets/icons/increase-level.png"/>
                         <MenuItem Header="Decrease Level" ToolTip="Outdent list item (Shift+Tab)" Click="ListLevelDown_Click" Icon="pack://application:,,,/assets/icons/decrease-level.png"/>
                     </local:MenuButton>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
                     <RibbonToggleButton x:Name="AlignLeftToggle" Label="Left" ToolTip="Align left" Click="AlignLeft_Click" SmallImageSource="pack://application:,,,/assets/icons/left.png" LargeImageSource="pack://application:,,,/assets/icons/left.png"/>
                     <RibbonToggleButton x:Name="AlignCenterToggle" Label="Centre" ToolTip="Align centre" Click="AlignCenter_Click" SmallImageSource="pack://application:,,,/assets/icons/centre.png" LargeImageSource="pack://application:,,,/assets/icons/centre.png"/>
                     <RibbonToggleButton x:Name="AlignRightToggle" Label="Right" ToolTip="Align right" Click="AlignRight_Click" SmallImageSource="pack://application:,,,/assets/icons/right.png" LargeImageSource="pack://application:,,,/assets/icons/right.png"/>
                     <RibbonToggleButton x:Name="AlignJustifyToggle" Label="Justify" ToolTip="Justify" Click="AlignJustify_Click" SmallImageSource="pack://application:,,,/assets/icons/justify.png" LargeImageSource="pack://application:,,,/assets/icons/justify.png"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,4,0,0">
                     <RibbonButton Label="←|" ToolTip="Decrease indent" Click="IndentLeft_Click" SmallImageSource="pack://application:,,,/assets/icons/larr-s7c.png" LargeImageSource="pack://application:,,,/assets/icons/larr-s7c.png"/>
                     <RibbonButton Label="→|" ToolTip="Increase indent" Click="IndentRight_Click" SmallImageSource="pack://application:,,,/assets/icons/rarr-s7c.png" LargeImageSource="pack://application:,,,/assets/icons/rarr-s7c.png"/>
                     <ComboBox x:Name="SpacingBox" ToolTip="Line spacing" Width="80" SelectionChanged="SpacingBox_SelectionChanged">
@@ -353,6 +389,8 @@
                         <MenuItem Header="No border" Click="BorderPreset_Click" Tag="none" Icon="pack://application:,,,/assets/icons/no-border.png"/>
                     </local:MenuButton>
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click" SmallImageSource="pack://application:,,,/assets/icons/pilcrow.png" LargeImageSource="pack://application:,,,/assets/icons/pilcrow.png"/>
+                        </StackPanel>
+                    </Grid>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
@@ -392,6 +430,12 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <StackPanel Grid.Row="0" Orientation="Horizontal">
                     <local:MenuButton Label="Find" ToolTip="Find" SmallImageSource="pack://application:,,,/assets/icons/find.png" LargeImageSource="pack://application:,,,/assets/icons/find.png">
                         <MenuItem Header="Find..." Command="{x:Static local:MainWindow.FindCommand}" Icon="pack://application:,,,/assets/icons/find-s2e-s2e-s2e.png"/>
                         <MenuItem Header="Advanced Find..." Click="AdvancedFind_Click"/>
@@ -399,12 +443,16 @@
                         <MenuItem Header="Go To..." Click="GoTo_Click"/>
                     </local:MenuButton>
                     <RibbonButton Label="Replace" ToolTip="Find and replace (Ctrl+H)" Command="{x:Static local:MainWindow.ReplaceCommand}" SmallImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png" LargeImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png"/>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4,0,0">
                     <local:MenuButton Label="Select" ToolTip="Select" SmallImageSource="pack://application:,,,/assets/icons/select.png" LargeImageSource="pack://application:,,,/assets/icons/select.png">
                         <MenuItem Header="Select All" ToolTip="Ctrl+A" Click="SelectAll_Click" Icon="pack://application:,,,/assets/icons/select-all.png"/>
                         <Separator/>
                         <MenuItem Header="Selection Pane..." Click="SelectionPane_Click"/>
                     </local:MenuButton>
                     <RibbonButton Label="Editor" ToolTip="Writing analysis and suggestions" Click="Analysis_Click" SmallImageSource="pack://application:,,,/assets/icons/editor.png" LargeImageSource="pack://application:,,,/assets/icons/editor.png"/>
+                        </StackPanel>
+                    </Grid>
                 </RibbonGroup>
             </RibbonTab>
 
