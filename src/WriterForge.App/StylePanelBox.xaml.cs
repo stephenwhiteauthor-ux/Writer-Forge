@@ -42,6 +42,7 @@ public partial class StylePanelBox : UserControl
 
     private void Rebuild()
     {
+        if (StyleList is null || FilterBox is null) return;
         var filter = (FilterBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "all";
         var query = SearchBox.Text.Trim();
 
