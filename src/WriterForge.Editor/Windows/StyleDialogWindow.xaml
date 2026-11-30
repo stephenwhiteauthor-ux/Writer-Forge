@@ -114,6 +114,8 @@
                         <MenuItem Header="Tabs…" Click="FormatTabs_Click"/>
                         <MenuItem Header="Border…" Click="FormatBorder_Click"/>
                         <MenuItem Header="Language…" Click="FormatLanguage_Click"/>
+                        <MenuItem Header="Numbering…" Click="FormatNumbering_Click"/>
+                        <MenuItem Header="Shortcut Key…" Click="FormatShortcut_Click"/>
                         <Separator/>
                         <MenuItem Header="Text Effects…" Click="FormatEffects_Click"/>
                     </ContextMenu>

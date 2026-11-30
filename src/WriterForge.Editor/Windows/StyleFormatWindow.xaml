@@ -205,6 +205,44 @@
                        FontSize="11" Foreground="Gray" TextWrapping="Wrap"/>
         </StackPanel>
 
+        <!-- Numbering -->
+        <StackPanel x:Name="NumberingSection" Visibility="Collapsed">
+            <DockPanel>
+                <TextBlock Text="Numbering:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtNumberingBox" Width="200" HorizontalAlignment="Left"
+                          SelectionChanged="FmtNumbering_Changed">
+                    <ComboBoxItem Content="(inherit)" Tag=""/>
+                    <ComboBoxItem Content="(none)" Tag="None"/>
+                    <Separator/>
+                    <ComboBoxItem Content="•  Bullet (disc)" Tag="Disc"/>
+                    <ComboBoxItem Content="◦  Bullet (circle)" Tag="Circle"/>
+                    <ComboBoxItem Content="▪  Bullet (square)" Tag="Square"/>
+                    <ComboBoxItem Content="▸  Bullet (box)" Tag="Box"/>
+                    <Separator/>
+                    <ComboBoxItem Content="1.  2.  3.  (decimal)" Tag="Decimal"/>
+                    <ComboBoxItem Content="i.  ii.  iii.  (lower roman)" Tag="LowerRoman"/>
+                    <ComboBoxItem Content="I.  II.  III.  (upper roman)" Tag="UpperRoman"/>
+                    <ComboBoxItem Content="a.  b.  c.  (lower letter)" Tag="LowerLatin"/>
+                    <ComboBoxItem Content="A.  B.  C.  (upper letter)" Tag="UpperLatin"/>
+                </ComboBox>
+            </DockPanel>
+            <TextBlock Text="Applying this style wraps unnumbered paragraphs in a list with the chosen marker."
+                       FontSize="11" Foreground="Gray" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <!-- Shortcut key -->
+        <StackPanel x:Name="ShortcutSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Shortcut key:" Width="110" VerticalAlignment="Center"/>
+                <Button x:Name="FmtShortcutCapture" Width="180" Height="24"
+                        HorizontalAlignment="Left" Click="FmtShortcutCapture_Click"
+                        ToolTip="Click, then press the key combination"/>
+            </DockPanel>
+            <TextBlock x:Name="FmtShortcutHint" FontSize="11" Foreground="Gray"
+                       TextWrapping="Wrap"
+                       Text="Press the combination (e.g. Ctrl+Alt+1). Backspace clears, Esc cancels."/>
+        </StackPanel>
+
         <!-- Language -->
         <StackPanel x:Name="LangSection" Visibility="Collapsed">
             <DockPanel>

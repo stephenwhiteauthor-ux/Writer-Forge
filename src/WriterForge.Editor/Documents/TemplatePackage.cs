@@ -57,6 +57,12 @@ namespace WriterForge.Editor.Documents
         public List<TabStop>? TabStops { get; set; }
         /// <summary>Proofing language as a BCP-47 tag (null = inherit).</summary>
         public string? Language { get; set; }
+        /// <summary>Numbering: a <see cref="TextMarkerStyle"/> name (Disc, Decimal,
+        /// LowerRoman, …), "None" = explicitly unnumbered, null = inherit.</summary>
+        public string? Numbering { get; set; }
+        /// <summary>Keyboard chord that applies this style ("Ctrl+Alt+1"), null = none.
+        /// Not inherited — shortcuts belong to the style itself.</summary>
+        public string? Shortcut { get; set; }
 
         // Line and Page Breaks flags (Word stores these on styles too).
         public bool WidowOrphan { get; set; } = true;

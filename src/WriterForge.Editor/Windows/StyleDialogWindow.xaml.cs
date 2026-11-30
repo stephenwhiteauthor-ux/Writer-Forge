@@ -305,6 +305,10 @@ namespace WriterForge.Editor.Windows
             OpenFormat(StyleFormatSection.Border);
         private void FormatLanguage_Click(object sender, RoutedEventArgs e) =>
             OpenFormat(StyleFormatSection.Language);
+        private void FormatNumbering_Click(object sender, RoutedEventArgs e) =>
+            OpenFormat(StyleFormatSection.Numbering);
+        private void FormatShortcut_Click(object sender, RoutedEventArgs e) =>
+            OpenFormat(StyleFormatSection.Shortcut);
         private void FormatEffects_Click(object sender, RoutedEventArgs e) =>
             OpenFormat(StyleFormatSection.TextEffects);
 

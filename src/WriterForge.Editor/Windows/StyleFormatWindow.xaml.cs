@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using WriterForge.Editor.Controls;
 using WriterForge.Editor.Documents;
@@ -10,7 +11,7 @@ using WriterForge.Editor.Services;
 namespace WriterForge.Editor.Windows
 {
     /// <summary>Which slice of the style record a <see cref="StyleFormatWindow"/> edits.</summary>
-    public enum StyleFormatSection { Font, TextEffects, Paragraph, Tabs, Border, Language }
+    public enum StyleFormatSection { Font, TextEffects, Paragraph, Tabs, Border, Language, Numbering, Shortcut }
 
     /// <summary>
     /// Word's Format button inside the style dialog: edits one component of the
@@ -52,6 +53,8 @@ namespace WriterForge.Editor.Windows
             TabsSection.Visibility = section == StyleFormatSection.Tabs ? Visibility.Visible : Visibility.Collapsed;
             BorderSection.Visibility = section == StyleFormatSection.Border ? Visibility.Visible : Visibility.Collapsed;
             LangSection.Visibility = section == StyleFormatSection.Language ? Visibility.Visible : Visibility.Collapsed;
+            NumberingSection.Visibility = section == StyleFormatSection.Numbering ? Visibility.Visible : Visibility.Collapsed;
+            ShortcutSection.Visibility = section == StyleFormatSection.Shortcut ? Visibility.Visible : Visibility.Collapsed;
             Title = section switch
             {
                 StyleFormatSection.Font => "Font",
@@ -59,6 +62,8 @@ namespace WriterForge.Editor.Windows
                 StyleFormatSection.Paragraph => "Paragraph",
                 StyleFormatSection.Tabs => "Tabs",
                 StyleFormatSection.Border => "Borders and Shading",
+                StyleFormatSection.Numbering => "Numbering",
+                StyleFormatSection.Shortcut => "Shortcut Key",
                 _ => "Language",
             };
         }
@@ -118,6 +123,8 @@ namespace WriterForge.Editor.Windows
                 case StyleFormatSection.Tabs: LoadTabs(); break;
                 case StyleFormatSection.Border: LoadBorder(); break;
                 case StyleFormatSection.Language: LoadLanguage(); break;
+                case StyleFormatSection.Numbering: LoadNumbering(); break;
+                case StyleFormatSection.Shortcut: LoadShortcut(); break;
             }
         }
 
@@ -251,6 +258,54 @@ namespace WriterForge.Editor.Windows
         {
             var lang = D(_draft.Language, _eff?.Language);
             SelectTag(FmtLangBox, lang ?? "");
+        }
+
+        private void LoadNumbering()
+        {
+            var numbering = D(_draft.Numbering, _eff?.Numbering);
+            SelectTag(FmtNumberingBox, numbering ?? "");
+        }
+
+        private bool _capturingShortcut;
+
+        private void LoadShortcut()
+        {
+            FmtShortcutCapture.Content = _draft.Shortcut ?? "(none)";
+        }
+
+        private void FmtShortcutCapture_Click(object sender, RoutedEventArgs e)
+        {
+            _capturingShortcut = true;
+            FmtShortcutCapture.Content = "Press keys…";
+            FmtShortcutHint.Text = "Listening… (Esc cancels, Backspace clears)";
+            Focus();
+        }
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            if (!_capturingShortcut) { base.OnPreviewKeyDown(e); return; }
+            e.Handled = true;
+            if (e.Key == Key.Escape)
+            {
+                _capturingShortcut = false;
+                LoadShortcut();
+                return;
+            }
+            if (e.Key == Key.Back || e.Key == Key.Delete)
+            {
+                _draft.Shortcut = null;
+                _capturingShortcut = false;
+                LoadShortcut();
+                return;
+            }
+            // Wait for a complete chord (at least one modifier or a function key).
+            var mods = Keyboard.Modifiers;
+            var isModifierOnly = e.Key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt
+                or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin;
+            if (isModifierOnly || mods == ModifierKeys.None) return;
+            _draft.Shortcut = EditorControl.ChordOf(e.Key, mods);
+            _capturingShortcut = false;
+            LoadShortcut();
         }
 
         // ---------- writes ----------
@@ -401,6 +456,13 @@ namespace WriterForge.Editor.Windows
             if (_loading) return;
             var tag = (FmtLangBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
             _draft.Language = tag.Length == 0 ? null : tag;
+        }
+
+        private void FmtNumbering_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loading) return;
+            var tag = (FmtNumberingBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+            _draft.Numbering = tag.Length == 0 ? null : tag;
         }
 
         // ---------- tabs ----------

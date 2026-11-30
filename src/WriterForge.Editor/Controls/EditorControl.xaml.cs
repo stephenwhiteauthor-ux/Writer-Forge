@@ -258,6 +258,7 @@ namespace WriterForge.Editor.Controls
             BasedOn = r.BasedOn, FollowingStyle = r.FollowingStyle, Hidden = r.Hidden,
             Underline = r.Underline, Strikethrough = r.Strikethrough, Baseline = r.Baseline,
             TabStops = r.TabStops?.Select(t => t.Clone()).ToList(), Language = r.Language,
+            Numbering = r.Numbering, Shortcut = r.Shortcut,
             MarginLeft = r.MarginLeft, MarginTop = r.MarginTop,
             MarginRight = r.MarginRight, MarginBottom = r.MarginBottom,
             TextIndent = r.TextIndent, LineHeight = r.LineHeight,
@@ -2433,6 +2434,31 @@ namespace WriterForge.Editor.Controls
                 ApplyProperty(Paragraph.StyleProperty, style);
                 ApplyProperty(EditorTags.StyleKeyProperty, key);
             }
+            ApplyStyleNumbering(key);
+        }
+
+        /// <summary>
+        /// Word's style-linked numbering: when the applied style's effective
+        /// record names a marker style, paragraphs not already in a list are
+        /// wrapped in one. "None"/inherit leaves existing lists untouched —
+        /// numbering is only ever added, never auto-removed.
+        /// </summary>
+        private void ApplyStyleNumbering(string key)
+        {
+            var numbering = EffectiveStyleRecord(key)?.Numbering;
+            if (numbering is not { Length: > 0 } || numbering == "None" ||
+                !Enum.TryParse<TextMarkerStyle>(numbering, out var marker))
+                return;
+            var sel = ActiveSelection;
+            var paragraphs = BlockTree.AllParagraphs(ActiveDocument)
+                .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 &&
+                            p.ContentEnd.CompareTo(sel.Start) >= 0)
+                .Where(p => BlockTree.ParentList(p) is null)
+                .ToList();
+            if (paragraphs.Count == 0) return;
+            WrapInList(paragraphs, marker);
+            NoteStructureChanged();
+            SyncToolbar();
         }
 
         /// <summary>
@@ -3986,8 +4012,55 @@ namespace WriterForge.Editor.Controls
             e.Handled = true;
         }
 
+        /// <summary>
+        /// Canonical chord string for a key+modifiers pair ("Ctrl+Alt+1"),
+        /// shared by style shortcuts and the Format→Shortcut Key dialog.
+        /// </summary>
+        internal static string ChordOf(Key key, ModifierKeys mods)
+        {
+            var parts = new List<string>();
+            if (mods.HasFlag(ModifierKeys.Control)) parts.Add("Ctrl");
+            if (mods.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
+            if (mods.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
+            if (mods.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
+            parts.Add(KeyName(key));
+            return string.Join("+", parts);
+        }
+
+        private static string KeyName(Key key) => key switch
+        {
+            >= Key.D0 and <= Key.D9 => ((int)(key - Key.D0)).ToString(),
+            >= Key.NumPad0 and <= Key.NumPad9 => ((int)(key - Key.NumPad0)).ToString(),
+            >= Key.A and <= Key.Z => ((char)('A' + (key - Key.A))).ToString(),
+            _ => key.ToString(),
+        };
+
+        /// <summary>
+        /// Style shortcuts (Format → Shortcut Key): a chord matching a style's
+        /// record applies that style. Checked before other key handling.
+        /// </summary>
+        private bool TryStyleShortcut(KeyEventArgs e)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.None) return false;
+            var chord = ChordOf(e.Key, Keyboard.Modifiers);
+            foreach (var (_, key) in GetParagraphStyles())
+            {
+                if (EffectiveStyleRecord(key)?.Shortcut == chord)
+                {
+                    SetStyle(key);
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private void EditorControl_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (TryStyleShortcut(e))
+            {
+                e.Handled = true;
+                return;
+            }
             // Tab in any RichTextBox descendant — the master Document AND the
             // paged page-slice editors. Document_KeyDown only sees the master
             // RTB, so slice keystrokes are handled here where PreviewKeyDown
@@ -8012,6 +8085,7 @@ namespace WriterForge.Editor.Controls
                     : themeBase?.Name is { Length: > 0 } tn ? tn
                     : StyleDisplayName(key);
                 merged.BasedOn = explicitRec?.BasedOn;
+                merged.Shortcut = explicitRec?.Shortcut;
                 // FollowingStyle: null = built-in default, "" = explicitly the
                 // same style, otherwise the named next style.
                 merged.FollowingStyle = explicitRec?.FollowingStyle switch
@@ -8052,6 +8126,7 @@ namespace WriterForge.Editor.Controls
             if (src.Baseline is not null) dst.Baseline = src.Baseline;
             if (src.TabStops is { } ts) dst.TabStops = ts.Select(t => t.Clone()).ToList();
             if (src.Language is not null) dst.Language = src.Language;
+            if (src.Numbering is not null) dst.Numbering = src.Numbering;
             // Break flags merge additively (a child can add, not remove); WidowOrphan
             // is the exception since its record default is "on".
             dst.WidowOrphan &= src.WidowOrphan;
@@ -8306,6 +8381,7 @@ namespace WriterForge.Editor.Controls
             if (para.GetValue(FrameworkElement.LanguageProperty)
                     is System.Windows.Markup.XmlLanguage lang)
                 rec.Language = lang.IetfLanguageTag;
+            rec.Numbering = BlockTree.ParentList(para)?.MarkerStyle.ToString() ?? "None";
 
             UpdateStyleDefinition(rec);
             return true;
@@ -8615,6 +8691,8 @@ namespace WriterForge.Editor.Controls
             Row("Left indent", rec?.MarginLeft?.ToString("0.#") ?? "0",
                 Block.MarginProperty,
                 v => v is Thickness m ? m.Left.ToString("0.#") : "—");
+            rows.Add(("Numbering", rec?.Numbering ?? "—",
+                BlockTree.ParentList(para)?.MarkerStyle.ToString() ?? "(none)"));
             return rows;
         }
 
