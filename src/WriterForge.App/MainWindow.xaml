@@ -139,6 +139,7 @@
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
+        <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         </RibbonGroupSizeDefinition>
         <RibbonGroupSizeDefinition>
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
@@ -156,8 +157,11 @@
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
+        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
         </RibbonGroupSizeDefinition>
         <RibbonGroupSizeDefinition>
+        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
+        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
         <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
@@ -231,6 +235,16 @@
                     <RibbonToggleButton x:Name="StrikeToggle" Label="abc" ToolTip="Strikethrough" Click="Strike_Click" SmallImageSource="pack://application:,,,/assets/icons/abc.png" LargeImageSource="pack://application:,,,/assets/icons/abc.png"/>
                     <RibbonToggleButton x:Name="SubToggle" Label="x₂" ToolTip="Subscript" Click="Sub_Click" SmallImageSource="pack://application:,,,/assets/icons/x-sub2.png" LargeImageSource="pack://application:,,,/assets/icons/x-sub2.png"/>
                     <RibbonToggleButton x:Name="SupToggle" Label="x²" ToolTip="Superscript" Click="Sup_Click" SmallImageSource="pack://application:,,,/assets/icons/x-sb2.png" LargeImageSource="pack://application:,,,/assets/icons/x-sb2.png"/>
+                    <local:MenuButton Label="fx" ToolTip="Text effects and typography" SmallImageSource="pack://application:,,,/assets/icons/effects.png" LargeImageSource="pack://application:,,,/assets/icons/effects.png">
+                        <MenuItem Header="Small caps" Click="TextEffect_Click" Tag="SmallCaps"/>
+                        <MenuItem Header="Standard ligatures" Click="TextEffect_Click" Tag="Ligatures"/>
+                        <MenuItem Header="Contextual alternates" Click="TextEffect_Click" Tag="Contextual"/>
+                        <MenuItem Header="Slashed zero" Click="TextEffect_Click" Tag="SlashedZero"/>
+                        <MenuItem Header="Historical forms" Click="TextEffect_Click" Tag="Historical"/>
+                        <MenuItem Header="Diagonal fractions" Click="TextEffect_Click" Tag="Fractions"/>
+                        <Separator/>
+                        <MenuItem Header="Font dialog..." Click="FontLauncher_Click"/>
+                    </local:MenuButton>
                     <RibbonButton x:Name="HighlightBtn" Label="ab" ToolTip="Highlight colour" Click="Highlight_Click" SmallImageSource="pack://application:,,,/assets/icons/ab.png" LargeImageSource="pack://application:,,,/assets/icons/ab.png"/>
                     <RibbonButton x:Name="FontColorBtn" Label="A" ToolTip="Font colour" Click="FontColor_Click" SmallImageSource="pack://application:,,,/assets/icons/a.png" LargeImageSource="pack://application:,,,/assets/icons/a.png"/>
                 </RibbonGroup>

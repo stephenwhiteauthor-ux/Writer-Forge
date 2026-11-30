@@ -441,6 +441,22 @@ public partial class MainWindow : RibbonWindow
         dlg.ShowDialog();
     }
 
+    /// <summary>Text-effects menu: toggle an OpenType feature on the selection.</summary>
+    private void TextEffect_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string key }) return;
+        var st = Editor.GetFontState();
+        switch (key)
+        {
+            case "SmallCaps": Editor.SetSmallCaps(!st.SmallCaps); break;
+            case "Ligatures": Editor.SetTypographyFeature("Ligatures", !st.Ligatures); break;
+            case "Contextual": Editor.SetTypographyFeature("Contextual", !st.Contextual); break;
+            case "SlashedZero": Editor.SetTypographyFeature("SlashedZero", !st.SlashedZero); break;
+            case "Historical": Editor.SetTypographyFeature("Historical", !st.Historical); break;
+            case "Fractions": Editor.SetTypographyFeature("Fractions", !st.Fractions); break;
+        }
+    }
+
     private void ClearFormatting_Click(object sender, RoutedEventArgs e) => Editor.ClearFormatting();
     private void FontColor_Click(object sender, RoutedEventArgs e) => Editor.ShowFontColorMenu(FontColorBtn);
     private void Highlight_Click(object sender, RoutedEventArgs e) => Editor.ShowHighlightMenu(HighlightBtn);
