@@ -26,6 +26,35 @@ namespace WriterForge.Editor.Documents
         public int Id { get; set; }
     }
 
+    /// <summary>
+    /// Per-paragraph format state that RTF cannot carry: the Paragraph
+    /// dialog's line/page-break flags, line-spacing rule, tab stops, and
+    /// Auto (NaN) before/after spacing. Only emitted for paragraphs that
+    /// need it — keyed by BlockTree.AllParagraphs ordinal like
+    /// <see cref="ParaStyleRecord"/>.
+    /// </summary>
+    public sealed class ParaFormatRecord
+    {
+        public int Index { get; set; }
+        public bool WidowOrphan { get; set; } = true;
+        public bool KeepWithNext { get; set; }
+        public bool KeepLinesTogether { get; set; }
+        public bool PageBreakBefore { get; set; }
+        public bool SuppressLineNumbers { get; set; }
+        public bool NoHyphenate { get; set; }
+        public bool MirrorIndents { get; set; }
+        public bool ContextualSpacing { get; set; }
+        /// <summary>0 = multiple, 1 = at least, 2 = exactly.</summary>
+        public int LineHeightRule { get; set; }
+        /// <summary>Absolute line height in DIPs (only meaningful when LineHeightRule != 0).</summary>
+        public double? LineHeight { get; set; }
+        /// <summary>Space before in DIPs; null = Auto (resolved from style).</summary>
+        public double? SpaceBefore { get; set; }
+        /// <summary>Space after in DIPs; null = Auto (resolved from style).</summary>
+        public double? SpaceAfter { get; set; }
+        public List<TabStop>? TabStops { get; set; }
+    }
+
     /// <summary>Serializable definition of a session custom style.</summary>
     public sealed class CustomStyleRecord
     {
@@ -52,6 +81,8 @@ namespace WriterForge.Editor.Documents
 
         /// <summary>Named-style tags per paragraph (RTF doesn't preserve attached properties).</summary>
         public List<ParaStyleRecord>? ParagraphStyles { get; set; }
+        /// <summary>Paragraph dialog flags/tab stops/auto-spacing per paragraph (RTF can't carry them).</summary>
+        public List<ParaFormatRecord>? ParaFormats { get; set; }
         /// <summary>Footnote/endnote marker positions.</summary>
         public List<FootnoteMarkerRecord>? FootnoteMarkers { get; set; }
         /// <summary>Session custom paragraph styles.</summary>

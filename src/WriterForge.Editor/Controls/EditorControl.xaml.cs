@@ -245,10 +245,21 @@ namespace WriterForge.Editor.Controls
             ThemeService.ApplySpacing(Document.Document, Metadata);
             RefreshCommentHighlights();
             HookCodeBlockEvents();
+            // Expand any literal \t chars now that tab stops are restored —
+            // deferred so the document has been laid out (rects are empty
+            // before first render) and kept out of the dirty flag.
+            ScheduleExpandAllTabChars();
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
         }
+
+        private void ScheduleExpandAllTabChars() =>
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _suspendDirty = true;
+                try { ExpandAllTabChars(); } finally { _suspendDirty = false; }
+            }), System.Windows.Threading.DispatcherPriority.Loaded);
 
         /// <summary>Subscribe Focused on every CodeBlockControl in the document (load/paste path).</summary>
         private void HookCodeBlockEvents()
@@ -408,7 +419,13 @@ namespace WriterForge.Editor.Controls
             Ruler.Visibility = (on || _outlineView) || !_ruler ? Visibility.Collapsed : Visibility.Visible;
             if (_showMarks) RefreshMarks();
             if (on) UpdatePageCount();
-            else if (_ruler && !_outlineView) DrawRuler();
+            else
+            {
+                // Back in draft view the master RTB is visible again — expand
+                // any \t chars that couldn't expand while it was collapsed.
+                ScheduleExpandAllTabChars();
+                if (_ruler && !_outlineView) DrawRuler();
+            }
         }
 
         public bool IsPageView => _pageView;
@@ -5160,6 +5177,52 @@ namespace WriterForge.Editor.Controls
             return true;
         }
 
+        /// <summary>
+        /// Replace literal \t characters in a paragraph with measured
+        /// expansions for its custom tab stops — Word applies stops
+        /// retroactively, so tabs typed before the stops existed (or loaded
+        /// from a file) still land correctly. No-op inside lists/tables or
+        /// when the paragraph isn't currently rendered.
+        /// </summary>
+        private void ExpandTabCharsIn(Paragraph para, RichTextBox? rtb)
+        {
+            var stops = EditorTags.GetTabStops(para);
+            if (stops is not { Count: > 0 } || InsideListOrTable(para)) return;
+            rtb ??= Document;
+            var runs = new List<Run>();
+            var stack = new Stack<Inline>(para.Inlines);
+            while (stack.Count > 0)
+            {
+                var inline = stack.Pop();
+                if (inline is Run r && r.Text?.Contains('\t') == true) runs.Add(r);
+                else if (inline is Span s) foreach (var c in s.Inlines) stack.Push(c);
+            }
+            foreach (var run in runs)
+            {
+                var text = run.Text;
+                if (text is null) continue;
+                // Right-to-left so earlier offsets stay valid after each replace.
+                for (var i = text.Length - 1; i >= 0; i--)
+                {
+                    if (text[i] != '\t') continue;
+                    var pos = run.ContentStart.GetPositionAtOffset(i, LogicalDirection.Forward);
+                    var end = pos?.GetPositionAtOffset(1, LogicalDirection.Forward);
+                    if (pos is null || end is null) continue;
+                    var exp = ComputeTabExpansion(pos, para, stops, rtb, skipChars: 1);
+                    if (exp is null) continue;
+                    new TextRange(pos, end).Text = exp;
+                }
+            }
+        }
+
+        /// <summary>Expand every \t in the document that has custom tab stops.</summary>
+        private void ExpandAllTabChars()
+        {
+            if (Document?.Document is not { } doc) return;
+            foreach (var para in BlockTree.AllParagraphs(doc))
+                ExpandTabCharsIn(para, Document);
+        }
+
         private static bool InsideListOrTable(Paragraph p)
         {
             for (DependencyObject? e = p.Parent; e is not null; e = (e as FrameworkContentElement)?.Parent)
@@ -5176,7 +5239,7 @@ namespace WriterForge.Editor.Controls
         /// when measurement fails and the caller should fall back to \t.
         /// </summary>
         private static string? ComputeTabExpansion(TextPointer caret, Paragraph para,
-            IReadOnlyList<TabStop> stops, RichTextBox rtb)
+            IReadOnlyList<TabStop> stops, RichTextBox rtb, int skipChars = 0)
         {
             // Insertion x = position of the caret (GetCharacterRect returns a
             // zero-width point rect at each text offset).
@@ -5213,20 +5276,22 @@ namespace WriterForge.Editor.Controls
                 : lineStartX;
 
             // Segment = text after the caret up to the next tab/break/object,
-            // capped to keep measurement cheap.
+            // capped to keep measurement cheap. skipChars lets callers re-expand
+            // an existing \t: the caret sits before it and the segment begins
+            // after it (the \t's own rendered width must not count).
             var after = new TextRange(caret, para.ContentEnd).Text ?? "";
             var limit = Math.Min(after.Length, 400);
-            for (var i = 0; i < limit; i++)
+            for (var i = skipChars; i < limit; i++)
             {
                 if (after[i] is '\t' or '\n' or '\r' or '\v' or '￼') { limit = i; break; }
             }
             if (limit < after.Length && after[limit] == '￼') return null; // inline object — can't measure
 
-            // Char rects for offsets 0..limit; index i is the boundary before
-            // char i. Stop at line wraps / paragraph end — a tab can't cross
-            // a line, and positions past ContentEnd belong to the next block.
-            var rects = new List<Rect>(limit + 1) { caretRect };
-            for (var i = 1; i <= limit; i++)
+            // Char rects for offsets skipChars..limit; index i is the boundary
+            // before char i. Stop at line wraps / paragraph end — a tab can't
+            // cross a line, and positions past ContentEnd belong to the next block.
+            var rects = new List<Rect>();
+            for (var i = skipChars; i <= limit; i++)
             {
                 var pos = caret.GetPositionAtOffset(i, LogicalDirection.Forward);
                 if (pos is null || pos.CompareTo(para.ContentEnd) > 0) break;
@@ -5234,8 +5299,8 @@ namespace WriterForge.Editor.Controls
                 if (r.IsEmpty || Math.Abs(r.Top - caretTop) > 0.5) break;
                 rects.Add(r);
             }
-            var segStartX = caretX;
-            var segEndX = rects.Count > 0 ? rects[^1].Left : caretX;
+            var segStartX = rects.Count > 0 ? rects[0].Left : caretX;
+            var segEndX = rects.Count > 0 ? rects[^1].Left : segStartX;
             var segW = Math.Max(0, segEndX - segStartX);
 
             var typeface = new Typeface(
@@ -5262,10 +5327,13 @@ namespace WriterForge.Editor.Controls
                 var advance = segStart - caretX;
                 if (advance < spaceW * 0.4) continue; // would overlap — try next stop
 
+                // Bar tabs draw a vertical rule at the stop; approximated with
+                // a box-drawing glyph since WPF has no drawn bar primitive.
+                var bar = stop.Alignment == TabAlignment.Bar ? "│" : "";
                 if (stop.Leader == TabLeader.None)
                 {
                     var n = Math.Max(1, (int)Math.Round(advance / spaceW));
-                    return new string(' ', n);
+                    return new string(' ', n) + bar;
                 }
 
                 var leaderChar = stop.Leader switch
@@ -5278,7 +5346,7 @@ namespace WriterForge.Editor.Controls
                 var count = (int)Math.Floor(advance / charW);
                 var rem = advance - count * charW;
                 var spaces = Math.Max(0, (int)Math.Round(rem / spaceW));
-                return new string(leaderChar[0], count) + new string(' ', spaces);
+                return new string(leaderChar[0], count) + new string(' ', spaces) + bar;
             }
             return null;
         }
@@ -6175,8 +6243,16 @@ namespace WriterForge.Editor.Controls
         public void SetTabStops(IEnumerable<TabStop>? stops)
         {
             var list = stops?.Where(t => t.Position > 0).OrderBy(t => t.Position).ToList();
-            foreach (var p in SelectedParagraphs())
+            var paras = SelectedParagraphs();
+            foreach (var p in paras)
                 EditorTags.SetTabStops(p, list is { Count: > 0 } ? list : null);
+            // Word applies stops retroactively — re-expand any \t chars the
+            // paragraphs already contain so they land on the new stops.
+            if (list is { Count: > 0 })
+            {
+                var rtb = Keyboard.FocusedElement as RichTextBox ?? Document;
+                foreach (var p in paras) ExpandTabCharsIn(p, rtb);
+            }
             NoteStructureChanged();
             SetDirty(true);
             SyncToolbar();

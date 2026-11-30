@@ -1,3 +1,4 @@
+using System.Windows;
 using System.Windows.Documents;
 using WriterForge.Editor.Documents;
 
@@ -29,6 +30,46 @@ namespace WriterForge.Editor.Services
                     styles.Add(new ParaStyleRecord { Index = i, StyleKey = key ?? "", FootnoteId = noteId, TocLevel = tocLevel });
             }
             metadata.ParagraphStyles = styles.Count > 0 ? styles : null;
+
+            var formats = new List<ParaFormatRecord>();
+            for (var i = 0; i < paragraphs.Count; i++)
+            {
+                var p = paragraphs[i];
+                var tabs = EditorTags.GetTabStops(p);
+                var rule = EditorTags.GetLineHeightRule(p);
+                var autoBefore = double.IsNaN(p.Margin.Top);
+                var autoAfter = double.IsNaN(p.Margin.Bottom);
+                var needs =
+                    tabs is { Count: > 0 } ||
+                    !EditorTags.GetWidowOrphan(p) ||
+                    EditorTags.GetKeepWithNext(p) ||
+                    EditorTags.GetKeepLinesTogether(p) ||
+                    EditorTags.GetPageBreakBefore(p) ||
+                    EditorTags.GetSuppressLineNumbers(p) ||
+                    EditorTags.GetNoHyphenate(p) ||
+                    EditorTags.GetMirrorIndents(p) ||
+                    EditorTags.GetContextualSpacing(p) ||
+                    rule != 0 || autoBefore || autoAfter;
+                if (!needs) continue;
+                formats.Add(new ParaFormatRecord
+                {
+                    Index = i,
+                    WidowOrphan = EditorTags.GetWidowOrphan(p),
+                    KeepWithNext = EditorTags.GetKeepWithNext(p),
+                    KeepLinesTogether = EditorTags.GetKeepLinesTogether(p),
+                    PageBreakBefore = EditorTags.GetPageBreakBefore(p),
+                    SuppressLineNumbers = EditorTags.GetSuppressLineNumbers(p),
+                    NoHyphenate = EditorTags.GetNoHyphenate(p),
+                    MirrorIndents = EditorTags.GetMirrorIndents(p),
+                    ContextualSpacing = EditorTags.GetContextualSpacing(p),
+                    LineHeightRule = rule,
+                    LineHeight = rule != 0 && !double.IsNaN(p.LineHeight) ? p.LineHeight : null,
+                    SpaceBefore = autoBefore ? null : p.Margin.Top,
+                    SpaceAfter = autoAfter ? null : p.Margin.Bottom,
+                    TabStops = tabs?.Select(t => t.Clone()).ToList(),
+                });
+            }
+            metadata.ParaFormats = formats.Count > 0 ? formats : null;
 
             var markers = new List<FootnoteMarkerRecord>();
             for (var i = 0; i < paragraphs.Count; i++)
@@ -73,6 +114,8 @@ namespace WriterForge.Editor.Services
             // gets no annotations rather than misapplied ones.
             if (metadata.ParagraphStyles is { } styles &&
                 styles.Any(s => s.Index < 0 || s.Index >= paragraphs.Count)) return false;
+            if (metadata.ParaFormats is { } formats &&
+                formats.Any(f => f.Index < 0 || f.Index >= paragraphs.Count)) return false;
             if (metadata.FootnoteMarkers is { } markers &&
                 markers.Any(m => m.ParagraphIndex < 0 || m.ParagraphIndex >= paragraphs.Count)) return false;
 
@@ -84,6 +127,34 @@ namespace WriterForge.Editor.Services
                     if (s.StyleKey.Length > 0) EditorTags.SetStyleKey(p, s.StyleKey);
                     if (s.FootnoteId != 0) EditorTags.SetFootnoteId(p, s.FootnoteId);
                     if (s.TocLevel != 0) EditorTags.SetTocLevel(p, s.TocLevel);
+                }
+            }
+
+            if (metadata.ParaFormats is { Count: > 0 } pformats)
+            {
+                foreach (var f in pformats)
+                {
+                    var p = paragraphs[f.Index];
+                    EditorTags.SetWidowOrphan(p, f.WidowOrphan);
+                    EditorTags.SetKeepWithNext(p, f.KeepWithNext);
+                    EditorTags.SetKeepLinesTogether(p, f.KeepLinesTogether);
+                    EditorTags.SetPageBreakBefore(p, f.PageBreakBefore);
+                    EditorTags.SetSuppressLineNumbers(p, f.SuppressLineNumbers);
+                    EditorTags.SetNoHyphenate(p, f.NoHyphenate);
+                    EditorTags.SetMirrorIndents(p, f.MirrorIndents);
+                    EditorTags.SetContextualSpacing(p, f.ContextualSpacing);
+                    EditorTags.SetLineHeightRule(p, f.LineHeightRule);
+                    if (f.LineHeight is { } lh) p.LineHeight = lh;
+                    if (f.TabStops is { Count: > 0 } stops)
+                        EditorTags.SetTabStops(p, stops);
+                    else if (f.TabStops is not null)
+                        EditorTags.SetTabStops(p, null);
+                    // Restore Auto (NaN) or the precise explicit spacing — RTF
+                    // only carries twips-rounded values and can't express Auto.
+                    var m = p.Margin;
+                    p.Margin = new Thickness(m.Left,
+                        f.SpaceBefore ?? double.NaN, m.Right,
+                        f.SpaceAfter ?? double.NaN);
                 }
             }
 
