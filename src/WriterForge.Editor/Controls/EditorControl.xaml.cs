@@ -2581,21 +2581,45 @@ namespace WriterForge.Editor.Controls
                 Enum.TryParse<BaselineAlignment>(bl, out var ba))
                 ApplyProperty(Inline.BaselineAlignmentProperty, ba);
 
-            // Tag the covered runs; on a collapsed caret the tag sits on the
-            // editor so inherited runs pick it up as they are typed.
-            ActiveSelection.ApplyPropertyValue(EditorTags.CharacterStyleKeyProperty, key);
-            if (ActiveSelection.IsEmpty)
+            // Tag the covered runs directly — TextRange.ApplyPropertyValue
+            // rejects non-formatting properties. On a collapsed caret the tag
+            // sits on the editor so inherited runs pick it up as typed.
+            var sel = ActiveSelection;
+            foreach (var p in BlockTree.AllParagraphs(ActiveDocument)
+                         .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 &&
+                                     p.ContentEnd.CompareTo(sel.Start) >= 0))
+            foreach (var run in DocumentTextMap.EnumerateRuns(p.Inlines))
+                if (run.ContentStart.CompareTo(sel.End) <= 0 &&
+                    run.ContentEnd.CompareTo(sel.Start) >= 0)
+                    EditorTags.SetCharacterStyleKey(run, key);
+            if (sel.IsEmpty)
                 ActiveEditor.SetValue(EditorTags.CharacterStyleKeyProperty, key);
             SyncToolbar();
         }
 
         private void ApplyParagraphStyle(string key)
         {
+            // Paragraph.Style can't go through TextRange.ApplyPropertyValue
+            // ("not valid for text formatting") — set it on each paragraph in
+            // the selection directly instead.
             var style = _builtInStyles.TryGetValue(key, out var s) ? s : FindResource(key) as Style;
-            if (style is not null)
+            var sel = ActiveSelection;
+            var paragraphs = BlockTree.AllParagraphs(ActiveDocument)
+                .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 &&
+                            p.ContentEnd.CompareTo(sel.Start) >= 0)
+                .ToList();
+            if (paragraphs.Count == 0)
             {
-                ApplyProperty(Paragraph.StyleProperty, style);
-                ApplyProperty(EditorTags.StyleKeyProperty, key);
+                var caretPara = (Keyboard.FocusedElement as RichTextBox)?.CaretPosition?.Paragraph
+                                ?? Document.CaretPosition.Paragraph;
+                if (caretPara is not null &&
+                    BlockTree.AllParagraphs(ActiveDocument).Contains(caretPara))
+                    paragraphs.Add(caretPara);
+            }
+            foreach (var p in paragraphs)
+            {
+                if (style is not null) p.Style = style;
+                EditorTags.SetStyleKey(p, key);
             }
             ApplyStyleNumbering(key);
         }
