@@ -2189,10 +2189,14 @@ namespace WriterForge.Editor.Controls
 
         private bool _navPagesMode;
 
-        private void NavSearchBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshNav();
+        private void NavSearchBox_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (NavList is not null) RefreshNav();
+        }
 
         private void NavTab_Checked(object sender, RoutedEventArgs e)
         {
+            if (NavPagesTab is null || NavList is null) return;
             _navPagesMode = NavPagesTab.IsChecked == true;
             RefreshNav();
         }
