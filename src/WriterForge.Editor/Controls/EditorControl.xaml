@@ -44,12 +44,12 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Document surface: nav pane | (ruler + editor/page-view) | clipboard pane -->
+        <!-- Document surface: nav pane | clipboard pane | (ruler + editor/page-view) -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <Border x:Name="NavPane" Grid.Column="0" Width="220"
@@ -63,7 +63,7 @@
                 </DockPanel>
             </Border>
 
-            <Grid Grid.Column="1">
+            <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
@@ -173,10 +173,10 @@
                 </Grid>
             </Grid>
 
-            <!-- Office Clipboard pane: docked right, spans ruler + editor height -->
-            <Border x:Name="ClipboardPane" Grid.Column="2" Width="300"
+            <!-- Office Clipboard pane: docked left of the editor, full height -->
+            <Border x:Name="ClipboardPane" Grid.Column="1" Width="300"
                     Visibility="Collapsed" Background="White"
-                    BorderBrush="#FFDDDDDD" BorderThickness="1,0,0,0">
+                    BorderBrush="#FFDDDDDD" BorderThickness="0,0,1,0">
                 <DockPanel>
                     <Border DockPanel.Dock="Top" Background="#FFF3F3F3"
                             BorderBrush="#FFDDDDDD" BorderThickness="0,0,0,1" Padding="8,4">
