@@ -2576,13 +2576,19 @@ namespace WriterForge.Editor.Controls
             ("Pink", "#FCE4EC"), ("Orange", "#FBE5D6"), ("Gray", "#D9D9D9"),
         };
 
+        private enum ColourMenuKind { Font, Highlight, Underline }
+
         /// <summary>Show the font-colour palette anchored to <paramref name="target"/>.</summary>
-        public void ShowFontColorMenu(FrameworkElement target) => ShowColorMenu(target, true);
+        public void ShowFontColorMenu(FrameworkElement target) => ShowColorMenu(target, ColourMenuKind.Font);
 
         /// <summary>Show the highlight-colour palette anchored to <paramref name="target"/>.</summary>
-        public void ShowHighlightMenu(FrameworkElement target) => ShowColorMenu(target, false);
+        public void ShowHighlightMenu(FrameworkElement target) => ShowColorMenu(target, ColourMenuKind.Highlight);
 
-        private void ShowColorMenu(FrameworkElement target, bool foreground)
+        /// <summary>
+        /// Word-style colour menu: Automatic/No Colour entry, preset palette,
+        /// recent colours and a "More Colours…" custom picker.
+        /// </summary>
+        private void ShowColorMenu(FrameworkElement target, ColourMenuKind kind)
         {
             var popup = new Popup
             {
@@ -2590,36 +2596,97 @@ namespace WriterForge.Editor.Controls
                 Placement = PlacementMode.Bottom,
                 StaysOpen = false,
             };
-            var wrap = new WrapPanel { Margin = new Thickness(4) };
-            foreach (var (name, hex) in foreground ? FontColorPalette : HighlightPalette)
+            var panel = new StackPanel { Margin = new Thickness(4) };
+
+            void Pick(string hex)
+            {
+                switch (kind)
+                {
+                    case ColourMenuKind.Font: ApplyColour(hex, true); break;
+                    case ColourMenuKind.Highlight: ApplyColour(hex, false); break;
+                    case ColourMenuKind.Underline: SetUnderlineColor(hex); break;
+                }
+                ColourHistory.Record(hex);
+                popup.IsOpen = false;
+            }
+
+            // Special first entry: Automatic (font) / No Colour (highlight).
+            if (kind == ColourMenuKind.Font)
+                panel.Children.Add(MenuRow("Automatic", () => { ClearFontColor(); popup.IsOpen = false; }));
+            else if (kind == ColourMenuKind.Highlight)
+                panel.Children.Add(MenuRow("No Colour", () => { ClearHighlight(); popup.IsOpen = false; }));
+
+            var palette = kind == ColourMenuKind.Highlight ? HighlightPalette : FontColorPalette;
+            var wrap = new WrapPanel { Margin = new Thickness(0, kind == ColourMenuKind.Font || kind == ColourMenuKind.Highlight ? 4 : 0, 0, 4) };
+            foreach (var (name, hex) in palette)
             {
                 var h = hex;
-                var swatch = new Border
-                {
-                    Width = 20,
-                    Height = 20,
-                    Margin = new Thickness(1),
-                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)),
-                    BorderBrush = Brushes.Gray,
-                    BorderThickness = new Thickness(0.5),
-                    Cursor = Cursors.Hand,
-                    ToolTip = name,
-                };
-                swatch.MouseLeftButtonDown += (_, _) =>
-                {
-                    ApplyColour(h, foreground);
-                    popup.IsOpen = false;
-                };
-                wrap.Children.Add(swatch);
+                wrap.Children.Add(Swatch(h, name, () => Pick(h)));
             }
+            panel.Children.Add(wrap);
+
+            // Recent colours not already in the preset row.
+            var paletteSet = new HashSet<string>(palette.Select(p => p.Hex), StringComparer.OrdinalIgnoreCase);
+            var recents = ColourHistory.Items.Where(h => !paletteSet.Contains(h)).Take(10).ToList();
+            if (recents.Count > 0)
+            {
+                panel.Children.Add(new TextBlock { Text = "Recent:", FontSize = 11, Foreground = Brushes.Gray });
+                var recentWrap = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
+                foreach (var h in recents)
+                    recentWrap.Children.Add(Swatch(h, h, () => Pick(h)));
+                panel.Children.Add(recentWrap);
+            }
+
+            panel.Children.Add(new Border { Height = 1, Background = SystemColors.ControlDarkBrush, Margin = new Thickness(0, 2, 0, 4) });
+            panel.Children.Add(MenuRow("More Colours…", () =>
+            {
+                popup.IsOpen = false;
+                var owner = Window.GetWindow(target);
+                var dlg = new Windows.ColourPickerWindow() { Owner = owner };
+                if (dlg.ShowDialog() == true && dlg.ResultHex is { } hex)
+                    Pick(hex);
+            }));
+
             popup.Child = new Border
             {
                 BorderBrush = SystemColors.ControlDarkBrush,
                 BorderThickness = new Thickness(1),
                 Background = SystemColors.WindowBrush,
-                Child = wrap,
+                Child = panel,
             };
             popup.IsOpen = true;
+        }
+
+        private static FrameworkElement MenuRow(string text, Action onClick)
+        {
+            var row = new Border
+            {
+                Padding = new Thickness(8, 3, 16, 3),
+                Cursor = Cursors.Hand,
+            };
+            var tb = new TextBlock { Text = text };
+            row.Child = tb;
+            row.MouseEnter += (_, _) => row.Background = SystemColors.HighlightBrush;
+            row.MouseLeave += (_, _) => row.Background = null;
+            row.MouseLeftButtonDown += (_, _) => onClick();
+            return row;
+        }
+
+        private static Border Swatch(string hex, string tip, Action onClick)
+        {
+            var swatch = new Border
+            {
+                Width = 20,
+                Height = 20,
+                Margin = new Thickness(1),
+                Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)),
+                BorderBrush = Brushes.Gray,
+                BorderThickness = new Thickness(0.5),
+                Cursor = Cursors.Hand,
+                ToolTip = tip,
+            };
+            swatch.MouseLeftButtonDown += (_, _) => onClick();
+            return swatch;
         }
 
         private void ApplyColour(string hex, bool foreground)
@@ -2629,6 +2696,24 @@ namespace WriterForge.Editor.Controls
             brush.Freeze();
             ApplyProperty(property, brush);
             MacroRecorder.Record(foreground ? "Color" : "Highlight", hex);
+        }
+
+        /// <summary>Reset the font colour to automatic (window text colour).</summary>
+        public void ClearFontColor()
+        {
+            var brush = SystemColors.WindowTextBrush;
+            brush.Freeze();
+            ApplyProperty(TextElement.ForegroundProperty, brush);
+            SyncToolbar();
+            MacroRecorder.Record("Color", "auto");
+        }
+
+        /// <summary>Remove highlighting (no background colour).</summary>
+        public void ClearHighlight()
+        {
+            ApplyProperty(TextElement.BackgroundProperty, Brushes.Transparent);
+            SyncToolbar();
+            MacroRecorder.Record("Highlight", "none");
         }
 
         /// <summary>Set font color from a hex string ("#RRGGBB") — macro API.</summary>
@@ -5034,48 +5119,7 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Show the underline-colour palette anchored to <paramref name="target"/>.</summary>
-        public void ShowUnderlineColorMenu(FrameworkElement target) => ShowColorMenu(target, false, SetUnderlineColor);
-
-        private void ShowColorMenu(FrameworkElement target, bool foreground, Action<string>? custom = null)
-        {
-            var popup = new Popup
-            {
-                PlacementTarget = target,
-                Placement = PlacementMode.Bottom,
-                StaysOpen = false,
-            };
-            var wrap = new WrapPanel { Margin = new Thickness(4) };
-            foreach (var (name, hex) in foreground ? FontColorPalette : HighlightPalette)
-            {
-                var h = hex;
-                var swatch = new Border
-                {
-                    Width = 20,
-                    Height = 20,
-                    Margin = new Thickness(1),
-                    Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(h)),
-                    BorderBrush = Brushes.Gray,
-                    BorderThickness = new Thickness(0.5),
-                    Cursor = Cursors.Hand,
-                    ToolTip = name,
-                };
-                swatch.MouseLeftButtonDown += (_, _) =>
-                {
-                    if (custom is not null) custom(h);
-                    else ApplyColour(h, foreground);
-                    popup.IsOpen = false;
-                };
-                wrap.Children.Add(swatch);
-            }
-            popup.Child = new Border
-            {
-                BorderBrush = SystemColors.ControlDarkBrush,
-                BorderThickness = new Thickness(1),
-                Background = SystemColors.WindowBrush,
-                Child = wrap,
-            };
-            popup.IsOpen = true;
-        }
+        public void ShowUnderlineColorMenu(FrameworkElement target) => ShowColorMenu(target, ColourMenuKind.Underline);
 
         // ---------- Format Painter ----------
 

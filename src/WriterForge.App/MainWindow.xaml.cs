@@ -435,6 +435,12 @@ public partial class MainWindow : RibbonWindow
         dlg.ShowDialog();
     }
 
+    private void MoreUnderlines_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new FontDialogWindow(Editor, _settings) { Owner = this };
+        dlg.ShowDialog();
+    }
+
     private void ClearFormatting_Click(object sender, RoutedEventArgs e) => Editor.ClearFormatting();
     private void FontColor_Click(object sender, RoutedEventArgs e) => Editor.ShowFontColorMenu(FontColorBtn);
     private void Highlight_Click(object sender, RoutedEventArgs e) => Editor.ShowHighlightMenu(HighlightBtn);

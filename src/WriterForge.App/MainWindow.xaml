@@ -224,6 +224,8 @@
                         <MenuItem Header="Dash dot" Click="UnderlineStyle_Click" Tag="DashDot" Icon="pack://application:,,,/assets/icons/dash-dot.png"/>
                         <MenuItem Header="Dash dot dot" Click="UnderlineStyle_Click" Tag="DashDotDot" Icon="pack://application:,,,/assets/icons/dash-dot-dot.png"/>
                         <Separator/>
+                        <MenuItem Header="More Underlines..." Click="MoreUnderlines_Click" Icon="pack://application:,,,/assets/icons/underline-colour-s2e-s2e-s2e.png"/>
+                        <Separator/>
                         <MenuItem Header="Underline colour..." Click="UnderlineColor_Click" Icon="pack://application:,,,/assets/icons/underline-colour-s2e-s2e-s2e.png"/>
                     </local:MenuButton>
                     <RibbonToggleButton x:Name="StrikeToggle" Label="abc" ToolTip="Strikethrough" Click="Strike_Click" SmallImageSource="pack://application:,,,/assets/icons/abc.png" LargeImageSource="pack://application:,,,/assets/icons/abc.png"/>
