@@ -17,10 +17,20 @@ namespace WriterForge.Editor.Documents
         public string Name { get; set; } = "";
         public string? FontFamily { get; set; }
         public double? FontSize { get; set; }
-        public bool Bold { get; set; }
-        public bool Italic { get; set; }
+        /// <summary>Tri-state: null = inherit from the based-on style.</summary>
+        public bool? Bold { get; set; }
+        /// <summary>Tri-state: null = inherit from the based-on style.</summary>
+        public bool? Italic { get; set; }
         /// <summary>Left | Center | Right | Justify.</summary>
         public string? Alignment { get; set; }
+        /// <summary>Font colour, hex RRGGBB (null = automatic / inherit).</summary>
+        public string? Color { get; set; }
+        /// <summary>Parent style key for property inheritance (null = document default).</summary>
+        public string? BasedOn { get; set; }
+        /// <summary>Style applied to the paragraph after this one (null = same style).</summary>
+        public string? FollowingStyle { get; set; }
+        /// <summary>Hide the style from gallery/pane lists.</summary>
+        public bool Hidden { get; set; }
         /// <summary>Space before / left / right / after in DIPs (null = auto).</summary>
         public double? MarginLeft { get; set; }
         public double? MarginTop { get; set; }
@@ -34,6 +44,19 @@ namespace WriterForge.Editor.Documents
         public string? LineHeightRule { get; set; }
         /// <summary>Bottom border thickness in DIPs (heading rule, null = none).</summary>
         public double? RuleBelow { get; set; }
+
+        // Character-level effects (set via the style dialog's Format menu).
+        /// <summary>Underline style key: Single/Thick/Dotted/Dashed/DashDot/DashDotDot,
+        /// "None" = explicitly off, null = inherit.</summary>
+        public string? Underline { get; set; }
+        /// <summary>Tri-state strikethrough (null = inherit).</summary>
+        public bool? Strikethrough { get; set; }
+        /// <summary>"Subscript" | "Superscript" | "Baseline" (null = inherit).</summary>
+        public string? Baseline { get; set; }
+        /// <summary>Custom tab stops (null = inherit / default tabs).</summary>
+        public List<TabStop>? TabStops { get; set; }
+        /// <summary>Proofing language as a BCP-47 tag (null = inherit).</summary>
+        public string? Language { get; set; }
 
         // Line and Page Breaks flags (Word stores these on styles too).
         public bool WidowOrphan { get; set; } = true;

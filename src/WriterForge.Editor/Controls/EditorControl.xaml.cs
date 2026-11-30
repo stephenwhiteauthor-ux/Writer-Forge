@@ -28,7 +28,7 @@ namespace WriterForge.Editor.Controls
 
         private bool _suspendDirty;
         private int _customStyleCounter;
-        private readonly List<CustomStyleRecord> _customStyles = new();
+        private readonly List<TemplateStyleRecord> _customStyles = new();
 
         // Proofing (spell + grammar underlines, suggestions)
         private static readonly Regex ProofWordPattern = new(@"[\p{L}][\p{L}'’\-]*", RegexOptions.Compiled);
@@ -44,8 +44,16 @@ namespace WriterForge.Editor.Controls
         };
         private bool _reexpandingTabs;
         private bool _suppressPageEditEvents;
-        /// <summary>Theme-generated styles for the six built-in paragraph styles.</summary>
+        /// <summary>Theme-generated styles for the built-in paragraph styles (pre-override).</summary>
+        private Dictionary<string, Style> _themeStyles = new();
+        /// <summary>Effective styles: theme base + template/custom overrides + based-on chain.</summary>
         private Dictionary<string, Style> _builtInStyles = new();
+        private readonly Dictionary<string, TemplateStyleRecord> _effectiveCache = new();
+        private readonly HashSet<string> _styleResolving = new();
+        /// <summary>Custom styles the user removed from the ribbon gallery.</summary>
+        private readonly HashSet<string> _galleryUnpinned = new(StringComparer.Ordinal);
+        /// <summary>Paragraph + following style captured on Enter, applied after the split.</summary>
+        private (Paragraph Para, string FollowingKey)? _pendingFollowing;
         private bool _outlineView;
         private readonly HashSet<Paragraph> _outlineCollapsed = new();
         private bool _showMarks;
@@ -91,6 +99,7 @@ namespace WriterForge.Editor.Controls
         public EditorControl()
         {
             InitializeComponent();
+            _paneReady = true;
             Document.TextChanged += Document_TextChanged;
             Document.SelectionChanged += Document_SelectionChanged;
             Document.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
@@ -134,6 +143,11 @@ namespace WriterForge.Editor.Controls
                 if (IsClipboardPaneVisible) RefreshClipboardList();
             };
 
+            ParagraphStylesChanged += (_, _) =>
+            {
+                if (IsStylesPaneVisible) RefreshStylesPane();
+            };
+
             _marksTimer.Tick += (_, _) => { _marksTimer.Stop(); RefreshMarks(); };
             PagePreview.PagesEdited += (_, _) =>
             {
@@ -152,7 +166,8 @@ namespace WriterForge.Editor.Controls
                 }
                 SetDirty(true);
             };
-            _builtInStyles = ThemeService.BuildStyles(Metadata);
+            _themeStyles = ThemeService.BuildStyles(Metadata);
+            _builtInStyles = new Dictionary<string, Style>(_themeStyles);
         }
 
         /// <summary>Access to the underlying document for services (spell check, stats, export).</summary>
@@ -239,7 +254,10 @@ namespace WriterForge.Editor.Controls
         private static TemplateStyleRecord CloneStyleRecord(TemplateStyleRecord r) => new()
         {
             Key = r.Key, Name = r.Name, FontFamily = r.FontFamily, FontSize = r.FontSize,
-            Bold = r.Bold, Italic = r.Italic, Alignment = r.Alignment,
+            Bold = r.Bold, Italic = r.Italic, Alignment = r.Alignment, Color = r.Color,
+            BasedOn = r.BasedOn, FollowingStyle = r.FollowingStyle, Hidden = r.Hidden,
+            Underline = r.Underline, Strikethrough = r.Strikethrough, Baseline = r.Baseline,
+            TabStops = r.TabStops?.Select(t => t.Clone()).ToList(), Language = r.Language,
             MarginLeft = r.MarginLeft, MarginTop = r.MarginTop,
             MarginRight = r.MarginRight, MarginBottom = r.MarginBottom,
             TextIndent = r.TextIndent, LineHeight = r.LineHeight,
@@ -247,6 +265,7 @@ namespace WriterForge.Editor.Controls
             WidowOrphan = r.WidowOrphan, KeepWithNext = r.KeepWithNext,
             KeepLinesTogether = r.KeepLinesTogether, PageBreakBefore = r.PageBreakBefore,
             SuppressLineNumbers = r.SuppressLineNumbers, NoHyphenate = r.NoHyphenate,
+            MirrorIndents = r.MirrorIndents, ContextualSpacing = r.ContextualSpacing,
         };
 
         public void LoadDocument(string path)
@@ -341,7 +360,7 @@ namespace WriterForge.Editor.Controls
             {
                 DocumentAnnotations.Collect(Document.Document, Metadata);
                 Metadata.CustomStyles = _customStyles.Count > 0
-                    ? new List<CustomStyleRecord>(_customStyles)
+                    ? new List<TemplateStyleRecord>(_customStyles)
                     : null;
                 Metadata.Bookmarks = _bookmarks.Count > 0
                     ? new List<BookmarkRecord>(_bookmarks)
@@ -428,6 +447,7 @@ namespace WriterForge.Editor.Controls
             }
             SyncToolbar();
             NotifyCaretParagraph();
+            if (_inspectorVisible) RefreshInspector();
         }
 
         // ---------- Status ----------
@@ -2415,6 +2435,22 @@ namespace WriterForge.Editor.Controls
             }
         }
 
+        /// <summary>
+        /// After an Enter split, apply the captured "style for following
+        /// paragraph" to the paragraph now holding the caret. Skipped when the
+        /// caret never left the original paragraph (split didn't happen).
+        /// </summary>
+        private void ApplyPendingFollowingStyle()
+        {
+            if (_pendingFollowing is not { } pending) return;
+            _pendingFollowing = null;
+            var caretPara = (Keyboard.FocusedElement as RichTextBox)?.CaretPosition?.Paragraph
+                            ?? Document.CaretPosition.Paragraph;
+            if (caretPara is null || ReferenceEquals(caretPara, pending.Para)) return;
+            ApplyParagraphStyle(pending.FollowingKey);
+            SyncToolbar();
+        }
+
         /// <summary>After a .docx import, resolve style tags to the built-in style objects.</summary>
         private void ApplyImportedStyles()
         {
@@ -3972,6 +4008,23 @@ namespace WriterForge.Editor.Controls
                 }
                 return;
             }
+            // Enter in a body editor: the split paragraph takes the style's
+            // "style for following paragraph" (Word behaviour). Detected after
+            // the split via a queued callback — see ApplyPendingFollowingStyle.
+            if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.None &&
+                Keyboard.FocusedElement is RichTextBox rtb &&
+                (ReferenceEquals(rtb, Document) || PagePreview.GetPageDocuments().Contains(rtb.Document)))
+            {
+                var para = rtb.CaretPosition?.Paragraph;
+                var key = para is null ? null : EditorTags.GetStyleKey(para);
+                var following = key is null ? null : EffectiveStyleRecord(key)?.FollowingStyle;
+                if (following is not null && following != key)
+                {
+                    _pendingFollowing = (para!, following);
+                    Dispatcher.BeginInvoke(new Action(ApplyPendingFollowingStyle),
+                        DispatcherPriority.Input);
+                }
+            }
             if (_activeMath is null) return;
             if (_activeMath.IsKeyboardFocused) return;
             // printable keys → feed the equation's linear parser directly;
@@ -4127,17 +4180,28 @@ namespace WriterForge.Editor.Controls
         /// <summary>Rebuild built-in styles from metadata and re-apply to styled paragraphs.</summary>
         private void RefreshThemeStyles(bool markDirty = true)
         {
-            _builtInStyles = ThemeService.BuildStyles(Metadata);
-            // Template style definitions override the theme-generated styles.
-            if (Metadata.StyleDefinitions is { Count: > 0 } defs)
-            {
-                var ruleBrush = ThemeService.ParseColor(Metadata.AccentColor) ?? Brushes.Gray;
+            _themeStyles = ThemeService.BuildStyles(Metadata);
+            _effectiveCache.Clear();
+            var ruleBrush = ThemeService.ParseColor(Metadata.AccentColor) ?? Brushes.Gray;
+            _builtInStyles = new Dictionary<string, Style>(_themeStyles);
+
+            // Rebuild every key that carries an explicit record (template def or
+            // custom style) or sits under a non-default based-on chain.
+            var keys = new HashSet<string>(_themeStyles.Keys, StringComparer.Ordinal);
+            if (Metadata.StyleDefinitions is { } defs)
                 foreach (var d in defs)
-                {
-                    if (string.IsNullOrEmpty(d.Key)) continue;
-                    _builtInStyles[d.Key] = ThemeService.BuildStyleFromRecord(d, ruleBrush);
-                }
+                    if (!string.IsNullOrEmpty(d.Key)) keys.Add(d.Key);
+            foreach (var c in _customStyles) keys.Add(c.Key);
+
+            foreach (var key in keys)
+            {
+                if (FindExplicitStyleRecord(key) is null && DefaultParentFor(key) is null)
+                    continue; // untouched root style — keep the theme style as-is
+                var eff = EffectiveStyleRecord(key);
+                if (eff is not null)
+                    _builtInStyles[key] = ThemeService.BuildStyleFromRecord(eff, ruleBrush);
             }
+
             foreach (var para in BlockTree.AllParagraphs(Document.Document))
             {
                 var key = EditorTags.GetStyleKey(para);
@@ -7705,10 +7769,20 @@ namespace WriterForge.Editor.Controls
         public static readonly (string Name, string Key)[] BuiltInStyles =
         {
             ("Normal", "StyleNormal"),
+            ("No Spacing", "StyleNoSpacing"),
+            ("Title", "StyleTitle"),
+            ("Subtitle", "StyleSubtitle"),
             ("Heading 1", "StyleHeading1"),
             ("Heading 2", "StyleHeading2"),
             ("Heading 3", "StyleHeading3"),
+            ("Heading 4", "StyleHeading4"),
+            ("Heading 5", "StyleHeading5"),
+            ("Heading 6", "StyleHeading6"),
+            ("Heading 7", "StyleHeading7"),
+            ("Heading 8", "StyleHeading8"),
+            ("Heading 9", "StyleHeading9"),
             ("Quote", "StyleQuote"),
+            ("Intense Quote", "StyleIntenseQuote"),
             ("Caption", "StyleCaption"),
         };
 
@@ -7813,44 +7887,45 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Snapshot the selection's formatting into a persistable style record.</summary>
-        private static CustomStyleRecord BuildStyleRecord(string name, string key, TextSelection sel)
+        private static TemplateStyleRecord BuildStyleRecord(string name, string key, TextSelection sel)
         {
             var family = sel.GetPropertyValue(TextElement.FontFamilyProperty) as FontFamily;
             var size = sel.GetPropertyValue(TextElement.FontSizeProperty) as double?;
             var weight = sel.GetPropertyValue(TextElement.FontWeightProperty) as FontWeight?;
             var fontStyle = sel.GetPropertyValue(TextElement.FontStyleProperty) as FontStyle?;
             var align = sel.GetPropertyValue(Paragraph.TextAlignmentProperty) as TextAlignment?;
+            var fg = sel.GetPropertyValue(TextElement.ForegroundProperty) as Brush;
+            var margin = sel.GetPropertyValue(Block.MarginProperty) as Thickness?;
 
-            return new CustomStyleRecord
+            return new TemplateStyleRecord
             {
                 Name = name,
                 Key = key,
                 FontFamily = family?.Source,
                 FontSize = size,
-                Bold = weight == FontWeights.Bold,
-                Italic = fontStyle == FontStyles.Italic,
+                Bold = weight is { } w ? w.ToOpenTypeWeight() >= 600 : null,
+                Italic = fontStyle == FontStyles.Italic ? true : null,
                 Alignment = align?.ToString(),
+                Color = ThemeService.ToHex(fg),
+                MarginTop = margin is { } m ? ValidDim(m.Top) : null,
+                MarginBottom = margin is { } m2 ? ValidDim(m2.Bottom) : null,
+                MarginLeft = margin is { } m3 ? ValidDim(m3.Left) : null,
+                MarginRight = margin is { } m4 ? ValidDim(m4.Right) : null,
             };
         }
+
+        private static double? ValidDim(double v) =>
+            double.IsNaN(v) ? null : v;
 
         /// <summary>Recreate custom styles saved in .wforge metadata after a load.</summary>
         private void RestoreCustomStyles(DocumentMetadata metadata)
         {
             if (metadata.CustomStyles is not { Count: > 0 } records) return;
 
+            var ruleBrush = ThemeService.ParseColor(metadata.AccentColor) ?? Brushes.Gray;
             foreach (var r in records)
             {
-                var style = new Style(typeof(Paragraph));
-                if (r.FontFamily is not null)
-                    style.Setters.Add(new Setter(TextElement.FontFamilyProperty, new FontFamily(r.FontFamily)));
-                if (r.FontSize is not null)
-                    style.Setters.Add(new Setter(TextElement.FontSizeProperty, r.FontSize.Value));
-                style.Setters.Add(new Setter(TextElement.FontWeightProperty,
-                    r.Bold ? FontWeights.Bold : FontWeights.Normal));
-                style.Setters.Add(new Setter(TextElement.FontStyleProperty,
-                    r.Italic ? FontStyles.Italic : FontStyles.Normal));
-                if (Enum.TryParse<TextAlignment>(r.Alignment, out var align))
-                    style.Setters.Add(new Setter(Paragraph.TextAlignmentProperty, align));
+                var style = ThemeService.BuildStyleFromRecord(r, ruleBrush);
 
                 if (!Resources.Contains(r.Key))
                     Resources.Add(r.Key, style);
@@ -7861,6 +7936,686 @@ namespace WriterForge.Editor.Controls
                     _customStyleCounter = Math.Max(_customStyleCounter, n);
             }
             ParagraphStylesChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        // ---------- Style management: hierarchy, summaries, pane ----------
+
+        /// <summary>Parent style key used when a record doesn't specify BasedOn.</summary>
+        private static string? DefaultParentFor(string key) =>
+            key == "StyleNormal" ? null : "StyleNormal";
+
+        /// <summary>
+        /// Default "style for following paragraph" — Word returns to Normal
+        /// after headings, titles and quotes. Other styles continue themselves.
+        /// </summary>
+        private static string? DefaultFollowingFor(string key) =>
+            key.StartsWith("StyleHeading", StringComparison.Ordinal) ||
+            key is "StyleTitle" or "StyleSubtitle" or "StyleQuote" or "StyleIntenseQuote"
+                ? "StyleNormal" : null;
+
+        /// <summary>Explicit style record: user custom first, then template definition.</summary>
+        private TemplateStyleRecord? FindExplicitStyleRecord(string key) =>
+            _customStyles.FirstOrDefault(c => c.Key == key)
+            ?? Metadata.StyleDefinitions?.FirstOrDefault(d => d.Key == key);
+
+        /// <summary>Cloned explicit record for editing; null when the style has none.</summary>
+        public TemplateStyleRecord? GetStyleDefinitionForEdit(string key) =>
+            FindExplicitStyleRecord(key) is { } r ? CloneStyleRecord(r) : null;
+
+        /// <summary>Display name for a style key (explicit record, then built-in table).</summary>
+        private string StyleDisplayName(string key)
+        {
+            if (FindExplicitStyleRecord(key) is { Name.Length: > 0 } r) return r.Name;
+            foreach (var b in BuiltInStyles)
+                if (b.Key == key) return b.Name;
+            return key;
+        }
+
+        /// <summary>
+        /// Resolve a style key to its effective record: based-on parent chain,
+        /// then the theme-generated base, then the explicit record on top.
+        /// Null fields inherit; cycles are broken by the resolving set.
+        /// </summary>
+        private TemplateStyleRecord? EffectiveStyleRecord(string key)
+        {
+            if (_effectiveCache.TryGetValue(key, out var cached)) return cached;
+            var rec = BuildEffectiveStyleRecord(key, FindExplicitStyleRecord(key));
+            if (rec is not null) _effectiveCache[key] = rec;
+            return rec;
+        }
+
+        /// <summary>
+        /// Effective record with a draft explicit record overlaid — used by the
+        /// style dialog for live preview without touching the document.
+        /// </summary>
+        public TemplateStyleRecord? PreviewStyleRecord(string key, TemplateStyleRecord draft) =>
+            BuildEffectiveStyleRecord(key, draft);
+
+        private TemplateStyleRecord? BuildEffectiveStyleRecord(string key, TemplateStyleRecord? explicitRec)
+        {
+            if (!_styleResolving.Add(key)) return null;
+            try
+            {
+                var themeBase = _themeStyles.TryGetValue(key, out var ts)
+                    ? ThemeService.CaptureStyle(key, StyleDisplayName(key), ts)
+                    : null;
+                var parentKey = explicitRec?.BasedOn ?? DefaultParentFor(key);
+                var parentEff = parentKey is not null && parentKey != key
+                    ? EffectiveStyleRecord(parentKey)
+                    : null;
+
+                var merged = new TemplateStyleRecord { Key = key };
+                OverlayStyleRecord(merged, parentEff);
+                OverlayStyleRecord(merged, themeBase);
+                OverlayStyleRecord(merged, explicitRec);
+                merged.Name = explicitRec?.Name is { Length: > 0 } n ? n
+                    : themeBase?.Name is { Length: > 0 } tn ? tn
+                    : StyleDisplayName(key);
+                merged.BasedOn = explicitRec?.BasedOn;
+                // FollowingStyle: null = built-in default, "" = explicitly the
+                // same style, otherwise the named next style.
+                merged.FollowingStyle = explicitRec?.FollowingStyle switch
+                {
+                    { Length: > 0 } f => f,
+                    "" => null,
+                    _ => DefaultFollowingFor(key),
+                };
+                merged.Hidden = explicitRec?.Hidden == true;
+                return merged;
+            }
+            finally
+            {
+                _styleResolving.Remove(key);
+            }
+        }
+
+        /// <summary>Copy every specified field from src onto dst (src wins).</summary>
+        private static void OverlayStyleRecord(TemplateStyleRecord dst, TemplateStyleRecord? src)
+        {
+            if (src is null) return;
+            if (src.FontFamily is not null) dst.FontFamily = src.FontFamily;
+            if (src.FontSize is { } fs) dst.FontSize = fs;
+            if (src.Bold is { } b) dst.Bold = b;
+            if (src.Italic is { } i) dst.Italic = i;
+            if (src.Alignment is not null) dst.Alignment = src.Alignment;
+            if (src.Color is not null) dst.Color = src.Color;
+            if (src.MarginLeft is { } ml) dst.MarginLeft = ml;
+            if (src.MarginTop is { } mt) dst.MarginTop = mt;
+            if (src.MarginRight is { } mr) dst.MarginRight = mr;
+            if (src.MarginBottom is { } mb) dst.MarginBottom = mb;
+            if (src.TextIndent is { } ti) dst.TextIndent = ti;
+            if (src.LineHeight is { } lh) dst.LineHeight = lh;
+            if (src.LineHeightRule is not null) dst.LineHeightRule = src.LineHeightRule;
+            if (src.RuleBelow is { } rb) dst.RuleBelow = rb;
+            if (src.Underline is not null) dst.Underline = src.Underline;
+            if (src.Strikethrough is { } st) dst.Strikethrough = st;
+            if (src.Baseline is not null) dst.Baseline = src.Baseline;
+            if (src.TabStops is { } ts) dst.TabStops = ts.Select(t => t.Clone()).ToList();
+            if (src.Language is not null) dst.Language = src.Language;
+            // Break flags merge additively (a child can add, not remove); WidowOrphan
+            // is the exception since its record default is "on".
+            dst.WidowOrphan &= src.WidowOrphan;
+            dst.KeepWithNext |= src.KeepWithNext;
+            dst.KeepLinesTogether |= src.KeepLinesTogether;
+            dst.PageBreakBefore |= src.PageBreakBefore;
+            dst.SuppressLineNumbers |= src.SuppressLineNumbers;
+            dst.NoHyphenate |= src.NoHyphenate;
+            dst.MirrorIndents |= src.MirrorIndents;
+            dst.ContextualSpacing |= src.ContextualSpacing;
+        }
+
+        /// <summary>Flat, effective view of one style for UI (pane, gallery, inspector).</summary>
+        public sealed class StyleSummary
+        {
+            public string Key { get; set; } = "";
+            public string Name { get; set; } = "";
+            public bool IsCustom { get; set; }
+            public bool IsInGallery { get; set; }
+            public int UsageCount { get; set; }
+            public string? BasedOnKey { get; set; }
+            public string? FollowingKey { get; set; }
+            public string? FontFamily { get; set; }
+            public double? FontSize { get; set; }
+            public bool Bold { get; set; }
+            public bool Italic { get; set; }
+            public string? Color { get; set; }
+            public string? Alignment { get; set; }
+            public double? SpaceBefore { get; set; }
+            public double? SpaceAfter { get; set; }
+            public double? IndentLeft { get; set; }
+            public bool Hidden { get; set; }
+        }
+
+        /// <summary>All selectable styles with their effective formatting.</summary>
+        public List<StyleSummary> GetStyleSummaries()
+        {
+            var usage = BlockTree.AllParagraphs(Document.Document)
+                .Select(p => EditorTags.GetStyleKey(p))
+                .Where(k => k is not null)
+                .GroupBy(k => k!)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            var list = new List<StyleSummary>();
+            foreach (var (_, key) in GetParagraphStyles())
+            {
+                var rec = EffectiveStyleRecord(key);
+                list.Add(new StyleSummary
+                {
+                    Key = key,
+                    Name = rec?.Name ?? StyleDisplayName(key),
+                    IsCustom = !BuiltInStyles.Any(b => b.Key == key),
+                    IsInGallery = IsStyleInGallery(key),
+                    UsageCount = usage.GetValueOrDefault(key),
+                    BasedOnKey = rec?.BasedOn,
+                    FollowingKey = rec?.FollowingStyle,
+                    FontFamily = rec?.FontFamily,
+                    FontSize = rec?.FontSize,
+                    Bold = rec?.Bold == true,
+                    Italic = rec?.Italic == true,
+                    Color = rec?.Color,
+                    Alignment = rec?.Alignment,
+                    SpaceBefore = rec?.MarginTop,
+                    SpaceAfter = rec?.MarginBottom,
+                    IndentLeft = rec?.MarginLeft,
+                    Hidden = rec?.Hidden == true,
+                });
+            }
+            return list;
+        }
+
+        /// <summary>Gallery membership: built-ins always show; customs can be unpinned.</summary>
+        public bool IsStyleInGallery(string key) =>
+            BuiltInStyles.Any(b => b.Key == key) || !_galleryUnpinned.Contains(key);
+
+        /// <summary>Pin/unpin a custom style to the ribbon gallery.</summary>
+        public void SetStyleInGallery(string key, bool on)
+        {
+            if (BuiltInStyles.Any(b => b.Key == key)) return;
+            if (on) _galleryUnpinned.Remove(key); else _galleryUnpinned.Add(key);
+            GalleryStylesChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>Raised when gallery membership changes (for ribbon repopulation).</summary>
+        public event EventHandler? GalleryStylesChanged;
+
+        /// <summary>Rebuild styles after a record change and notify listeners.</summary>
+        private void RebuildStyles()
+        {
+            _effectiveCache.Clear();
+            RefreshThemeStyles(markDirty: true);
+            ParagraphStylesChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <summary>
+        /// Create a new custom style from a record (New Style dialog).
+        /// Returns the assigned key.
+        /// </summary>
+        public string CreateStyleDefinition(TemplateStyleRecord record)
+        {
+            var key = $"Custom{++_customStyleCounter}";
+            record.Key = key;
+            if (string.IsNullOrWhiteSpace(record.Name)) record.Name = "Custom Style";
+            record.BasedOn ??= "StyleNormal";
+            _customStyles.Add(record);
+            var ruleBrush = ThemeService.ParseColor(Metadata.AccentColor) ?? Brushes.Gray;
+            if (EffectiveStyleRecord(key) is { } eff)
+                Resources[key] = ThemeService.BuildStyleFromRecord(eff, ruleBrush);
+            RebuildStyles();
+            return key;
+        }
+
+        /// <summary>
+        /// Update an existing style definition (Modify Style dialog, rename,
+        /// update-to-match). Built-in keys store an override record.
+        /// </summary>
+        public void UpdateStyleDefinition(TemplateStyleRecord record)
+        {
+            var key = record.Key;
+            if (_customStyles.RemoveAll(c => c.Key == key) > 0)
+            {
+                _customStyles.Add(record);
+            }
+            else
+            {
+                Metadata.StyleDefinitions ??= new List<TemplateStyleRecord>();
+                Metadata.StyleDefinitions.RemoveAll(d => d.Key == key);
+                Metadata.StyleDefinitions.Add(record);
+            }
+            RebuildStyles();
+        }
+
+        /// <summary>Hide/show a style in the gallery and styles pane.</summary>
+        public void SetStyleHidden(string key, bool hidden)
+        {
+            var rec = FindExplicitStyleRecord(key) is { } e
+                ? CloneStyleRecord(e)
+                : new TemplateStyleRecord { Key = key, BasedOn = DefaultParentFor(key) };
+            rec.Hidden = hidden;
+            UpdateStyleDefinition(rec);
+        }
+
+        /// <summary>Delete a style; paragraphs using it fall back to its base.</summary>
+        public bool DeleteStyle(string key)
+        {
+            var removed = FindExplicitStyleRecord(key);
+            var isBuiltIn = BuiltInStyles.Any(b => b.Key == key);
+            if (removed is null && isBuiltIn) return false;   // untouched built-in
+            if (removed is null) return false;
+
+            var fallback = removed.BasedOn ?? "StyleNormal";
+            _customStyles.RemoveAll(c => c.Key == key);
+            Metadata.StyleDefinitions?.RemoveAll(d => d.Key == key);
+            Resources.Remove(key);
+
+            foreach (var para in BlockTree.AllParagraphs(Document.Document)
+                         .Where(p => EditorTags.GetStyleKey(p) == key))
+            {
+                EditorTags.SetStyleKey(para, fallback);
+                if (_builtInStyles.TryGetValue(fallback, out var fs)) para.Style = fs;
+            }
+            RebuildStyles();
+            return true;
+        }
+
+        /// <summary>Rename a style (creates an override record for built-ins).</summary>
+        public void RenameStyle(string key, string newName)
+        {
+            if (FindExplicitStyleRecord(key) is { } existing)
+            {
+                var copy = CloneStyleRecord(existing);
+                copy.Name = newName;
+                UpdateStyleDefinition(copy);
+            }
+            else
+            {
+                UpdateStyleDefinition(new TemplateStyleRecord
+                {
+                    Key = key, Name = newName, BasedOn = DefaultParentFor(key),
+                });
+            }
+        }
+
+        /// <summary>
+        /// Update a style's definition to match the current selection's
+        /// formatting (Word's "Update Style to Match Selection").
+        /// </summary>
+        public bool UpdateStyleToMatchSelection(string key)
+        {
+            var para = SelectedParagraphs().FirstOrDefault()
+                ?? Document.CaretPosition.Paragraph;
+            if (para is null) return false;
+
+            var existing = FindExplicitStyleRecord(key);
+            var rec = existing is null
+                ? new TemplateStyleRecord { Key = key }
+                : CloneStyleRecord(existing);
+            rec.Name = rec.Name.Length > 0 ? rec.Name : StyleDisplayName(key);
+            rec.BasedOn ??= DefaultParentFor(key);
+
+            rec.FontFamily = (para.GetValue(TextElement.FontFamilyProperty) as FontFamily)?.Source;
+            rec.FontSize = para.GetValue(TextElement.FontSizeProperty) as double?;
+            rec.Bold = para.GetValue(TextElement.FontWeightProperty) is FontWeight w
+                ? w.ToOpenTypeWeight() >= 600 : null;
+            rec.Italic = para.GetValue(TextElement.FontStyleProperty) is FontStyle fs
+                ? fs == FontStyles.Italic : null;
+            rec.Color = ThemeService.ToHex(para.GetValue(TextElement.ForegroundProperty) as Brush);
+            rec.Alignment = (para.GetValue(Paragraph.TextAlignmentProperty) as TextAlignment?)
+                ?.ToString();
+            if (para.GetValue(Block.MarginProperty) is Thickness m)
+            {
+                rec.MarginTop = ValidDim(m.Top); rec.MarginBottom = ValidDim(m.Bottom);
+                rec.MarginLeft = ValidDim(m.Left); rec.MarginRight = ValidDim(m.Right);
+            }
+            if (para.GetValue(Paragraph.TextIndentProperty) is double ti && !double.IsNaN(ti))
+                rec.TextIndent = ti;
+            if (para.GetValue(Paragraph.LineHeightProperty) is double lh && !double.IsNaN(lh))
+            {
+                rec.LineHeight = lh;
+                rec.LineHeightRule = para.GetValue(EditorTags.LineHeightRuleProperty) switch
+                {
+                    1 => "atLeast", 2 => "exact", _ => "multiple",
+                };
+            }
+            // Decorations/baseline may live on runs rather than the paragraph.
+            object? InlineValue(DependencyProperty dp)
+            {
+                var v = para.GetValue(dp);
+                if (v is not null) return v;
+                foreach (var run in para.Inlines)
+                {
+                    if (run is Run r && r.GetValue(dp) is { } rv) return rv;
+                    if (run is Span s && s.GetValue(dp) is { } sv) return sv;
+                }
+                return null;
+            }
+            if (InlineValue(Inline.TextDecorationsProperty) is TextDecorationCollection tdc)
+            {
+                rec.Underline = ThemeService.UnderlineKeyOf(tdc) ?? "None";
+                rec.Strikethrough =
+                    tdc.Any(d => d.Location == TextDecorationLocation.Strikethrough);
+            }
+            else
+            {
+                rec.Underline = "None";
+                rec.Strikethrough = false;
+            }
+            rec.Baseline = InlineValue(Inline.BaselineAlignmentProperty) is BaselineAlignment ba
+                ? ba.ToString() : null;
+            if (EditorTags.GetTabStops(para) is { Count: > 0 } stops)
+                rec.TabStops = stops.Select(t => t.Clone()).ToList();
+            if (para.GetValue(FrameworkElement.LanguageProperty)
+                    is System.Windows.Markup.XmlLanguage lang)
+                rec.Language = lang.IetfLanguageTag;
+
+            UpdateStyleDefinition(rec);
+            return true;
+        }
+
+        // ---------- Styles pane ----------
+
+        /// <summary>Show/hide the styles task pane (docked right of the editor).</summary>
+        public void SetStylesPaneVisible(bool on)
+        {
+            StylesPane.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on) RefreshStylesPane();
+        }
+
+        public void ToggleStylesPane() =>
+            SetStylesPaneVisible(StylesPane.Visibility != Visibility.Visible);
+
+        public bool IsStylesPaneVisible => StylesPane.Visibility == Visibility.Visible;
+
+        private string _styleFilter = "all";
+        private string _styleSearch = "";
+        private string _styleSort = "name";
+        private bool _showStylePreviews = true;
+        private bool _inspectorVisible;
+        /// <summary>False until InitializeComponent finishes — pane change events
+        /// (IsSelected/IsChecked in XAML) fire during load, before StylesList exists.</summary>
+        private bool _paneReady;
+
+        /// <summary>Rebuild the styles pane list from current style summaries.</summary>
+        private void RefreshStylesPane()
+        {
+            if (!_paneReady) return;
+            StylesList.Items.Clear();
+            var query = _styleSearch.Trim();
+            var styles = GetStyleSummaries();
+            styles = _styleSort switch
+            {
+                "nameDesc" => styles.OrderByDescending(s => s.Name,
+                    StringComparer.CurrentCultureIgnoreCase).ToList(),
+                "usage" => styles.OrderByDescending(s => s.UsageCount)
+                    .ThenBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToList(),
+                _ => styles.OrderBy(s => s.Name,
+                    StringComparer.CurrentCultureIgnoreCase).ToList(),
+            };
+            foreach (var s in styles)
+            {
+                // "hidden" filter lists only hidden styles; other filters skip them.
+                if (_styleFilter == "hidden" ? !s.Hidden : s.Hidden) continue;
+                if (_styleFilter == "custom" && !s.IsCustom) continue;
+                if (_styleFilter == "recommended" && s.IsCustom) continue;
+                if (_styleFilter == "inuse" && s.UsageCount == 0) continue;
+                if (query.Length > 0 &&
+                    s.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) < 0)
+                    continue;
+                StylesList.Items.Add(BuildStyleListItem(s));
+            }
+            RefreshInspector();
+        }
+
+        private ListBoxItem BuildStyleListItem(StyleSummary s)
+        {
+            var panel = new StackPanel { Margin = new Thickness(8, 5, 8, 5) };
+            if (_showStylePreviews)
+            {
+                var preview = new TextBlock
+                {
+                    Text = s.Name,
+                    FontSize = s.FontSize ?? 13,
+                    FontWeight = s.Bold ? FontWeights.Bold : FontWeights.Normal,
+                    FontStyle = s.Italic ? FontStyles.Italic : FontStyles.Normal,
+                    FontFamily = s.FontFamily is { Length: > 0 } ff ? new FontFamily(ff) : null,
+                    Foreground = ThemeService.ParseColor(s.Color) ?? Brushes.Black,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                };
+                if (s.Alignment == "Center") preview.TextAlignment = TextAlignment.Center;
+                else if (s.Alignment == "Right") preview.TextAlignment = TextAlignment.Right;
+                panel.Children.Add(preview);
+            }
+            else
+            {
+                panel.Children.Add(new TextBlock
+                {
+                    Text = s.Name, FontSize = 12,
+                    FontWeight = s.IsCustom ? FontWeights.Normal : FontWeights.SemiBold,
+                });
+            }
+            var item = new ListBoxItem
+            {
+                Content = panel,
+                Tag = s.Key,
+                ToolTip = $"{s.Name}\nBased on: {StyleDisplayName(s.BasedOnKey ?? "StyleNormal")}" +
+                          (s.FollowingKey is { Length: > 0 } fk
+                              ? $"\nNext style: {StyleDisplayName(fk)}" : "") +
+                          $"\nUsed {s.UsageCount}×" +
+                          (s.IsCustom ? "\n(Custom style)" : "") +
+                          (s.Hidden ? "\n(Hidden)" : ""),
+            };
+            return item;
+        }
+
+        private void StylesPane_Closed(object sender, RoutedEventArgs e) =>
+            SetStylesPaneVisible(false);
+
+        private void StyleFilter_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (StyleFilterBox.SelectedItem is ComboBoxItem { Tag: string tag })
+                _styleFilter = tag;
+            RefreshStylesPane();
+        }
+
+        private void StyleSort_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (StyleSortBox.SelectedItem is ComboBoxItem { Tag: string tag })
+                _styleSort = tag;
+            RefreshStylesPane();
+        }
+
+        private void StyleSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            _styleSearch = StyleSearchBox.Text;
+            RefreshStylesPane();
+        }
+
+        private void StylesList_Apply_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is { } key) SetStyle(key);
+        }
+
+        private void StylesList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (StylesList.SelectedItem is ListBoxItem { Tag: string key })
+            {
+                SetStyle(key);
+                var custom = !BuiltInStyles.Any(b => b.Key == key);
+                StylesGalleryMenuItem.Header = IsStyleInGallery(key) && custom
+                    ? "Remove from Gallery" : "Add to Gallery";
+                StylesGalleryMenuItem.IsEnabled = custom;
+                StylesHideMenuItem.Header =
+                    GetStyleSummaries().FirstOrDefault(s => s.Key == key)?.Hidden == true
+                        ? "Unhide Style" : "Hide Style";
+            }
+        }
+
+        private string? SelectedStyleKey =>
+            StylesList.SelectedItem is ListBoxItem { Tag: string k } ? k : null;
+
+        private void StylesNew_Click(object sender, RoutedEventArgs e) =>
+            OpenStyleDialog(null);
+
+        private void StylesModify_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is { } key) OpenStyleDialog(key);
+        }
+
+        /// <summary>Open the New Style dialog.</summary>
+        public void NewStyle() => OpenStyleDialog(null);
+
+        /// <summary>Open the Modify Style dialog for a style key.</summary>
+        public void ModifyStyle(string key) => OpenStyleDialog(key);
+
+        private void OpenStyleDialog(string? key)
+        {
+            var dlg = new Windows.StyleDialogWindow(this, key)
+            {
+                Owner = Window.GetWindow(this),
+            };
+            dlg.ShowDialog();
+            RefreshStylesPane();
+        }
+
+        private void StylesDelete_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is { } key && DeleteStyle(key))
+                RefreshStylesPane();
+        }
+
+        private void StylesUpdateMatch_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is { } key && UpdateStyleToMatchSelection(key))
+                RefreshStylesPane();
+        }
+
+        private void StylesRename_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is not { } key) return;
+            var dlg = new TextInputWindow("Rename Style", "Style name:", StyleDisplayName(key))
+            {
+                Owner = Window.GetWindow(this),
+            };
+            if (dlg.ShowDialog() == true && dlg.Value.Trim().Length > 0)
+            {
+                RenameStyle(key, dlg.Value.Trim());
+                RefreshStylesPane();
+            }
+        }
+
+        private void StylesGalleryPin_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is not { } key) return;
+            SetStyleInGallery(key, !IsStyleInGallery(key));
+            RefreshStylesPane();
+        }
+
+        private void StylesHide_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedStyleKey is not { } key) return;
+            var hidden = GetStyleSummaries()
+                .FirstOrDefault(s => s.Key == key)?.Hidden == true;
+            SetStyleHidden(key, !hidden);
+            RefreshStylesPane();
+        }
+
+        private void StylePreviewToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _showStylePreviews = StylePreviewToggle.IsChecked == true;
+            RefreshStylesPane();
+        }
+
+        private void StyleInspectorToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _inspectorVisible = StyleInspectorToggle.IsChecked == true;
+            InspectorPanel.Visibility = _inspectorVisible ? Visibility.Visible : Visibility.Collapsed;
+            if (_inspectorVisible) RefreshInspector();
+        }
+
+        /// <summary>Refresh inspector rows for the caret/first selected paragraph.</summary>
+        private void RefreshInspector()
+        {
+            InspectorList.Items.Clear();
+            if (!_inspectorVisible) return;
+            foreach (var (prop, styleVal, directVal) in GetStyleInspector())
+            {
+                InspectorList.Items.Add(new TextBlock
+                {
+                    Text = $"{prop,-16} {styleVal,-22} {directVal}",
+                    FontFamily = new FontFamily("Consolas"),
+                    FontSize = 11,
+                    Margin = new Thickness(8, 1, 8, 1),
+                });
+            }
+        }
+
+        /// <summary>
+        /// Style inspector rows: (property, style value, direct formatting) for
+        /// the caret paragraph — used to diagnose formatting conflicts.
+        /// </summary>
+        public List<(string Prop, string StyleValue, string DirectValue)> GetStyleInspector()
+        {
+            var para = SelectedParagraphs().FirstOrDefault()
+                ?? Document.CaretPosition.Paragraph;
+            var rows = new List<(string, string, string)>();
+            if (para is null) return rows;
+
+            var key = EditorTags.GetStyleKey(para);
+            var rec = key is not null ? EffectiveStyleRecord(key) : null;
+            rows.Add(("Paragraph style", rec?.Name ?? "(none)", "—"));
+            rows.Add(("Based on", rec?.BasedOn is { } b ? StyleDisplayName(b) : "(default)", "—"));
+
+            object? DirectValue(DependencyProperty dp)
+            {
+                var local = para.ReadLocalValue(dp);
+                if (!ReferenceEquals(local, DependencyProperty.UnsetValue)) return local;
+                // Character-level direct formatting lives on runs, not the paragraph.
+                foreach (var run in para.Inlines)
+                {
+                    if (run is Run r)
+                    {
+                        var rv = r.ReadLocalValue(dp);
+                        if (!ReferenceEquals(rv, DependencyProperty.UnsetValue)) return rv;
+                    }
+                    else if (run is Span s)
+                    {
+                        var sv = s.ReadLocalValue(dp);
+                        if (!ReferenceEquals(sv, DependencyProperty.UnsetValue)) return sv;
+                    }
+                }
+                return DependencyProperty.UnsetValue;
+            }
+
+            void Row(string prop, string styleVal, DependencyProperty dp, Func<object?, string> fmt)
+            {
+                var direct = DirectValue(dp);
+                rows.Add((prop, styleVal,
+                    ReferenceEquals(direct, DependencyProperty.UnsetValue) ? "(style)" : fmt(direct)));
+            }
+
+            Row("Font", rec?.FontFamily ?? "—",
+                TextElement.FontFamilyProperty, v => v is FontFamily f ? f.Source : "—");
+            Row("Size", rec?.FontSize?.ToString("0.#") ?? "—",
+                TextElement.FontSizeProperty, v => v is double d ? d.ToString("0.#") : "—");
+            Row("Bold", rec?.Bold == true ? "on" : "off",
+                TextElement.FontWeightProperty,
+                v => v is FontWeight w && w.ToOpenTypeWeight() >= 600 ? "on" : "off");
+            Row("Italic", rec?.Italic == true ? "on" : "off",
+                TextElement.FontStyleProperty,
+                v => v is FontStyle fs && fs == FontStyles.Italic ? "on" : "off");
+            Row("Colour", rec?.Color ?? "automatic",
+                TextElement.ForegroundProperty, v => ThemeService.ToHex(v as Brush) ?? "—");
+            Row("Alignment", rec?.Alignment ?? "—",
+                Paragraph.TextAlignmentProperty, v => v?.ToString() ?? "—");
+            Row("Space before", rec?.MarginTop?.ToString("0.#") ?? "auto",
+                Block.MarginProperty,
+                v => v is Thickness m ? m.Top.ToString("0.#") : "—");
+            Row("Space after", rec?.MarginBottom?.ToString("0.#") ?? "auto",
+                Block.MarginProperty,
+                v => v is Thickness m ? m.Bottom.ToString("0.#") : "—");
+            Row("Left indent", rec?.MarginLeft?.ToString("0.#") ?? "0",
+                Block.MarginProperty,
+                v => v is Thickness m ? m.Left.ToString("0.#") : "—");
+            return rows;
         }
 
         // ---------- Right-click suggestions ----------

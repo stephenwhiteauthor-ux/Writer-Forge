@@ -7,23 +7,22 @@ namespace WriterForge.Editor.Services
     /// </summary>
     internal static class StyleKeys
     {
-        /// <summary>Heading level 1–3, or 0 for non-heading paragraphs.</summary>
-        public static int HeadingLevel(string? key) => key switch
+        /// <summary>Heading level 1–9, or 0 for non-heading paragraphs.</summary>
+        public static int HeadingLevel(string? key)
         {
-            "Heading1" or "StyleHeading1" => 1,
-            "Heading2" or "StyleHeading2" => 2,
-            "Heading3" or "StyleHeading3" => 3,
-            _ => 0,
-        };
+            if (key is null) return 0;
+            var k = key.StartsWith("Style", StringComparison.Ordinal) ? key["Style".Length..] : key;
+            return k.Length == "Heading".Length + 1 &&
+                   k.StartsWith("Heading", StringComparison.Ordinal) &&
+                   k[^1] is >= '1' and <= '9'
+                ? k[^1] - '0'
+                : 0;
+        }
 
-        /// <summary>Style tag for a heading level (1–3); null for body text.</summary>
-        public static string? KeyForLevel(int level) => level switch
-        {
-            1 => "StyleHeading1",
-            2 => "StyleHeading2",
-            3 => "StyleHeading3",
-            _ => null,
-        };
+        /// <summary>Style tag for a heading level (1–9); null for body text.</summary>
+        public static string? KeyForLevel(int level) => level is >= 1 and <= 9
+            ? $"StyleHeading{level}"
+            : null;
 
         /// <summary>True for footnote/endnote paragraph styles (excluded from outline/page flow).</summary>
         public static bool IsNoteStyle(string? key) =>

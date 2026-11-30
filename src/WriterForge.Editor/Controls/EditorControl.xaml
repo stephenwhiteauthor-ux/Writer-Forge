@@ -8,6 +8,14 @@
              d:DesignHeight="600" d:DesignWidth="800">
     <UserControl.Resources>
         <Style x:Key="StyleNormal" TargetType="Paragraph"/>
+        <Style x:Key="StyleNoSpacing" TargetType="Paragraph"/>
+        <Style x:Key="StyleTitle" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="28"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="StyleSubtitle" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
         <Style x:Key="StyleHeading1" TargetType="Paragraph">
             <Setter Property="FontFamily" Value="Georgia"/>
             <Setter Property="FontSize" Value="26"/>
@@ -26,7 +34,34 @@
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Margin" Value="0,12,0,4"/>
         </Style>
+        <Style x:Key="StyleHeading4" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="StyleHeading5" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="StyleHeading6" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="StyleHeading7" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+        </Style>
+        <Style x:Key="StyleHeading8" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+        <Style x:Key="StyleHeading9" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
         <Style x:Key="StyleQuote" TargetType="Paragraph">
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="Margin" Value="48,6,48,6"/>
+        </Style>
+        <Style x:Key="StyleIntenseQuote" TargetType="Paragraph">
+            <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontStyle" Value="Italic"/>
             <Setter Property="Margin" Value="48,6,48,6"/>
         </Style>
@@ -50,6 +85,7 @@
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <Border x:Name="NavPane" Grid.Column="0" Width="220"
@@ -215,6 +251,95 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                </DockPanel>
+            </Border>
+
+            <!-- Styles task pane: docked right of the editor, full height -->
+            <Border x:Name="StylesPane" Grid.Column="3" Width="280"
+                    Visibility="Collapsed" Background="White"
+                    BorderBrush="#FFDDDDDD" BorderThickness="1,0,0,0">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="#FFF3F3F3"
+                            BorderBrush="#FFDDDDDD" BorderThickness="0,0,0,1" Padding="8,4">
+                        <DockPanel>
+                            <TextBlock Text="Styles" FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right"
+                                        HorizontalAlignment="Right">
+                                <CheckBox x:Name="StylePreviewToggle" Content="Preview"
+                                          IsChecked="True" FontSize="11" VerticalAlignment="Center"
+                                          Margin="0,0,8,0"
+                                          Checked="StylePreviewToggle_Click"
+                                          Unchecked="StylePreviewToggle_Click"/>
+                                <CheckBox x:Name="StyleInspectorToggle" Content="Inspector"
+                                          FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"
+                                          Checked="StyleInspectorToggle_Click"
+                                          Unchecked="StyleInspectorToggle_Click"/>
+                                <Button Content="✕" Padding="6,1" FontSize="11"
+                                        Click="StylesPane_Closed"
+                                        ToolTip="Close styles pane"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Top" Padding="8,6"
+                            BorderBrush="#FFDDDDDD" BorderThickness="0,0,0,1">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <Button Content="New Style…" Padding="10,2" FontSize="11"
+                                        DockPanel.Dock="Left" Click="StylesNew_Click"
+                                        ToolTip="Create a new style"/>
+                                <Button Content="Modify" Padding="10,2" FontSize="11"
+                                        DockPanel.Dock="Right" Click="StylesModify_Click"
+                                        ToolTip="Modify the selected style"/>
+                            </DockPanel>
+                            <ComboBox x:Name="StyleFilterBox" FontSize="11" Margin="0,0,0,6"
+                                      SelectionChanged="StyleFilter_Changed">
+                                <ComboBoxItem Content="All styles" Tag="all" IsSelected="True"/>
+                                <ComboBoxItem Content="Recommended" Tag="recommended"/>
+                                <ComboBoxItem Content="In use" Tag="inuse"/>
+                                <ComboBoxItem Content="Custom" Tag="custom"/>
+                                <ComboBoxItem Content="Hidden" Tag="hidden"/>
+                            </ComboBox>
+                            <ComboBox x:Name="StyleSortBox" FontSize="11" Margin="0,0,0,6"
+                                      SelectionChanged="StyleSort_Changed">
+                                <ComboBoxItem Content="Sort: Name (A–Z)" Tag="name" IsSelected="True"/>
+                                <ComboBoxItem Content="Sort: Name (Z–A)" Tag="nameDesc"/>
+                                <ComboBoxItem Content="Sort: Most used" Tag="usage"/>
+                            </ComboBox>
+                            <TextBox x:Name="StyleSearchBox" FontSize="11" Padding="4,2"
+                                     ToolTip="Search styles by name"
+                                     TextChanged="StyleSearch_TextChanged"/>
+                        </StackPanel>
+                    </Border>
+                    <ListBox x:Name="StylesList" BorderThickness="0" Background="Transparent"
+                             SelectionChanged="StylesList_SelectionChanged">
+                        <ListBox.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Header="Apply Style" Click="StylesList_Apply_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Modify…" Click="StylesModify_Click"/>
+                                <MenuItem Header="Update Style to Match Selection"
+                                          Click="StylesUpdateMatch_Click"/>
+                                <MenuItem Header="Rename…" Click="StylesRename_Click"/>
+                                <MenuItem Header="Delete" Click="StylesDelete_Click"/>
+                                <MenuItem x:Name="StylesHideMenuItem" Header="Hide Style"
+                                          Click="StylesHide_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="StylesGalleryMenuItem"
+                                          Header="Add to Gallery" Click="StylesGalleryPin_Click"/>
+                            </ContextMenu>
+                        </ListBox.ContextMenu>
+                    </ListBox>
+                    <Border x:Name="InspectorPanel" DockPanel.Dock="Bottom" Height="180"
+                            Visibility="Collapsed" Background="#FFFAFAFA"
+                            BorderBrush="#FFDDDDDD" BorderThickness="0,1,0,0">
+                        <DockPanel>
+                            <TextBlock Text="Style Inspector" FontWeight="SemiBold" FontSize="11"
+                                       DockPanel.Dock="Top" Margin="8,4" Foreground="Gray"/>
+                            <ListBox x:Name="InspectorList" BorderThickness="0"
+                                     Background="Transparent" FontSize="11"/>
+                        </DockPanel>
+                    </Border>
                 </DockPanel>
             </Border>
         </Grid>

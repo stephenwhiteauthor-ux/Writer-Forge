@@ -55,18 +55,6 @@ namespace WriterForge.Editor.Documents
         public List<TabStop>? TabStops { get; set; }
     }
 
-    /// <summary>Serializable definition of a session custom style.</summary>
-    public sealed class CustomStyleRecord
-    {
-        public string Name { get; set; } = "";
-        public string Key { get; set; } = "";
-        public string? FontFamily { get; set; }
-        public double? FontSize { get; set; }
-        public bool Bold { get; set; }
-        public bool Italic { get; set; }
-        public string? Alignment { get; set; }
-    }
-
     /// <summary>Metadata stored alongside the document inside a .wforge package.</summary>
     public sealed class DocumentMetadata
     {
@@ -85,8 +73,8 @@ namespace WriterForge.Editor.Documents
         public List<ParaFormatRecord>? ParaFormats { get; set; }
         /// <summary>Footnote/endnote marker positions.</summary>
         public List<FootnoteMarkerRecord>? FootnoteMarkers { get; set; }
-        /// <summary>Session custom paragraph styles.</summary>
-        public List<CustomStyleRecord>? CustomStyles { get; set; }
+        /// <summary>User-created paragraph styles (rich records, same shape as template defs).</summary>
+        public List<TemplateStyleRecord>? CustomStyles { get; set; }
         /// <summary>Named bookmark positions (paragraph index + offset + context hint).</summary>
         public List<BookmarkRecord>? Bookmarks { get; set; }
 

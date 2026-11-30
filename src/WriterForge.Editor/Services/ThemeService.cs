@@ -113,13 +113,33 @@ namespace WriterForge.Editor.Services
         private static readonly Dictionary<string, StyleDelta> BaseStyles = new()
         {
             ["StyleNormal"] = new() { FontFamily = "Georgia", FontSize = 14 },
+            ["StyleNoSpacing"] = new() { FontFamily = "Georgia", FontSize = 14,
+                                        Margin = new Thickness(0) },
+            ["StyleTitle"] = new() { FontFamily = "Georgia", FontSize = 28,
+                                     FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 14) },
+            ["StyleSubtitle"] = new() { FontFamily = "Georgia", FontSize = 16,
+                                        Margin = new Thickness(0, 0, 0, 20) },
             ["StyleHeading1"] = new() { FontFamily = "Georgia", FontSize = 26, FontWeight = FontWeights.Bold,
                                         Margin = new Thickness(0, 18, 0, 8) },
             ["StyleHeading2"] = new() { FontFamily = "Georgia", FontSize = 21, FontWeight = FontWeights.Bold,
                                         Margin = new Thickness(0, 14, 0, 6) },
             ["StyleHeading3"] = new() { FontFamily = "Georgia", FontSize = 17, FontWeight = FontWeights.Bold,
                                         Margin = new Thickness(0, 12, 0, 4) },
+            ["StyleHeading4"] = new() { FontFamily = "Georgia", FontSize = 14, FontWeight = FontWeights.Bold,
+                                        Margin = new Thickness(0, 10, 0, 4) },
+            ["StyleHeading5"] = new() { FontFamily = "Georgia", FontSize = 13, FontWeight = FontWeights.Bold,
+                                        Margin = new Thickness(0, 8, 0, 4) },
+            ["StyleHeading6"] = new() { FontFamily = "Georgia", FontSize = 12, FontWeight = FontWeights.Bold,
+                                        Margin = new Thickness(0, 8, 0, 3) },
+            ["StyleHeading7"] = new() { FontFamily = "Georgia", FontSize = 11, FontWeight = FontWeights.Bold,
+                                        Margin = new Thickness(0, 8, 0, 3) },
+            ["StyleHeading8"] = new() { FontFamily = "Georgia", FontSize = 11,
+                                        Margin = new Thickness(0, 8, 0, 3) },
+            ["StyleHeading9"] = new() { FontFamily = "Georgia", FontSize = 11,
+                                        Margin = new Thickness(0, 8, 0, 3) },
             ["StyleQuote"] = new() { FontStyle = FontStyles.Italic, Margin = new Thickness(48, 6, 48, 6) },
+            ["StyleIntenseQuote"] = new() { FontStyle = FontStyles.Italic, FontSize = 15,
+                                            Margin = new Thickness(48, 6, 48, 6) },
             ["StyleCaption"] = new() { FontSize = 11, FontStyle = FontStyles.Italic,
                                         Alignment = TextAlignment.Center, Margin = new Thickness(0, 4, 0, 12) },
         };
@@ -200,12 +220,15 @@ namespace WriterForge.Editor.Services
             {
                 var d = Delta(baseDelta);
                 StyleDelta? over = deltas.TryGetValue(key, out var o) ? o : null;
-                var isHeading = key.StartsWith("StyleHeading", StringComparison.Ordinal);
+                var isHeading = key.StartsWith("StyleHeading", StringComparison.Ordinal)
+                    || key is "StyleTitle" or "StyleSubtitle";
+                var isBody = key is "StyleNormal" or "StyleNoSpacing" or "StyleQuote"
+                    or "StyleIntenseQuote" or "StyleCaption";
 
                 // Font precedence: style-set override > theme heading/body font > base.
                 d.FontFamily = over?.FontFamily
                     ?? (isHeading ? headingFont
-                        : key == "StyleNormal" ? bodyFont
+                        : isBody ? bodyFont
                         : d.FontFamily);
                 d.FontSize = over?.FontSize ?? d.FontSize;
                 d.FontWeight = over?.FontWeight ?? d.FontWeight;
@@ -213,6 +236,10 @@ namespace WriterForge.Editor.Services
                 d.Alignment = over?.Alignment ?? d.Alignment;
                 d.Margin = over?.Margin ?? d.Margin;
                 d.RuleBelow = over?.RuleBelow ?? d.RuleBelow;
+                d.Foreground = over?.Foreground ?? d.Foreground;
+                // Intense Quote picks up the theme accent colour.
+                if (key == "StyleIntenseQuote")
+                    d.Foreground ??= accent;
 
                 var style = new Style(typeof(Paragraph));
                 if (d.FontFamily is not null) style.Setters.Add(new Setter(TextElement.FontFamilyProperty, new FontFamily(d.FontFamily)));
@@ -226,6 +253,8 @@ namespace WriterForge.Editor.Services
                     style.Setters.Add(new Setter(Paragraph.BorderBrushProperty, accent));
                     style.Setters.Add(new Setter(Paragraph.BorderThicknessProperty, new Thickness(0, 0, 0, rb)));
                 }
+                if (d.Foreground is { } fg)
+                    style.Setters.Add(new Setter(TextElement.ForegroundProperty, fg));
                 result[key] = style;
             }
             return result;
@@ -250,9 +279,11 @@ namespace WriterForge.Editor.Services
             if (r.FontSize is { } size)
                 style.Setters.Add(new Setter(TextElement.FontSizeProperty, size));
             style.Setters.Add(new Setter(TextElement.FontWeightProperty,
-                r.Bold ? FontWeights.Bold : FontWeights.Normal));
+                r.Bold == true ? FontWeights.Bold : FontWeights.Normal));
             style.Setters.Add(new Setter(TextElement.FontStyleProperty,
-                r.Italic ? FontStyles.Italic : FontStyles.Normal));
+                r.Italic == true ? FontStyles.Italic : FontStyles.Normal));
+            if (r.Color is not null && ParseColor(r.Color) is { } fg)
+                style.Setters.Add(new Setter(TextElement.ForegroundProperty, fg));
             if (Enum.TryParse<TextAlignment>(r.Alignment, out var align))
                 style.Setters.Add(new Setter(Paragraph.TextAlignmentProperty, align));
 
@@ -280,6 +311,28 @@ namespace WriterForge.Editor.Services
             {
                 style.Setters.Add(new Setter(Paragraph.BorderBrushProperty, ruleBrush ?? Brushes.Gray));
                 style.Setters.Add(new Setter(Paragraph.BorderThicknessProperty, new Thickness(0, 0, 0, rb)));
+            }
+
+            // Character effects: a single decorations collection covers both
+            // underline and strikethrough (the effective record has already
+            // resolved inheritance, so explicit "off" values arrive as
+            // Underline="None" / Strikethrough=false).
+            if (BuildTextDecorations(r) is { } decs)
+                style.Setters.Add(new Setter(Inline.TextDecorationsProperty, decs));
+            if (r.Baseline is { Length: > 0 } bl &&
+                Enum.TryParse<BaselineAlignment>(bl, out var ba))
+                style.Setters.Add(new Setter(Inline.BaselineAlignmentProperty, ba));
+            if (r.TabStops is { Count: > 0 } stops)
+                style.Setters.Add(new Setter(EditorTags.TabStopsProperty,
+                    stops.Select(t => t.Clone()).ToList()));
+            if (!string.IsNullOrWhiteSpace(r.Language))
+            {
+                try
+                {
+                    style.Setters.Add(new Setter(FrameworkElement.LanguageProperty,
+                        System.Windows.Markup.XmlLanguage.GetLanguage(r.Language)));
+                }
+                catch (Exception) { /* invalid language tag — ignore */ }
             }
 
             // Keep flags only need a setter when they differ from the default.
@@ -320,6 +373,8 @@ namespace WriterForge.Editor.Services
                         r.Bold = s.Value is FontWeight w && w.ToOpenTypeWeight() >= 600; break;
                     case var p when p == TextElement.FontStyleProperty:
                         r.Italic = s.Value is FontStyle fs && fs == FontStyles.Italic; break;
+                    case var p when p == TextElement.ForegroundProperty:
+                        r.Color = ToHex(s.Value as Brush); break;
                     case var p when p == Paragraph.TextAlignmentProperty:
                         r.Alignment = s.Value?.ToString(); break;
                     case var p when p == Block.MarginProperty:
@@ -351,11 +406,86 @@ namespace WriterForge.Editor.Services
                         r.NoHyphenate = s.Value is true; break;
                     case var p when p == EditorTags.MirrorIndentsProperty:
                         r.MirrorIndents = s.Value is true; break;
+                    case var p when p == Inline.TextDecorationsProperty:
+                        if (s.Value is TextDecorationCollection tdc)
+                        {
+                            r.Underline = UnderlineKeyOf(tdc) ?? "None";
+                            r.Strikethrough =
+                                tdc.Any(d => d.Location == TextDecorationLocation.Strikethrough);
+                        }
+                        break;
+                    case var p when p == Inline.BaselineAlignmentProperty:
+                        r.Baseline = s.Value is BaselineAlignment ba ? ba.ToString() : null;
+                        break;
+                    case var p when p == EditorTags.TabStopsProperty:
+                        if (s.Value is List<TabStop> tl)
+                            r.TabStops = tl.Select(t => t.Clone()).ToList();
+                        break;
+                    case var p when p == FrameworkElement.LanguageProperty:
+                        if (s.Value is System.Windows.Markup.XmlLanguage xl)
+                            r.Language = xl.IetfLanguageTag;
+                        break;
                     case var p when p == EditorTags.ContextualSpacingProperty:
                         r.ContextualSpacing = s.Value is true; break;
                 }
             }
             return r;
+        }
+
+        /// <summary>
+        /// Build the text-decoration collection for a style record, or null when
+        /// neither underline nor strikethrough is specified (pure inherit).
+        /// An empty collection is meaningful: it explicitly clears inherited
+        /// decorations (Underline="None" + Strikethrough=false).
+        /// </summary>
+        public static TextDecorationCollection? BuildTextDecorations(TemplateStyleRecord r)
+        {
+            if (r.Underline is not { Length: > 0 } && r.Strikethrough is null)
+                return null;
+            var decs = new TextDecorationCollection();
+            if (r.Underline is { Length: > 0 } u && u != "None")
+                decs.Add(UnderlineDecoration(u, ParseColor(r.Color)));
+            if (r.Strikethrough == true)
+                decs.Add(TextDecorations.Strikethrough[0]);
+            return decs;
+        }
+
+        /// <summary>Underline decoration for a style key (Single/Thick/Dotted/…).</summary>
+        public static TextDecoration UnderlineDecoration(string key, Brush? fg = null)
+        {
+            if (key == "Single")
+                return new TextDecoration { Location = TextDecorationLocation.Underline };
+            var (thickness, dash) = key switch
+            {
+                "Thick" => (2.2, DashStyles.Solid),
+                "Dotted" => (1.0, DashStyles.Dot),
+                "Dashed" => (1.0, DashStyles.Dash),
+                "DashDot" => (1.0, DashStyles.DashDot),
+                "DashDotDot" => (1.0, DashStyles.DashDotDot),
+                _ => (1.0, DashStyles.Solid),
+            };
+            return new TextDecoration
+            {
+                Location = TextDecorationLocation.Underline,
+                Pen = new Pen(fg ?? Brushes.Black, thickness) { DashStyle = dash },
+            };
+        }
+
+        /// <summary>
+        /// Best-match underline key for a decoration collection; null = none.
+        /// Dash patterns are approximated (Dot/Dash/DashDot all report "Dashed")
+        /// — capture is only used for template defaults, not round-tripping.
+        /// </summary>
+        public static string? UnderlineKeyOf(TextDecorationCollection decs)
+        {
+            foreach (var d in decs)
+            {
+                if (d.Location != TextDecorationLocation.Underline) continue;
+                if (d.Pen is not { } pen) return "Single";
+                if (pen.Thickness >= 2) return "Thick";
+                return pen.DashStyle.Dashes.Count > 0 ? "Dashed" : "Single";
+            }
+            return null;
         }
 
         private static double? Valid(double? v) =>

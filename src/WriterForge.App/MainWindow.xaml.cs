@@ -40,6 +40,7 @@ public partial class MainWindow : RibbonWindow
         Editor.DirtyChanged += (_, _) => UpdateTitle();
         Editor.ToolbarStateChanged += (_, s) => ApplyEditorState(s);
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
+        Editor.GalleryStylesChanged += (_, _) => PopulateStyleBox();
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
@@ -122,20 +123,32 @@ public partial class MainWindow : RibbonWindow
         _syncingRibbon = true;
         try
         {
-            // Rebuild the quick-styles gallery, keeping the built-in preview tiles.
-            var builtIn = new HashSet<string>(EditorControl.BuiltInStyles.Select(s => s.Key));
-            for (var i = StyleGalleryCat.Items.Count - 1; i >= 0; i--)
+            // Rebuild the quick-styles gallery from live style summaries:
+            // each tile renders the style name in the style's own formatting.
+            StyleGalleryCat.Items.Clear();
+            foreach (var s in Editor.GetStyleSummaries()
+                         .Where(s => s.IsInGallery && !s.Hidden))
             {
-                if (StyleGalleryCat.Items[i] is RibbonGalleryItem { Tag: string k } && !builtIn.Contains(k))
-                    StyleGalleryCat.Items.RemoveAt(i);
-            }
-            foreach (var (name, key) in Editor.GetParagraphStyles().Where(s => !builtIn.Contains(s.Key)))
-            {
-                StyleGalleryCat.Items.Add(new RibbonGalleryItem
+                var preview = new TextBlock
                 {
-                    Tag = key,
-                    Content = new TextBlock { Text = name, FontSize = 11 },
-                });
+                    Text = s.Name,
+                    FontSize = s.FontSize is { } sz ? Math.Min(sz, 22) : 12,
+                    FontWeight = s.Bold ? FontWeights.Bold : FontWeights.Normal,
+                    FontStyle = s.Italic ? FontStyles.Italic : FontStyles.Normal,
+                    FontFamily = s.FontFamily is { Length: > 0 } ff
+                        ? new FontFamily(ff) : null,
+                    Foreground = ThemeService.ParseColor(s.Color) ?? Brushes.Black,
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    MaxWidth = 180,
+                };
+                var item = new RibbonGalleryItem
+                {
+                    Tag = s.Key,
+                    Content = preview,
+                    ToolTip = s.IsCustom ? $"{s.Name} (custom)" : s.Name,
+                };
+                item.ContextMenu = BuildStyleContextMenu(s.Key);
+                StyleGalleryCat.Items.Add(item);
             }
         }
         finally
@@ -143,6 +156,47 @@ public partial class MainWindow : RibbonWindow
             _syncingRibbon = false;
         }
     }
+
+    /// <summary>Right-click menu for a gallery style tile.</summary>
+    private ContextMenu BuildStyleContextMenu(string key)
+    {
+        var menu = new ContextMenu();
+        MenuItem Item(string header, Action onClick)
+        {
+            var mi = new MenuItem { Header = header, Tag = key };
+            mi.Click += (_, _) => onClick();
+            return mi;
+        }
+
+        menu.Items.Add(Item("Apply Style", () => Editor.SetStyle(key)));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(Item("Modify…", () => Editor.ModifyStyle(key)));
+        menu.Items.Add(Item("Update Style to Match Selection",
+            () => Editor.UpdateStyleToMatchSelection(key)));
+        menu.Items.Add(Item("Rename…", () =>
+        {
+            var dlg = new TextInputWindow("Rename Style", "Style name:",
+                Editor.GetStyleSummaries().FirstOrDefault(s => s.Key == key)?.Name ?? key)
+            { Owner = this };
+            if (dlg.ShowDialog() == true && dlg.Value.Trim().Length > 0)
+                Editor.RenameStyle(key, dlg.Value.Trim());
+        }));
+        menu.Items.Add(Item("Delete", () => Editor.DeleteStyle(key)));
+        menu.Items.Add(new Separator());
+        var isBuiltIn = EditorControl.BuiltInStyles.Any(b => b.Key == key);
+        var pin = new MenuItem
+        {
+            Header = Editor.IsStyleInGallery(key) ? "Remove from Gallery" : "Add to Gallery",
+            IsEnabled = !isBuiltIn,
+            Tag = key,
+        };
+        pin.Click += (_, _) => Editor.SetStyleInGallery(key, !Editor.IsStyleInGallery(key));
+        menu.Items.Add(pin);
+        return menu;
+    }
+
+    private void StylesLauncher_Click(object sender, RoutedEventArgs e) =>
+        Editor.ToggleStylesPane();
 
     private void ApplyEditorState(EditorToolbarState s)
     {

@@ -355,7 +355,7 @@
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click" SmallImageSource="pack://application:,,,/assets/icons/pilcrow.png" LargeImageSource="pack://application:,,,/assets/icons/pilcrow.png"/>
                 </RibbonGroup>
 
-                <RibbonGroup Header="Styles">    <RibbonGroup.GroupSizeDefinitions>
+                <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         </RibbonGroupSizeDefinition>
@@ -370,26 +370,7 @@
 
                     <local:MenuButton Label="Styles" ToolTip="Quick styles" SmallImageSource="pack://application:,,,/assets/icons/styles.png" LargeImageSource="pack://application:,,,/assets/icons/styles.png">
                         <RibbonGallery x:Name="StyleGallery" SelectionChanged="StyleGallery_SelectionChanged">
-                        <RibbonGalleryCategory x:Name="StyleGalleryCat" Header="Quick Styles">
-                            <RibbonGalleryItem Tag="StyleNormal">
-                                <TextBlock Text="Normal" FontSize="11"/>
-                            </RibbonGalleryItem>
-                            <RibbonGalleryItem Tag="StyleHeading1">
-                                <TextBlock Text="Heading 1" FontSize="16" FontWeight="Bold"/>
-                            </RibbonGalleryItem>
-                            <RibbonGalleryItem Tag="StyleHeading2">
-                                <TextBlock Text="Heading 2" FontSize="13" FontWeight="Bold"/>
-                            </RibbonGalleryItem>
-                            <RibbonGalleryItem Tag="StyleHeading3">
-                                <TextBlock Text="Heading 3" FontSize="11" FontWeight="Bold"/>
-                            </RibbonGalleryItem>
-                            <RibbonGalleryItem Tag="StyleQuote">
-                                <TextBlock Text="Quote" FontStyle="Italic"/>
-                            </RibbonGalleryItem>
-                            <RibbonGalleryItem Tag="StyleCaption">
-                                <TextBlock Text="Caption" FontSize="9" Foreground="Gray"/>
-                            </RibbonGalleryItem>
-                        </RibbonGalleryCategory>
+                        <RibbonGalleryCategory x:Name="StyleGalleryCat" Header="Quick Styles"/>
                         </RibbonGallery>
                     </local:MenuButton>
                 </RibbonGroup>

@@ -1,0 +1,238 @@
+<Window x:Class="WriterForge.Editor.Windows.StyleFormatWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Style Format" Width="400" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize">
+    <Grid Margin="14">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Font -->
+        <StackPanel x:Name="FontSection">
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Font:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtFamilyBox" IsEditable="True"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Size:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtSizeBox" Width="60" HorizontalAlignment="Left"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Font style:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtStyleBox" Width="140" HorizontalAlignment="Left">
+                    <ComboBoxItem Content="Regular" Tag="Regular"/>
+                    <ComboBoxItem Content="Bold" Tag="Bold"/>
+                    <ComboBoxItem Content="Italic" Tag="Italic"/>
+                    <ComboBoxItem Content="Bold Italic" Tag="BoldItalic"/>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel>
+                <TextBlock Text="Colour:" Width="110" VerticalAlignment="Center"/>
+                <Button x:Name="FmtColorButton" Width="90" Height="22"
+                        HorizontalAlignment="Left" Click="FmtColor_Click"/>
+                <Button Content="Auto" Width="46" Height="22" Margin="8,0,0,0"
+                        HorizontalAlignment="Left" Click="FmtAutoColor_Click"
+                        ToolTip="Automatic colour (inherit)"/>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- Text effects -->
+        <StackPanel x:Name="FxSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Underline:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtUnderlineBox" Width="160" HorizontalAlignment="Left"
+                          SelectionChanged="FmtUnderline_Changed">
+                    <ComboBoxItem Content="(inherit)" Tag=""/>
+                    <ComboBoxItem Content="(none)" Tag="None"/>
+                    <ComboBoxItem Content="Single" Tag="Single"/>
+                    <ComboBoxItem Content="Thick" Tag="Thick"/>
+                    <ComboBoxItem Content="Dotted" Tag="Dotted"/>
+                    <ComboBoxItem Content="Dashed" Tag="Dashed"/>
+                    <ComboBoxItem Content="Dash dot" Tag="DashDot"/>
+                    <ComboBoxItem Content="Dash dot dot" Tag="DashDotDot"/>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Strikethrough:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtStrikeBox" Width="160" HorizontalAlignment="Left"
+                          SelectionChanged="FmtStrike_Changed">
+                    <ComboBoxItem Content="(inherit)" Tag="inherit"/>
+                    <ComboBoxItem Content="On" Tag="on"/>
+                    <ComboBoxItem Content="Off" Tag="off"/>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel>
+                <TextBlock Text="Baseline:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtBaselineBox" Width="160" HorizontalAlignment="Left"
+                          SelectionChanged="FmtBaseline_Changed">
+                    <ComboBoxItem Content="(inherit)" Tag=""/>
+                    <ComboBoxItem Content="Baseline" Tag="Baseline"/>
+                    <ComboBoxItem Content="Subscript" Tag="Subscript"/>
+                    <ComboBoxItem Content="Superscript" Tag="Superscript"/>
+                </ComboBox>
+            </DockPanel>
+        </StackPanel>
+
+        <!-- Paragraph -->
+        <StackPanel x:Name="ParaSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Alignment:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtAlignBox" Width="160" HorizontalAlignment="Left"
+                          SelectionChanged="FmtAlign_Changed">
+                    <ComboBoxItem Content="(inherit)" Tag=""/>
+                    <ComboBoxItem Content="Left" Tag="Left"/>
+                    <ComboBoxItem Content="Center" Tag="Center"/>
+                    <ComboBoxItem Content="Right" Tag="Right"/>
+                    <ComboBoxItem Content="Justify" Tag="Justify"/>
+                </ComboBox>
+            </DockPanel>
+            <TextBlock Text="Margins (points, Auto = inherit):" FontWeight="SemiBold"
+                       Margin="0,0,0,4"/>
+            <DockPanel Margin="0,0,0,4">
+                <TextBlock Text="Left:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtMarginLeft" Width="70" HorizontalAlignment="Left" Tag="left"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,4">
+                <TextBlock Text="Right:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtMarginRight" Width="70" HorizontalAlignment="Left" Tag="right"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,4">
+                <TextBlock Text="Before:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtMarginTop" Width="70" HorizontalAlignment="Left" Tag="top"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="After:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtMarginBottom" Width="70" HorizontalAlignment="Left" Tag="bottom"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Special indent:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtSpecialBox" Width="110" HorizontalAlignment="Left"
+                          SelectionChanged="FmtSpecial_Changed">
+                    <ComboBoxItem Content="(none)" Tag="none"/>
+                    <ComboBoxItem Content="First line" Tag="first"/>
+                    <ComboBoxItem Content="Hanging" Tag="hanging"/>
+                </ComboBox>
+                <TextBox x:Name="FmtSpecialBy" Width="60" Margin="8,0,0,0"
+                         HorizontalAlignment="Left" ToolTip="Centimetres"
+                         TextChanged="FmtSpecialBy_Changed"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,4">
+                <TextBlock Text="Line spacing:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtLineSpacingBox" Width="110" HorizontalAlignment="Left"
+                          SelectionChanged="FmtLineSpacing_Changed">
+                    <ComboBoxItem Content="(auto)" Tag="auto"/>
+                    <ComboBoxItem Content="Single" Tag="single"/>
+                    <ComboBoxItem Content="1.5 lines" Tag="1.5"/>
+                    <ComboBoxItem Content="Double" Tag="double"/>
+                    <ComboBoxItem Content="Multiple" Tag="multiple"/>
+                    <ComboBoxItem Content="At least" Tag="atLeast"/>
+                    <ComboBoxItem Content="Exactly" Tag="exact"/>
+                </ComboBox>
+                <TextBox x:Name="FmtLineSpacingValue" Width="60" Margin="8,0,0,0"
+                         HorizontalAlignment="Left" ToolTip="Factor, or centimetres for At least/Exactly"/>
+            </DockPanel>
+            <TextBlock Text="Line and page breaks:" FontWeight="SemiBold" Margin="0,8,0,4"/>
+            <WrapPanel>
+                <CheckBox x:Name="FmtWidowOrphan" Content="Widow/orphan control" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="WidowOrphan"/>
+                <CheckBox x:Name="FmtKeepNext" Content="Keep with next" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="KeepWithNext"/>
+                <CheckBox x:Name="FmtKeepLines" Content="Keep lines together" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="KeepLinesTogether"/>
+                <CheckBox x:Name="FmtPageBreak" Content="Page break before" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="PageBreakBefore"/>
+                <CheckBox x:Name="FmtSuppress" Content="Suppress line numbers" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="SuppressLineNumbers"/>
+                <CheckBox x:Name="FmtNoHyphenate" Content="No hyphenation" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="NoHyphenate"/>
+                <CheckBox x:Name="FmtMirror" Content="Mirror indents" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="MirrorIndents"/>
+                <CheckBox x:Name="FmtContextual" Content="Contextual spacing" Margin="0,0,12,4"
+                          Checked="FmtFlag_Changed" Unchecked="FmtFlag_Changed" Tag="ContextualSpacing"/>
+            </WrapPanel>
+        </StackPanel>
+
+        <!-- Tabs -->
+        <StackPanel x:Name="TabsSection" Visibility="Collapsed">
+            <ListBox x:Name="FmtStopsList" Height="110" Margin="0,0,0,8"
+                     SelectionChanged="FmtStopsList_SelectionChanged">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Display}"/>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="Position (cm):" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtTabPos" Width="70" HorizontalAlignment="Left"/>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,6">
+                <TextBlock Text="Alignment:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtTabAlign" Width="160" HorizontalAlignment="Left">
+                    <ComboBoxItem Content="Left" Tag="Left" IsSelected="True"/>
+                    <ComboBoxItem Content="Centre" Tag="Center"/>
+                    <ComboBoxItem Content="Right" Tag="Right"/>
+                    <ComboBoxItem Content="Decimal" Tag="Decimal"/>
+                    <ComboBoxItem Content="Bar" Tag="Bar"/>
+                </ComboBox>
+            </DockPanel>
+            <DockPanel Margin="0,0,0,8">
+                <TextBlock Text="Leader:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtTabLeader" Width="160" HorizontalAlignment="Left">
+                    <ComboBoxItem Content="None" Tag="None" IsSelected="True"/>
+                    <ComboBoxItem Content="Dot leader" Tag="Dots"/>
+                    <ComboBoxItem Content="Dash leader" Tag="Dashes"/>
+                    <ComboBoxItem Content="Underline leader" Tag="Underline"/>
+                </ComboBox>
+            </DockPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Set" Width="60" Margin="0,0,6,0" Click="FmtTabSet_Click"/>
+                <Button Content="Clear" Width="60" Margin="0,0,6,0" Click="FmtTabClear_Click"/>
+                <Button Content="Clear all" Width="70" Click="FmtTabClearAll_Click"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Border -->
+        <StackPanel x:Name="BorderSection" Visibility="Collapsed">
+            <DockPanel Margin="0,0,0,4">
+                <TextBlock Text="Bottom border:" Width="110" VerticalAlignment="Center"/>
+                <TextBox x:Name="FmtRuleBelow" Width="70" HorizontalAlignment="Left"
+                         ToolTip="Points; blank = none"/>
+            </DockPanel>
+            <TextBlock Text="Drawn in the theme accent colour below the paragraph."
+                       FontSize="11" Foreground="Gray" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <!-- Language -->
+        <StackPanel x:Name="LangSection" Visibility="Collapsed">
+            <DockPanel>
+                <TextBlock Text="Language:" Width="110" VerticalAlignment="Center"/>
+                <ComboBox x:Name="FmtLangBox" Width="200" HorizontalAlignment="Left"
+                          SelectionChanged="FmtLang_Changed">
+                    <ComboBoxItem Content="(automatic)" Tag=""/>
+                    <ComboBoxItem Content="English (US)" Tag="en-US"/>
+                    <ComboBoxItem Content="English (UK)" Tag="en-GB"/>
+                    <ComboBoxItem Content="French" Tag="fr-FR"/>
+                    <ComboBoxItem Content="German" Tag="de-DE"/>
+                    <ComboBoxItem Content="Spanish" Tag="es-ES"/>
+                    <ComboBoxItem Content="Italian" Tag="it-IT"/>
+                    <ComboBoxItem Content="Portuguese" Tag="pt-PT"/>
+                    <ComboBoxItem Content="Dutch" Tag="nl-NL"/>
+                    <ComboBoxItem Content="Swedish" Tag="sv-SE"/>
+                    <ComboBoxItem Content="Norwegian" Tag="nb-NO"/>
+                    <ComboBoxItem Content="Danish" Tag="da-DK"/>
+                    <ComboBoxItem Content="Finnish" Tag="fi-FI"/>
+                </ComboBox>
+            </DockPanel>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal"
+                    HorizontalAlignment="Right" Margin="0,14,0,0">
+            <Button Content="Cancel" Width="80" Margin="0,0,8,0"
+                    IsCancel="True" Click="Cancel_Click"/>
+            <Button Content="OK" Width="80" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>
