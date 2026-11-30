@@ -288,8 +288,11 @@
                                 <Button Content="New Style…" Padding="10,2" FontSize="11"
                                         DockPanel.Dock="Left" Click="StylesNew_Click"
                                         ToolTip="Create a new style"/>
+                                <Button Content="Manage…" Padding="10,2" FontSize="11"
+                                        DockPanel.Dock="Right" Click="StylesManage_Click"
+                                        ToolTip="Manage styles (gallery, hidden, import/export)"/>
                                 <Button Content="Modify" Padding="10,2" FontSize="11"
-                                        DockPanel.Dock="Right" Click="StylesModify_Click"
+                                        DockPanel.Dock="Right" Margin="0,0,6,0" Click="StylesModify_Click"
                                         ToolTip="Modify the selected style"/>
                             </DockPanel>
                             <ComboBox x:Name="StyleFilterBox" FontSize="11" Margin="0,0,0,6"
@@ -331,6 +334,8 @@
                                 <Separator/>
                                 <MenuItem x:Name="StylesGalleryMenuItem"
                                           Header="Add to Gallery" Click="StylesGalleryPin_Click"/>
+                                <Separator/>
+                                <MenuItem Header="Manage Styles…" Click="StylesManage_Click"/>
                             </ContextMenu>
                         </ListBox.ContextMenu>
                     </ListBox>

@@ -8647,6 +8647,73 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Styles pane ----------
 
+        /// <summary>Open the Manage Styles dialog (gallery/hidden/import/export admin).</summary>
+        private void StylesManage_Click(object sender, RoutedEventArgs e) =>
+            OpenManageStyles();
+
+        /// <summary>Open the Manage Styles dialog.</summary>
+        public void OpenManageStyles()
+        {
+            var dlg = new Windows.ManageStylesWindow(this)
+            {
+                Owner = Window.GetWindow(this),
+            };
+            dlg.ShowDialog();
+            RefreshStylesPane();
+        }
+
+        /// <summary>
+        /// Effective record snapshot for style export: resolved formatting plus
+        /// the explicit record's identity fields (type, based-on, following,
+        /// shortcut, hidden).
+        /// </summary>
+        public TemplateStyleRecord? GetStyleRecordSnapshot(string key)
+        {
+            var rec = EffectiveStyleRecord(key);
+            if (rec is null) return null;
+            var snap = CloneStyleRecord(rec);
+            if (FindExplicitStyleRecord(key) is { } expl)
+            {
+                snap.StyleType = expl.StyleType;
+                snap.FollowingStyle = expl.FollowingStyle;
+                snap.Shortcut = expl.Shortcut;
+                snap.Hidden = expl.Hidden;
+            }
+            return snap;
+        }
+
+        /// <summary>
+        /// Import style records (e.g. from a .json export): existing keys get an
+        /// override definition, new keys become custom styles. Returns count.
+        /// </summary>
+        public int ImportStyleRecords(IReadOnlyList<TemplateStyleRecord> records)
+        {
+            var n = 0;
+            foreach (var r in records)
+            {
+                if (string.IsNullOrWhiteSpace(r.Name)) continue;
+                if (BuiltInStyles.Any(b => b.Key == r.Key) ||
+                    FindExplicitStyleRecord(r.Key) is not null)
+                {
+                    UpdateStyleDefinition(CloneStyleRecord(r));
+                }
+                else
+                {
+                    // Keep the imported key when free so BasedOn references
+                    // between imported styles stay intact.
+                    var rec = CloneStyleRecord(r);
+                    if (rec.Key.Length == 0 ||
+                        _customStyles.Any(c => c.Key == rec.Key) ||
+                        Metadata.StyleDefinitions?.Any(d => d.Key == rec.Key) == true)
+                        rec.Key = $"Custom{++_customStyleCounter}";
+                    _customStyles.Add(rec);
+                    RebuildStyles();
+                }
+                n++;
+            }
+            return n;
+        }
+
         /// <summary>Show/hide the styles task pane (docked right of the editor).</summary>
         public void SetStylesPaneVisible(bool on)
         {
