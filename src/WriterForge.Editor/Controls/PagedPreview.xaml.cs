@@ -30,6 +30,9 @@ namespace WriterForge.Editor.Controls
         /// <summary>Raised when any page-body editor's text changes.</summary>
         public event EventHandler? PagesEdited;
 
+        /// <summary>Raised when the selection/caret moves inside a body editor.</summary>
+        public event EventHandler? BodySelectionChanged;
+
         /// <summary>Raised when a page header/footer is edited: (slot, header, footer).</summary>
         public event Action<string, string?, string?>? HeaderFooterEdited;
 
@@ -388,6 +391,7 @@ namespace WriterForge.Editor.Controls
                 };
                 rtb.TextChanged += (_, _) => PagesEdited?.Invoke(this, EventArgs.Empty);
                 rtb.GotFocus += (_, _) => _lastFocusedBody = rtb;
+                rtb.SelectionChanged += (_, _) => BodySelectionChanged?.Invoke(this, EventArgs.Empty);
                 _bodyEditors.Add(rtb);
                 bodyHost = rtb;
             }

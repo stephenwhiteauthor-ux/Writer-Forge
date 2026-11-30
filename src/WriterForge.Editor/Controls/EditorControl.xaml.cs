@@ -141,6 +141,7 @@ namespace WriterForge.Editor.Controls
                 _pageEditTimer.Stop();
                 _pageEditTimer.Start();
             };
+            PagePreview.BodySelectionChanged += (_, _) => SyncToolbar();
             PagePreview.HeaderFooterEdited += (slot, h, f) =>
             {
                 switch (slot)
@@ -156,6 +157,39 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Access to the underlying document for services (spell check, stats, export).</summary>
         public RichTextBox DocumentSurface => Document;
+
+        // ---------- Active selection (draft vs page view) ----------
+
+        /// <summary>
+        /// True when format commands should target a page-view body slice
+        /// (editable paged view with a body editor that has been focused).
+        /// </summary>
+        private bool SelectionIsSlice =>
+            _pageView && _pageViewEditable && PagePreview.LastFocusedBodyEditor is not null;
+
+        /// <summary>
+        /// The selection character/paragraph formatting applies to: the focused
+        /// page slice in editable page view, otherwise the master document.
+        /// Slice edits merge back to the master via <see cref="FlushPageEdits"/>.
+        /// </summary>
+        private TextRange ActiveSelection =>
+            SelectionIsSlice ? PagePreview.LastFocusedBodyEditor!.Selection : Document.Selection;
+
+        /// <summary>The FlowDocument containing <see cref="ActiveSelection"/>.</summary>
+        private FlowDocument ActiveDocument =>
+            SelectionIsSlice ? PagePreview.LastFocusedBodyEditor!.Document : Document.Document;
+
+        /// <summary>The RichTextBox owning <see cref="ActiveSelection"/>.</summary>
+        private RichTextBox ActiveEditor =>
+            SelectionIsSlice ? PagePreview.LastFocusedBodyEditor! : Document;
+
+        /// <summary>Defer a page merge after format-only changes (no TextChanged fires).</summary>
+        private void SchedulePageMerge()
+        {
+            if (!SelectionIsSlice) return;
+            _pageEditTimer.Stop();
+            _pageEditTimer.Start();
+        }
 
         // ---------- Document lifecycle ----------
 
@@ -2298,7 +2332,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Recompute and publish the current formatting state to ribbon hosts.</summary>
         public void SyncToolbar()
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             var paragraph = sel.Start.Paragraph;
             var list = paragraph is { } p ? BlockTree.ParentList(p) : null;
 
@@ -2346,7 +2380,8 @@ namespace WriterForge.Editor.Controls
 
         private void ApplyProperty(DependencyProperty property, object? value)
         {
-            Document.Selection.ApplyPropertyValue(property, value);
+            ActiveSelection.ApplyPropertyValue(property, value);
+            SchedulePageMerge();
         }
 
         /// <summary>Undo the last edit.</summary>
@@ -2403,7 +2438,7 @@ namespace WriterForge.Editor.Controls
         {
             var family = new FontFamily(name);
             ApplyProperty(TextElement.FontFamilyProperty, family);
-            if (Document.Selection.IsEmpty) Document.FontFamily = family;
+            if (ActiveSelection.IsEmpty) ActiveEditor.FontFamily = family;
         }
 
         /// <summary>Apply a font size to the selection (and typing default when collapsed).</summary>
@@ -2416,12 +2451,12 @@ namespace WriterForge.Editor.Controls
         private void ApplyFontSize(double size)
         {
             ApplyProperty(TextElement.FontSizeProperty, size);
-            if (Document.Selection.IsEmpty) Document.FontSize = size;
+            if (ActiveSelection.IsEmpty) ActiveEditor.FontSize = size;
         }
 
         private void ToggleFontWeight()
         {
-            var current = GetValue(Document.Selection, TextElement.FontWeightProperty);
+            var current = GetValue(ActiveSelection, TextElement.FontWeightProperty);
             var weight = current is FontWeight w && w == FontWeights.Bold ? FontWeights.Normal : FontWeights.Bold;
             ApplyProperty(TextElement.FontWeightProperty, weight);
         }
@@ -2431,7 +2466,7 @@ namespace WriterForge.Editor.Controls
 
         private void ToggleFontStyle()
         {
-            var current = GetValue(Document.Selection, TextElement.FontStyleProperty);
+            var current = GetValue(ActiveSelection, TextElement.FontStyleProperty);
             var style = current is FontStyle s && s == FontStyles.Italic ? FontStyles.Normal : FontStyles.Italic;
             ApplyProperty(TextElement.FontStyleProperty, style);
         }
@@ -2441,14 +2476,14 @@ namespace WriterForge.Editor.Controls
 
         private void ToggleDecoration(TextDecorationLocation location)
         {
-            SetDecoration(location, !HasDecoration(Document.Selection, location));
+            SetDecoration(location, !HasDecoration(ActiveSelection, location));
         }
 
         private void SetDecoration(TextDecorationLocation location, bool on)
         {
             var decorations = new TextDecorationCollection();
 
-            if (Document.Selection.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection current)
+            if (ActiveSelection.GetPropertyValue(Inline.TextDecorationsProperty) is TextDecorationCollection current)
             {
                 foreach (var d in current)
                     if (d.Location != location)
@@ -2471,7 +2506,7 @@ namespace WriterForge.Editor.Controls
 
         private void ToggleBaseline(BaselineAlignment target, BaselineAlignment off)
         {
-            var current = GetValue(Document.Selection, Inline.BaselineAlignmentProperty);
+            var current = GetValue(ActiveSelection, Inline.BaselineAlignmentProperty);
             var value = current is BaselineAlignment b && b == target ? off : target;
             ApplyProperty(Inline.BaselineAlignmentProperty, value);
         }
@@ -2487,7 +2522,7 @@ namespace WriterForge.Editor.Controls
         {
             var weight = on ? FontWeights.Bold : FontWeights.Normal;
             ApplyProperty(TextElement.FontWeightProperty, weight);
-            if (Document.Selection.IsEmpty) Document.FontWeight = weight;
+            if (ActiveSelection.IsEmpty) ActiveEditor.FontWeight = weight;
             SyncToolbar();
             MacroRecorder.Record("Bold");
         }
@@ -2497,7 +2532,7 @@ namespace WriterForge.Editor.Controls
         {
             var style = on ? FontStyles.Italic : FontStyles.Normal;
             ApplyProperty(TextElement.FontStyleProperty, style);
-            if (Document.Selection.IsEmpty) Document.FontStyle = style;
+            if (ActiveSelection.IsEmpty) ActiveEditor.FontStyle = style;
             SyncToolbar();
             MacroRecorder.Record("Italic");
         }
@@ -2734,13 +2769,14 @@ namespace WriterForge.Editor.Controls
         private void PlaySpacing(string tag)
         {
             if (Document?.Document is null || !double.TryParse(tag, out var spacing)) return;
-            var size = GetValue(Document.Selection, TextElement.FontSizeProperty) is double s && !double.IsNaN(s)
+            var size = GetValue(ActiveSelection, TextElement.FontSizeProperty) is double s && !double.IsNaN(s)
                 ? s
-                : Document.FontSize;
-            var family = GetValue(Document.Selection, TextElement.FontFamilyProperty) as FontFamily ?? Document.FontFamily;
+                : ActiveEditor.FontSize;
+            var family = GetValue(ActiveSelection, TextElement.FontFamilyProperty) as FontFamily ?? ActiveEditor.FontFamily;
             var lineHeight = size * (family?.LineSpacing ?? 1.2) * spacing;
             foreach (var p in SelectedParagraphs())
                 p.LineHeight = lineHeight;
+            SchedulePageMerge();
         }
 
         /// <summary>Set space-before-paragraph in points ("" = auto).</summary>
@@ -2775,6 +2811,7 @@ namespace WriterForge.Editor.Controls
                     ? new Thickness(m.Left, value, m.Right, m.Bottom)
                     : new Thickness(m.Left, m.Top, m.Right, value);
             }
+            SchedulePageMerge();
         }
 
         /// <summary>Adjust left indent of selected paragraphs by <paramref name="delta"/> DIPs.</summary>
@@ -2792,6 +2829,7 @@ namespace WriterForge.Editor.Controls
                 var m = EffectiveMargin(p);
                 p.Margin = new Thickness(Math.Max(0, m.Left + delta), m.Top, m.Right, m.Bottom);
             }
+            SchedulePageMerge();
         }
 
         // ---------- Layout tab: page setup presets & absolute indents ----------
@@ -2889,14 +2927,15 @@ namespace WriterForge.Editor.Controls
                     ? new Thickness(value, m.Top, m.Right, m.Bottom)
                     : new Thickness(m.Left, m.Top, value, m.Bottom);
             }
+            SchedulePageMerge();
             NoteStructureChanged();
             SyncToolbar();
         }
 
         private List<Paragraph> SelectedParagraphs()
         {
-            var sel = Document.Selection;
-            return BlockTree.AllParagraphs(Document.Document)
+            var sel = ActiveSelection;
+            return BlockTree.AllParagraphs(ActiveDocument)
                 .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 && p.ContentEnd.CompareTo(sel.Start) >= 0)
                 .ToList();
         }
@@ -3051,7 +3090,7 @@ namespace WriterForge.Editor.Controls
 
         private void ClearAllFormatting()
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             foreach (var prop in new[]
             {
                 TextElement.FontWeightProperty,
@@ -3064,6 +3103,7 @@ namespace WriterForge.Editor.Controls
             {
                 sel.ApplyPropertyValue(prop, DependencyProperty.UnsetValue);
             }
+            SchedulePageMerge();
         }
 
         // ---------- Macro replay ----------
@@ -3357,7 +3397,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Wrap the selection (or insert prompt text) as inline monospace code.</summary>
         public void ToggleInlineCode()
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             if (sel.IsEmpty) return;
             var text = sel.Text;
             sel.Text = "";
@@ -4930,9 +4970,9 @@ namespace WriterForge.Editor.Controls
         /// </summary>
         public void ChangeTextCase(TextCase mode)
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             if (sel.IsEmpty) return;
-            foreach (var para in BlockTree.AllParagraphs(Document.Document)
+            foreach (var para in BlockTree.AllParagraphs(ActiveDocument)
                 .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 && p.ContentEnd.CompareTo(sel.Start) >= 0))
             {
                 foreach (var run in para.Inlines.ToList().OfType<Run>())
@@ -5042,7 +5082,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Step the selection's font size up or down the standard preset list.</summary>
         public void AdjustFontSize(bool increase)
         {
-            var current = Document.Selection.GetPropertyValue(TextElement.FontSizeProperty) as double? ?? 11;
+            var current = ActiveSelection.GetPropertyValue(TextElement.FontSizeProperty) as double? ?? 11;
             double target;
             if (increase)
                 target = FontSizePresets.FirstOrDefault(s => s > current + 0.01) is { } up && up > 0 ? up : FontSizePresets[^1];
@@ -5061,7 +5101,7 @@ namespace WriterForge.Editor.Controls
         /// </summary>
         public void SetUnderlineStyle(string? key)
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             if (sel.GetPropertyValue(Inline.TextDecorationsProperty) is not TextDecorationCollection current)
                 current = new TextDecorationCollection();
 
@@ -5096,7 +5136,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Recolour the underline (keeps its line style) on the selection.</summary>
         public void SetUnderlineColor(string hex)
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             if (sel.GetPropertyValue(Inline.TextDecorationsProperty) is not TextDecorationCollection current)
                 return;
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
@@ -5148,7 +5188,7 @@ namespace WriterForge.Editor.Controls
             if (_painterActive && !_painterLocked) { _painterActive = false; return; }
             if (_painterActive && _painterLocked && !locked) { _painterActive = false; return; }
 
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             _paintCharProps.Clear();
             _paintParaProps.Clear();
             foreach (var dp in PaintCharProps)
@@ -5173,12 +5213,13 @@ namespace WriterForge.Editor.Controls
 
         private void ApplyFormatPainter()
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             foreach (var (dp, v) in _paintCharProps)
                 sel.ApplyPropertyValue(dp, v);
             foreach (var p in SelectedParagraphs())
                 foreach (var (dp, v) in _paintParaProps)
                     p.SetValue(dp, v);
+            SchedulePageMerge();
             if (!_painterLocked) _painterActive = false;
             SyncToolbar();
         }
@@ -5266,6 +5307,7 @@ namespace WriterForge.Editor.Controls
                 p.BorderBrush = black;
                 p.BorderThickness = thickness;
             }
+            SchedulePageMerge();
             NoteStructureChanged();
         }
 
@@ -6608,6 +6650,7 @@ namespace WriterForge.Editor.Controls
         {
             foreach (var p in SelectedParagraphs())
                 EditorTags.SetTocLevel(p, level);
+            SchedulePageMerge();
             NoteStructureChanged();
             SetDirty(true);
         }
@@ -6750,9 +6793,10 @@ namespace WriterForge.Editor.Controls
             // paragraphs already contain so they land on the new stops.
             if (list is { Count: > 0 })
             {
-                var rtb = Keyboard.FocusedElement as RichTextBox ?? Document;
+                var rtb = Keyboard.FocusedElement as RichTextBox ?? ActiveEditor;
                 foreach (var p in paras) ExpandTabCharsIn(p, rtb);
             }
+            SchedulePageMerge();
             NoteStructureChanged();
             SetDirty(true);
             SyncToolbar();
@@ -6816,7 +6860,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Read the current character format of the selection (for dialog init).</summary>
         public FontState GetFontState()
         {
-            var sel = Document.Selection;
+            var sel = ActiveSelection;
             var s = new FontState();
 
             if (GetValue(sel, TextElement.FontFamilyProperty) is FontFamily fam)
@@ -6930,6 +6974,7 @@ namespace WriterForge.Editor.Controls
                 if (f.NoHyphenate)
                     StripSoftHyphensIn(p);
             }
+            SchedulePageMerge();
             NoteStructureChanged();
             SetDirty(true);
             SyncToolbar();
