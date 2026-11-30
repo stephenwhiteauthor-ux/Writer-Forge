@@ -6458,6 +6458,94 @@ namespace WriterForge.Editor.Controls
             dlg.ShowDialog();
         }
 
+        // ---------- Selection pane (document objects) ----------
+
+        /// <summary>A selectable document object (image, code block, tree).</summary>
+        public sealed class DocumentObjectInfo
+        {
+            public required int Index { get; init; }
+            public required string Name { get; init; }
+            public required bool Visible { get; init; }
+        }
+
+        private IEnumerable<BlockUIContainer> DocumentObjects() =>
+            BlockTree.FlowBlocks(Document.Document)
+                .OfType<BlockUIContainer>()
+                .Where(b => FindDescendant<Image>(b.Child) is not null
+                         || b.Child is CodeBlockControl or DirectoryTreeControl);
+
+        /// <summary>All selectable objects in document order.</summary>
+        public List<DocumentObjectInfo> GetDocumentObjects() =>
+            DocumentObjects().Select((b, i) => new DocumentObjectInfo
+            {
+                Index = i,
+                Name = $"Object {i + 1}",
+                Visible = (b.Child as UIElement)?.Visibility != Visibility.Collapsed,
+            }).ToList();
+
+        private BlockUIContainer? ObjectAt(int index) =>
+            DocumentObjects().ElementAtOrDefault(index);
+
+        /// <summary>Scroll to and select the object at the given index.</summary>
+        public bool SelectDocumentObject(int index)
+        {
+            var block = ObjectAt(index);
+            if (block is null) return false;
+            block.BringIntoView();
+            var pos = PositionNear(block);
+            Document.CaretPosition = pos;
+            Document.Focus();
+            return true;
+        }
+
+        /// <summary>Show/hide an object without deleting it.</summary>
+        public bool SetDocumentObjectVisible(int index, bool visible)
+        {
+            var block = ObjectAt(index);
+            if (block?.Child is not UIElement el) return false;
+            el.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+            return true;
+        }
+
+        /// <summary>Delete an object from the document.</summary>
+        public bool DeleteDocumentObject(int index)
+        {
+            var block = ObjectAt(index);
+            if (block is null) return false;
+            var (coll, list) = SiblingSnapshot(block);
+            if (!list.Remove(block)) return false;
+            WriteSiblings(coll, list);
+            return true;
+        }
+
+        /// <summary>Reorder within siblings: delta ±1, or toFront/toBack.</summary>
+        public bool MoveDocumentObject(int index, int delta, bool toFront = false, bool toBack = false)
+        {
+            var block = ObjectAt(index);
+            if (block is null) return false;
+            var (coll, list) = SiblingSnapshot(block);
+            var current = list.IndexOf(block);
+            if (current < 0) return false;
+            var target = toFront ? list.Count - 1
+                       : toBack ? 0
+                       : Math.Clamp(current + delta, 0, list.Count - 1);
+            if (target == current) return false;
+            list.Remove(block);
+            list.Insert(target, block);
+            WriteSiblings(coll, list);
+            return true;
+        }
+
+        /// <summary>Open the Selection Pane (document object list).</summary>
+        public void ShowSelectionPane()
+        {
+            var pane = new Windows.SelectionPaneWindow(this)
+            {
+                Owner = Window.GetWindow(this),
+            };
+            pane.Show();
+        }
+
         /// <summary>Delete a bookmark record.</summary>
         public bool DeleteBookmark(string name)
         {

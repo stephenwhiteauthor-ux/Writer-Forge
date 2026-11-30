@@ -1,0 +1,32 @@
+<Window x:Class="WriterForge.Editor.Windows.SelectionPaneWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Selection" Width="260" Height="360"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="10">
+        <TextBlock DockPanel.Dock="Top" Text="Objects in document:"
+                   FontWeight="SemiBold" Margin="0,0,0,6"/>
+        <ListBox x:Name="ObjectList" DockPanel.Dock="Top" Height="180"
+                 MouseDoubleClick="ObjectList_MouseDoubleClick"/>
+        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Button Content="Select" Width="100" HorizontalAlignment="Left"
+                    Margin="0,0,0,4" Click="Select_Click"/>
+            <UniformGrid Columns="2" Margin="0,0,0,4">
+                <Button Content="Bring Forward" Click="BringForward_Click"/>
+                <Button Content="Send Backward" Click="SendBackward_Click"/>
+            </UniformGrid>
+            <UniformGrid Columns="2" Margin="0,0,0,4">
+                <Button Content="Bring to Front" Click="BringToFront_Click"/>
+                <Button Content="Send to Back" Click="SendToBack_Click"/>
+            </UniformGrid>
+            <UniformGrid Columns="2" Margin="0,0,0,4">
+                <Button x:Name="HideButton" Content="Hide" Click="Hide_Click"/>
+                <Button Content="Delete" Click="Delete_Click"/>
+            </UniformGrid>
+            <Button Content="Close" Width="100" HorizontalAlignment="Left" Click="Close_Click"/>
+        </StackPanel>
+        <TextBlock x:Name="EmptyText" Text="No objects in this document."
+                   Foreground="Gray" TextWrapping="Wrap"
+                   Visibility="Collapsed" Margin="0,4,0,0"/>
+    </DockPanel>
+</Window>

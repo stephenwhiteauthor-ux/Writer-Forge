@@ -33,7 +33,8 @@ namespace WriterForge.Editor.Windows
         // ---------- Searching ----------
 
         private string Signature =>
-            $"{FindBox.Text}|{MatchCaseBox.IsChecked}|{WholeWordBox.IsChecked}|{RegexBox.IsChecked}";
+            $"{FindBox.Text}|{MatchCaseBox.IsChecked}|{WholeWordBox.IsChecked}|{RegexBox.IsChecked}" +
+            $"|{IgnorePunctBox.IsChecked}|{IgnoreSpaceBox.IsChecked}";
 
         private void EnsureMatches()
         {
@@ -63,6 +64,13 @@ namespace WriterForge.Editor.Windows
             var matchCase = MatchCaseBox.IsChecked == true;
             var wholeWord = WholeWordBox.IsChecked == true;
             var useRegex = RegexBox.IsChecked == true;
+            var ignorePunct = IgnorePunctBox.IsChecked == true;
+            var ignoreSpace = IgnoreSpaceBox.IsChecked == true;
+
+            // Literal search with punctuation/whitespace ignored: normalize both
+            // sides and keep a map back to original offsets.
+            var (normQuery, _) = Normalize(query, ignorePunct, ignoreSpace);
+            if (normQuery.Length == 0) return matches;
 
             foreach (var run in EnumerateRuns(_editor.Document))
             {
@@ -75,6 +83,24 @@ namespace WriterForge.Editor.Windows
                     var options = matchCase ? RegexOptions.None : RegexOptions.IgnoreCase;
                     foreach (Match m in Regex.Matches(text, pattern, options))
                         AddRange(matches, run, m.Index, m.Length);
+                }
+                else if (ignorePunct || ignoreSpace)
+                {
+                    var (norm, map) = Normalize(text, ignorePunct, ignoreSpace);
+                    var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+                    var index = 0;
+                    while (index <= norm.Length - normQuery.Length)
+                    {
+                        var found = norm.IndexOf(normQuery, index, comparison);
+                        if (found < 0) break;
+                        if (!wholeWord || IsWholeWord(norm, found, normQuery.Length))
+                        {
+                            var origStart = map[found];
+                            var origEnd = map[found + normQuery.Length - 1] + 1;
+                            AddRange(matches, run, origStart, origEnd - origStart);
+                        }
+                        index = found + Math.Max(1, normQuery.Length);
+                    }
                 }
                 else
                 {
@@ -91,6 +117,35 @@ namespace WriterForge.Editor.Windows
                 }
             }
             return matches;
+        }
+
+        /// <summary>
+        /// Strip punctuation and/or collapse whitespace, returning the normalized
+        /// string plus a map from each normalized char index to its original index.
+        /// </summary>
+        private static (string Text, int[] Map) Normalize(string text, bool ignorePunct, bool ignoreSpace)
+        {
+            var sb = new System.Text.StringBuilder(text.Length);
+            var map = new List<int>(text.Length);
+            var pendingSpace = false;
+            foreach (var (c, i) in text.Select((c, i) => (c, i)))
+            {
+                if (ignoreSpace && char.IsWhiteSpace(c))
+                {
+                    if (sb.Length > 0) pendingSpace = true;
+                    continue;
+                }
+                if (pendingSpace)
+                {
+                    sb.Append(' ');
+                    map.Add(i); // map the synthetic space to this char's slot
+                    pendingSpace = false;
+                }
+                if (ignorePunct && char.IsPunctuation(c)) continue;
+                sb.Append(c);
+                map.Add(i);
+            }
+            return (sb.ToString(), map.ToArray());
         }
 
         private static void AddRange(List<TextRange> matches, Run run, int start, int length)
@@ -166,10 +221,45 @@ namespace WriterForge.Editor.Windows
 
         private void FindNext_Click(object sender, RoutedEventArgs e)
         {
-            EnsureMatches();
+            var research = EnsureMatchesFresh();
             if (_matches.Count == 0) return;
-            _currentIndex = (_currentIndex + 1) % _matches.Count;
+
+            var forward = DirDownBox.IsChecked == true;
+            if (research || _currentIndex < 0)
+            {
+                // First search: start at the first match after (or before) the caret.
+                _currentIndex = forward
+                    ? IndexFromCaret(forward: true)
+                    : IndexFromCaret(forward: false);
+            }
+            else
+            {
+                _currentIndex = (_currentIndex + (forward ? 1 : -1) + _matches.Count) % _matches.Count;
+            }
             HighlightCurrent();
+        }
+
+        private bool EnsureMatchesFresh()
+        {
+            var sig = Signature;
+            if (sig == _signature) return false;
+            EnsureMatches();
+            return true;
+        }
+
+        /// <summary>Index of first match after the caret (forward) or before it.</summary>
+        private int IndexFromCaret(bool forward)
+        {
+            var caret = _editor.CaretPosition;
+            if (forward)
+            {
+                for (var i = 0; i < _matches.Count; i++)
+                    if (_matches[i].Start.CompareTo(caret) >= 0) return i;
+                return 0;
+            }
+            for (var i = _matches.Count - 1; i >= 0; i--)
+                if (_matches[i].Start.CompareTo(caret) <= 0) return i;
+            return _matches.Count - 1;
         }
 
         private void Replace_Click(object sender, RoutedEventArgs e)

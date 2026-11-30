@@ -553,6 +553,8 @@ public partial class MainWindow : RibbonWindow
 
     private void GoTo_Click(object sender, RoutedEventArgs e) => Editor.ShowGoTo();
 
+    private void SelectionPane_Click(object sender, RoutedEventArgs e) => Editor.ShowSelectionPane();
+
     // ---------- Font family box (system fonts + recents + type-to-filter) ----------
 
     private List<string> _allFonts = new();
