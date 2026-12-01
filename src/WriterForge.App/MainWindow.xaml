@@ -422,7 +422,6 @@
                         <Separator/>
                         <MenuItem Header="Selection Pane..." Click="SelectionPane_Click"/>
                     </local:MenuButton>
-                    <RibbonButton Label="Editor" ToolTip="Writing analysis and suggestions" Click="Analysis_Click" SmallImageSource="pack://application:,,,/assets/icons/editor.png" LargeImageSource="pack://application:,,,/assets/icons/editor.png"/>
                 </RibbonGroup>
             </RibbonTab>
 
