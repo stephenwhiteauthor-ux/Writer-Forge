@@ -414,7 +414,7 @@
                         <MenuItem Header="Go To..." Click="GoTo_Click"/>
                     </ribbon:RibbonSplitButton>
                     <RibbonButton Label="Replace" ToolTip="Find and replace (Ctrl+H)" Command="{x:Static local:MainWindow.ReplaceCommand}" SmallImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png" LargeImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png"/>
-                    <local:MenuButton Label="Select" ToolTip="Select" SmallImageSource="pack://application:,,,/assets/icons/select.png" LargeImageSource="pack://application:,,,/assets/icons/select.png">
+                    <local:MenuButton Label="Select" ToolTip="Select" Visibility="Collapsed" SmallImageSource="pack://application:,,,/assets/icons/select.png" LargeImageSource="pack://application:,,,/assets/icons/select.png">
                         <MenuItem Header="Select All" ToolTip="Ctrl+A" Click="SelectAll_Click" Icon="pack://application:,,,/assets/icons/select-all.png"/>
                         <MenuItem Header="Select Objects" Click="SelectObjects_Click"/>
                         <Separator/>
