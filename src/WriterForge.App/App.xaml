@@ -12,10 +12,6 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
-        <!-- MenuItem.PrepareMenuItem resolves a style for Separator items via
-             MenuItem.SeparatorStyleKey; the ribbon theme registers a
-             RibbonSeparator-targeted style under that key which crashes on
-             plain Separator elements in ContextMenu-hosted items. -->
-        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator"/>
+
     </Application.Resources>
 </Application>

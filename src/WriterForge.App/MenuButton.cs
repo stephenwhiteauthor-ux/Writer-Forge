@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Controls.Ribbon;
 using System.Windows.Controls.Primitives;
+using System.Windows.Controls.Ribbon;
 using System.Windows.Input;
 
 namespace WriterForge.App;
@@ -12,6 +12,9 @@ namespace WriterForge.App;
 /// IsDropDownOpen is coerced closed and the menu is hosted by us instead.
 /// Items are moved into the ContextMenu while it is open and restored on close,
 /// so runtime code can keep mutating <see cref="ItemsControl.Items"/>.
+/// Plain <see cref="Separator"/> elements crash inside ContextMenu because
+/// MenuItem.PrepareMenuItem resolves the ribbon theme's RibbonSeparator style
+/// for them, so they are swapped for <see cref="RibbonSeparator"/> while hosted.
 /// </summary>
 public class MenuButton : RibbonMenuButton
 {
@@ -41,27 +44,50 @@ public class MenuButton : RibbonMenuButton
         if (e.Handled || !IsEnabled || Items.Count == 0)
             return;
 
-        var items = Items.Cast<object>().ToList();
-        Items.Clear();
-
+        var restore = new List<object>();
         var menu = new ContextMenu
         {
             PlacementTarget = this,
             Placement = PlacementMode.Bottom,
             StaysOpen = false,
         };
-        foreach (var item in items)
-            menu.Items.Add(item);
+
+        foreach (var item in Items)
+        {
+            restore.Add(item);
+            menu.Items.Add(Hostable(item));
+        }
+        Items.Clear();
 
         menu.Closed += (_, _) =>
         {
-            var hosted = menu.Items.Cast<object>().ToList();
             menu.Items.Clear();
-            foreach (var item in hosted)
+            foreach (var item in restore)
                 Items.Add(item);
         };
 
         menu.IsOpen = true;
         e.Handled = true;
+    }
+
+    private static object Hostable(object item)
+    {
+        if (item is Separator && item.GetType() == typeof(Separator))
+            return new RibbonSeparator();
+        if (item is MenuItem menuItem)
+            FixNestedSeparators(menuItem);
+        return item;
+    }
+
+    private static void FixNestedSeparators(MenuItem menuItem)
+    {
+        for (var i = 0; i < menuItem.Items.Count; i++)
+        {
+            var child = menuItem.Items[i];
+            if (child is Separator && child.GetType() == typeof(Separator))
+                menuItem.Items[i] = new RibbonSeparator();
+            else if (child is MenuItem nested)
+                FixNestedSeparators(nested);
+        }
     }
 }
