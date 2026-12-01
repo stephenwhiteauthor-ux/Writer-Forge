@@ -2,7 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:WriterForge.App"
-             xmlns:sys="clr-namespace:System.Windows;assembly=PresentationFramework"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
         <!-- The stock MenuItem theme style binds content alignment to an
@@ -14,9 +13,9 @@
         </Style>
 
         <!-- MenuItem.PrepareMenuItem resolves a style for Separator items via
-             SystemResourceKey.MenuItemSeparatorStyleKey; the ribbon theme
-             registers a RibbonSeparator-targeted style under that key which
-             crashes on plain Separator elements in ContextMenu-hosted items. -->
-        <Style x:Key="{x:Static sys:SystemResourceKey.MenuItemSeparatorStyleKey}" TargetType="Separator"/>
+             MenuItem.SeparatorStyleKey; the ribbon theme registers a
+             RibbonSeparator-targeted style under that key which crashes on
+             plain Separator elements in ContextMenu-hosted items. -->
+        <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator"/>
     </Application.Resources>
 </Application>
