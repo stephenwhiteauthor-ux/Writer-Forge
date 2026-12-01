@@ -356,7 +356,7 @@
                 </RibbonGroup>
 
                 <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">
-                    <local:StyleGalleryStrip x:Name="StyleStrip"/>
+                    <local:StyleGalleryStrip x:Name="StyleStrip" Width="380" Height="72"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">    <RibbonGroup.GroupSizeDefinitions>
