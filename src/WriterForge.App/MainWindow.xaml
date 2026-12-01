@@ -140,21 +140,18 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:MenuButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png">
-                        <MenuItem Header="Paste" ToolTip="Keep source formatting (Ctrl+V)" Click="PasteMain_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
-                        <Separator/>
-                        <MenuItem Header="Keep Source Formatting" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/keep-source-formatting.png"/>
+                    <ribbon:RibbonSplitButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" Click="PasteMain_Click" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png">
+                        <MenuItem Header="Keep Source Formatting" ToolTip="Paste (Ctrl+V)" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
                         <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/merge-formatting.png"/>
                         <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/keep-text-only.png"/>
                         <Separator/>
                         <MenuItem x:Name="ClipboardRecentMenu" Header="Office Clipboard" ToolTip="Recently copied items" Icon="pack://application:,,,/assets/icons/office-clipboard.png"/>
-                    </local:MenuButton>
+                    </ribbon:RibbonSplitButton>
                     <RibbonButton Label="Cut" ToolTip="Cut (Ctrl+X)" Command="Cut" SmallImageSource="pack://application:,,,/assets/icons/cut.png" LargeImageSource="pack://application:,,,/assets/icons/cut.png"/>
                     <RibbonButton Label="Copy" ToolTip="Copy (Ctrl+C)" Command="Copy" SmallImageSource="pack://application:,,,/assets/icons/copy.png" LargeImageSource="pack://application:,,,/assets/icons/copy.png"/>
-                    <local:MenuButton Label="Format Painter" ToolTip="Copy formatting to another selection" SmallImageSource="pack://application:,,,/assets/icons/format-painter.png" LargeImageSource="pack://application:,,,/assets/icons/format-painter.png">
-                        <MenuItem Header="Format Painter" ToolTip="Apply once to the next selection" Click="PainterOnce_Click" Icon="pack://application:,,,/assets/icons/format-painter.png"/>
+                    <ribbon:RibbonSplitButton Label="Format Painter" ToolTip="Copy formatting to another selection" Click="PainterOnce_Click" SmallImageSource="pack://application:,,,/assets/icons/format-painter.png" LargeImageSource="pack://application:,,,/assets/icons/format-painter.png">
                         <MenuItem Header="Format Painter (locked)" ToolTip="Brush formatting repeatedly; Esc to exit" Click="PainterLocked_Click" Icon="pack://application:,,,/assets/icons/format-painter-s28-locked-s29.png"/>
-                    </local:MenuButton>
+                    </ribbon:RibbonSplitButton>
                     <RibbonButton x:Name="UndoBtn" Label="Undo" ToolTip="Undo (Ctrl+Z)" Click="RibbonUndo_Click" SmallImageSource="pack://application:,,,/assets/icons/undo.png" LargeImageSource="pack://application:,,,/assets/icons/undo.png"/>
                     <RibbonButton x:Name="RedoBtn" Label="Redo" ToolTip="Redo (Ctrl+Y)" Click="RibbonRedo_Click" SmallImageSource="pack://application:,,,/assets/icons/redo.png" LargeImageSource="pack://application:,,,/assets/icons/redo.png"/>
                 </RibbonGroup>
