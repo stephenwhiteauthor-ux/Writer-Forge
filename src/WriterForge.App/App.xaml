@@ -4,6 +4,12 @@
              xmlns:local="clr-namespace:WriterForge.App"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-         
+        <!-- The stock MenuItem theme style binds content alignment to an
+             ancestor ItemsControl, which fails inside popup-hosted menus.
+             Pin the defaults so the bindings never evaluate. -->
+        <Style TargetType="MenuItem">
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
     </Application.Resources>
 </Application>
