@@ -41,9 +41,21 @@ public partial class MainWindow : RibbonWindow
         Editor.ToolbarStateChanged += (_, s) => ApplyEditorState(s);
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.GalleryStylesChanged += (_, _) => PopulateStyleBox();
-        StylePanel.StylePicked += key => Editor.SetStyle(key);
+        StyleStrip.StylePicked += key => Editor.SetStyle(key);
+        StyleStrip.ModifyRequested += key => Editor.ModifyStyle(key);
+        StyleStrip.ExpandRequested += OpenStyleGalleryPopup;
+        ExpandedGalleryHost.StylePicked += key => Editor.SetStyle(key);
+        ExpandedGalleryHost.ModifyRequested += key => Editor.ModifyStyle(key);
+        ExpandedGalleryHost.NewStyleRequested += () => Editor.NewStyle();
+        ExpandedGalleryHost.ClearFormattingRequested += () => Editor.ClearFormatting();
+        ExpandedGalleryHost.ApplyStylesRequested += OpenApplyStylesDialog;
+        ExpandedGalleryHost.ManageStylesRequested += () => Editor.OpenManageStyles();
+        ExpandedGalleryHost.PickedAndClose += () => StyleGalleryPopup.IsOpen = false;
         Editor.CaretParagraphChanged += (_, _) =>
-            StylePanel.SetActiveKeys(Editor.GetActiveStyleKeys());
+        {
+            StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
+            ExpandedGalleryHost.SetActiveKeys(Editor.GetActiveStyleKeys());
+        };
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
@@ -126,9 +138,12 @@ public partial class MainWindow : RibbonWindow
         _syncingRibbon = true;
         try
         {
-            // Populate the embedded styles panel from live summaries.
-            StylePanel.SetStyles(Editor.GetStyleSummaries());
-            StylePanel.SetActiveKeys(Editor.GetActiveStyleKeys());
+            // Populate the style gallery strip and expanded gallery.
+            var summaries = Editor.GetStyleSummaries();
+            StyleStrip.SetStyles(summaries);
+            StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
+            ExpandedGalleryHost.SetStyles(summaries);
+            ExpandedGalleryHost.SetActiveKeys(Editor.GetActiveStyleKeys());
         }
         finally
         {
@@ -138,6 +153,24 @@ public partial class MainWindow : RibbonWindow
 
     private void StylesLauncher_Click(object sender, RoutedEventArgs e) =>
         Editor.ToggleStylesPane();
+
+    /// <summary>Expand Gallery: refresh the popup tiles and show it under the strip.</summary>
+    private void OpenStyleGalleryPopup()
+    {
+        var summaries = Editor.GetStyleSummaries();
+        ExpandedGalleryHost.SetStyles(summaries);
+        ExpandedGalleryHost.SetActiveKeys(Editor.GetActiveStyleKeys());
+        StyleGalleryPopup.IsOpen = true;
+    }
+
+    private void OpenApplyStylesDialog()
+    {
+        var dlg = new WriterForge.Editor.Windows.ApplyStylesWindow(Editor)
+        {
+            Owner = this,
+        };
+        dlg.ShowDialog();
+    }
 
     private void ApplyEditorState(EditorToolbarState s)
     {

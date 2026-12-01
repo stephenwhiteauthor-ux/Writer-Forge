@@ -1,0 +1,29 @@
+<UserControl x:Class="WriterForge.App.StyleGalleryStrip"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <Button Grid.Column="0" Content="▲" Width="18" Margin="0,0,2,0"
+                ToolTip="Scroll up" Click="ScrollUp_Click"/>
+        <ScrollViewer Grid.Column="1" x:Name="Scroller" HorizontalScrollBarVisibility="Hidden"
+                      VerticalScrollBarVisibility="Disabled">
+            <ItemsControl x:Name="TileHost">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+            </ItemsControl>
+        </ScrollViewer>
+        <Button Grid.Column="2" Content="▼" Width="18" Margin="2,0,0,0"
+                ToolTip="Scroll down" Click="ScrollDown_Click"/>
+        <Button Grid.Column="3" Content="▾" Width="18" Margin="2,0,0,0"
+                ToolTip="Expand gallery" Click="Expand_Click"/>
+    </Grid>
+</UserControl>

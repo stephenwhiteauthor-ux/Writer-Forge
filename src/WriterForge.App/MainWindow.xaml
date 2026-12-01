@@ -355,8 +355,8 @@
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click" SmallImageSource="pack://application:,,,/assets/icons/pilcrow.png" LargeImageSource="pack://application:,,,/assets/icons/pilcrow.png"/>
                 </RibbonGroup>
 
-                <RibbonGroup Header="Styles">
-                    <local:StylePanelBox x:Name="StylePanel" Width="300" Height="86"/>
+                <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">
+                    <local:StyleGalleryStrip x:Name="StyleStrip"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">    <RibbonGroup.GroupSizeDefinitions>
@@ -2670,6 +2670,12 @@
                     <UniformGrid x:Name="PickerGrid" Rows="8" Columns="10"/>
                 </StackPanel>
             </Border>
+        </Popup>
+
+        <!-- Styles group: expanded gallery popup (all styles + commands) -->
+        <Popup x:Name="StyleGalleryPopup" PlacementTarget="{Binding ElementName=StyleStrip}"
+               Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
+            <local:ExpandedGallery x:Name="ExpandedGalleryHost"/>
         </Popup>
     </Grid>
 </RibbonWindow>
