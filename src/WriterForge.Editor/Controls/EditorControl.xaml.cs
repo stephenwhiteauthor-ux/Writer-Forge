@@ -2188,17 +2188,20 @@ namespace WriterForge.Editor.Controls
             public required TextPointer End;
         }
 
-        private bool _navPagesMode;
-
         private void NavSearchBox_TextChanged(object sender, TextChangedEventArgs e)
         {
             if (NavList is not null) RefreshNav();
         }
 
+        // Nav pane tabs: 0 = Results (search), 1 = Headings, 2 = Pages.
+        private int _navMode;
+
         private void NavTab_Checked(object sender, RoutedEventArgs e)
         {
-            if (NavPagesTab is null || NavList is null) return;
-            _navPagesMode = NavPagesTab.IsChecked == true;
+            if (NavResultsTab is null || NavList is null) return;
+            _navMode = NavPagesTab.IsChecked == true ? 2
+                    : NavHeadingsTab.IsChecked == true ? 1 : 0;
+            NavSearchPanel.Visibility = _navMode == 0 ? Visibility.Visible : Visibility.Collapsed;
             RefreshNav();
         }
 
@@ -2207,7 +2210,10 @@ namespace WriterForge.Editor.Controls
             var query = NavSearchBox.Text.Trim();
             // Search mode always rebuilds (the query itself is the signature);
             // headings/pages use a cheap content signature to skip no-op refreshes.
-            var signature = query.Length > 0 ? $"s:{query}" : NavContentSignature();
+            var signature = _navMode == 0 && query.Length > 0 ? $"s:{query}"
+                : $"m{_navMode}:" + (_navMode == 2
+                    ? $"pages:{PagePreview.GetPageDocuments().Count}"
+                    : _navMode == 1 ? NavContentSignature() : "");
             if (signature == _navSignature) return;
             _navSignature = signature;
 
@@ -2215,9 +2221,27 @@ namespace WriterForge.Editor.Controls
             try
             {
                 NavList.Items.Clear();
-                if (query.Length > 0) PopulateSearchResults(query);
-                else if (_navPagesMode) PopulatePages();
-                else PopulateHeadings();
+                NavCountText.Text = "";
+                switch (_navMode)
+                {
+                    case 0:
+                        if (query.Length > 0) PopulateSearchResults(query);
+                        else
+                        {
+                            NavList.Items.Add(new ListBoxItem
+                            {
+                                Content = new TextBlock
+                                {
+                                    Text = "Type to search the document.",
+                                    Foreground = Brushes.Gray,
+                                },
+                                IsEnabled = false,
+                            });
+                        }
+                        break;
+                    case 1: PopulateHeadings(); break;
+                    default: PopulatePages(); break;
+                }
             }
             finally
             {
@@ -2227,7 +2251,6 @@ namespace WriterForge.Editor.Controls
 
         private string NavContentSignature()
         {
-            if (_navPagesMode) return $"pages:{_navPagesMode}:{PagePreview.GetPageDocuments().Count}";
             return "h|" + string.Join("|", BlockTree.AllParagraphs(Document.Document)
                 .Select(p => $"{StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p))}:" +
                     string.Concat(DocumentTextMap.EnumerateRuns(p.Inlines).Select(r => r.Text)).Trim()));
@@ -2335,6 +2358,9 @@ namespace WriterForge.Editor.Controls
                     IsEnabled = false,
                 });
             }
+            NavCountText.Text = found == 0 ? "No results"
+                : found >= MaxNavResults ? $"{found}+ results"
+                : $"{found} result{(found == 1 ? "" : "s")}";
         }
 
         private static TextBlock ResultContent(string text, int at, int len)
@@ -6696,6 +6722,166 @@ namespace WriterForge.Editor.Controls
                 Owner = Window.GetWindow(this),
             };
             pane.Show();
+        }
+
+        // ---------- Select Objects mode (Select menu → Select Objects) ----------
+
+        private bool _objectSelectMode;
+        private readonly List<BlockUIContainer> _selectedObjects = new();
+        private Point _objectDragStart;
+        private bool _objectDragging;
+        private System.Windows.Shapes.Rectangle? _objectDragRect;
+
+        /// <summary>True while the Select Objects modal mode is active.</summary>
+        public bool IsObjectSelectMode => _objectSelectMode;
+
+        /// <summary>
+        /// Enter/leave Select Objects mode: an overlay captures mouse input so
+        /// clicks and drag-rectangles select document objects (images, code
+        /// blocks, trees) instead of placing the caret. Esc or calling with
+        /// false exits. Delete removes the selected objects.
+        /// </summary>
+        public void SetObjectSelectMode(bool on)
+        {
+            if (_objectSelectMode == on) return;
+            _objectSelectMode = on;
+            if (!on)
+            {
+                _selectedObjects.Clear();
+                ObjectSelectCanvas.Children.Clear();
+            }
+            ObjectSelectOverlay.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+            if (on)
+            {
+                ObjectSelectOverlay.Focus();
+                StatusText.Text = "Select Objects: click or drag a rectangle. Esc to exit.";
+            }
+            else
+            {
+                StatusText.Text = $"Words: {WordCount}";
+            }
+        }
+
+        /// <summary>Screen-space bounds of an object block, in overlay coordinates.</summary>
+        private Rect? ObjectRect(BlockUIContainer b)
+        {
+            if (b.Child is not FrameworkElement el || el.ActualWidth <= 0 || el.ActualHeight <= 0)
+                return null;
+            try
+            {
+                var tl = el.TranslatePoint(new Point(0, 0), ObjectSelectCanvas);
+                return new Rect(tl, new Size(el.ActualWidth, el.ActualHeight));
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private void RedrawObjectSelection()
+        {
+            ObjectSelectCanvas.Children.Clear();
+            var pen = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD7));
+            var fill = new SolidColorBrush(Color.FromArgb(0x10, 0x00, 0x78, 0xD7));
+            foreach (var b in _selectedObjects)
+            {
+                if (ObjectRect(b) is not { } r) continue;
+                var rect = new System.Windows.Shapes.Rectangle
+                {
+                    Width = r.Width,
+                    Height = r.Height,
+                    Stroke = pen,
+                    StrokeThickness = 2,
+                    Fill = fill,
+                    IsHitTestVisible = false,
+                };
+                Canvas.SetLeft(rect, r.Left);
+                Canvas.SetTop(rect, r.Top);
+                ObjectSelectCanvas.Children.Add(rect);
+            }
+        }
+
+        private void ObjectSelect_Down(object sender, MouseButtonEventArgs e)
+        {
+            ObjectSelectOverlay.Focus();
+            _objectDragStart = e.GetPosition(ObjectSelectCanvas);
+            _objectDragging = false;
+            _objectDragRect = new System.Windows.Shapes.Rectangle
+            {
+                Stroke = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD7)),
+                StrokeThickness = 1,
+                Fill = new SolidColorBrush(Color.FromArgb(0x18, 0x00, 0x78, 0xD7)),
+                IsHitTestVisible = false,
+            };
+            ObjectSelectCanvas.Children.Add(_objectDragRect);
+            ObjectSelectOverlay.CaptureMouse();
+        }
+
+        private void ObjectSelect_Move(object sender, MouseEventArgs e)
+        {
+            if (_objectDragRect is null) return;
+            var p = e.GetPosition(ObjectSelectCanvas);
+            var x = Math.Min(p.X, _objectDragStart.X);
+            var y = Math.Min(p.Y, _objectDragStart.Y);
+            var w = Math.Abs(p.X - _objectDragStart.X);
+            var h = Math.Abs(p.Y - _objectDragStart.Y);
+            if (w + h > 4) _objectDragging = true;
+            Canvas.SetLeft(_objectDragRect, x);
+            Canvas.SetTop(_objectDragRect, y);
+            _objectDragRect.Width = w;
+            _objectDragRect.Height = h;
+        }
+
+        private void ObjectSelect_Up(object sender, MouseButtonEventArgs e)
+        {
+            ObjectSelectOverlay.ReleaseMouseCapture();
+            var end = e.GetPosition(ObjectSelectCanvas);
+            var dragged = _objectDragging;
+            _objectDragging = false;
+            if (_objectDragRect is not null)
+            {
+                ObjectSelectCanvas.Children.Remove(_objectDragRect);
+                _objectDragRect = null;
+            }
+            _selectedObjects.Clear();
+            if (!dragged)
+            {
+                var hit = DocumentObjects().LastOrDefault(b =>
+                    ObjectRect(b) is { } r && r.Contains(end));
+                if (hit is not null) _selectedObjects.Add(hit);
+            }
+            else
+            {
+                var rect = new Rect(
+                    Math.Min(end.X, _objectDragStart.X), Math.Min(end.Y, _objectDragStart.Y),
+                    Math.Abs(end.X - _objectDragStart.X), Math.Abs(end.Y - _objectDragStart.Y));
+                foreach (var b in DocumentObjects())
+                    if (ObjectRect(b) is { } r && r.IntersectsWith(rect))
+                        _selectedObjects.Add(b);
+            }
+            RedrawObjectSelection();
+        }
+
+        private void ObjectSelect_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape)
+            {
+                SetObjectSelectMode(false);
+                e.Handled = true;
+            }
+            else if ((e.Key == Key.Delete || e.Key == Key.Back) && _selectedObjects.Count > 0)
+            {
+                foreach (var b in _selectedObjects.ToList())
+                {
+                    var (coll, list) = SiblingSnapshot(b);
+                    if (list.Remove(b)) WriteSiblings(coll, list);
+                }
+                _selectedObjects.Clear();
+                RedrawObjectSelection();
+                NoteStructureChanged();
+                SyncToolbar();
+                e.Handled = true;
+            }
         }
 
         /// <summary>Delete a bookmark record.</summary>

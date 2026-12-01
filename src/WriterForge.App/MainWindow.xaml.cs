@@ -29,6 +29,7 @@ public partial class MainWindow : RibbonWindow
     public static readonly RoutedUICommand SaveDocumentAsCommand = new(nameof(SaveDocumentAsCommand), nameof(SaveDocumentAsCommand), typeof(MainWindow));
     public static readonly RoutedUICommand FindCommand = new(nameof(FindCommand), nameof(FindCommand), typeof(MainWindow));
     public static readonly RoutedUICommand ReplaceCommand = new(nameof(ReplaceCommand), nameof(ReplaceCommand), typeof(MainWindow));
+    public static readonly RoutedUICommand GoToCommand = new(nameof(GoToCommand), nameof(GoToCommand), typeof(MainWindow));
 
     private string? _filePath;
     private AppSettings _settings = AppSettings.Load();
@@ -552,6 +553,10 @@ public partial class MainWindow : RibbonWindow
     private void GoTo_Click(object sender, RoutedEventArgs e) => Editor.ShowGoTo();
 
     private void SelectionPane_Click(object sender, RoutedEventArgs e) => Editor.ShowSelectionPane();
+
+    /// <summary>Select → Select Objects: toggle the object-selection mode.</summary>
+    private void SelectObjects_Click(object sender, RoutedEventArgs e) =>
+        Editor.SetObjectSelectMode(!Editor.IsObjectSelectMode);
 
     private void AdvancedFind_Click(object sender, RoutedEventArgs e) => Editor.ShowFindReplace();
 
@@ -1378,9 +1383,14 @@ public partial class MainWindow : RibbonWindow
 
     // ---------- Find / Replace ----------
 
+    /// <summary>Find main button: open the navigation pane focused on search.</summary>
+    private void FindMain_Click(object sender, RoutedEventArgs e) => Editor.ShowNavigationPane();
+
     private void Find_Executed(object sender, ExecutedRoutedEventArgs e) => Editor.ShowNavigationPane();
 
     private void Replace_Executed(object sender, ExecutedRoutedEventArgs e) => Editor.ShowFindReplace();
+
+    private void GoTo_Executed(object sender, ExecutedRoutedEventArgs e) => GoTo_Click(sender, e);
 
     // ---------- Tools ----------
 

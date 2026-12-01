@@ -18,6 +18,7 @@
         <KeyBinding Key="S" Modifiers="Control+Shift" Command="{x:Static local:MainWindow.SaveDocumentAsCommand}"/>
         <KeyBinding Key="F" Modifiers="Control" Command="{x:Static local:MainWindow.FindCommand}"/>
         <KeyBinding Key="H" Modifiers="Control" Command="{x:Static local:MainWindow.ReplaceCommand}"/>
+        <KeyBinding Key="G" Modifiers="Control" Command="{x:Static local:MainWindow.GoToCommand}"/>
         <KeyBinding Key="P" Modifiers="Control" Command="Print"/>
     </RibbonWindow.InputBindings>
 
@@ -28,6 +29,7 @@
         <CommandBinding Command="{x:Static local:MainWindow.SaveDocumentAsCommand}" Executed="SaveDocumentAs_Executed"/>
         <CommandBinding Command="{x:Static local:MainWindow.FindCommand}" Executed="Find_Executed"/>
         <CommandBinding Command="{x:Static local:MainWindow.ReplaceCommand}" Executed="Replace_Executed"/>
+        <CommandBinding Command="{x:Static local:MainWindow.GoToCommand}" Executed="GoTo_Executed"/>
         <CommandBinding Command="Print" Executed="Print_Executed"/>
         <CommandBinding Command="PrintPreview" Executed="PrintPreview_Executed"/>
 
@@ -410,15 +412,14 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:MenuButton Label="Find" ToolTip="Find" SmallImageSource="pack://application:,,,/assets/icons/find.png" LargeImageSource="pack://application:,,,/assets/icons/find.png">
-                        <MenuItem Header="Find..." Command="{x:Static local:MainWindow.FindCommand}" Icon="pack://application:,,,/assets/icons/find-s2e-s2e-s2e.png"/>
+                    <ribbon:RibbonSplitButton Label="Find" ToolTip="Find" Click="FindMain_Click" SmallImageSource="pack://application:,,,/assets/icons/find.png" LargeImageSource="pack://application:,,,/assets/icons/find.png">
                         <MenuItem Header="Advanced Find..." Click="AdvancedFind_Click"/>
-                        <Separator/>
                         <MenuItem Header="Go To..." Click="GoTo_Click"/>
-                    </local:MenuButton>
+                    </ribbon:RibbonSplitButton>
                     <RibbonButton Label="Replace" ToolTip="Find and replace (Ctrl+H)" Command="{x:Static local:MainWindow.ReplaceCommand}" SmallImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png" LargeImageSource="pack://application:,,,/assets/icons/replace-s2e-s2e-s2e.png"/>
                     <local:MenuButton Label="Select" ToolTip="Select" SmallImageSource="pack://application:,,,/assets/icons/select.png" LargeImageSource="pack://application:,,,/assets/icons/select.png">
                         <MenuItem Header="Select All" ToolTip="Ctrl+A" Click="SelectAll_Click" Icon="pack://application:,,,/assets/icons/select-all.png"/>
+                        <MenuItem Header="Select Objects" Click="SelectObjects_Click"/>
                         <Separator/>
                         <MenuItem Header="Selection Pane..." Click="SelectionPane_Click"/>
                     </local:MenuButton>
