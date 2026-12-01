@@ -257,6 +257,7 @@ namespace WriterForge.Editor.Controls
             FontFamily = r.FontFamily, FontSize = r.FontSize,
             Bold = r.Bold, Italic = r.Italic, Alignment = r.Alignment, Color = r.Color,
             BasedOn = r.BasedOn, FollowingStyle = r.FollowingStyle, Hidden = r.Hidden,
+            Recommended = r.Recommended, GalleryOrder = r.GalleryOrder,
             Underline = r.Underline, Strikethrough = r.Strikethrough, Baseline = r.Baseline,
             TabStops = r.TabStops?.Select(t => t.Clone()).ToList(), Language = r.Language,
             Numbering = r.Numbering, Shortcut = r.Shortcut,
@@ -8416,6 +8417,14 @@ namespace WriterForge.Editor.Controls
             ("Caption", "StyleCaption"),
         };
 
+        /// <summary>Built-in styles shown in the Recommended gallery section by default.</summary>
+        private static readonly HashSet<string> RecommendedBuiltInKeys = new(StringComparer.Ordinal)
+        {
+            "StyleNormal", "StyleNoSpacing", "StyleHeading1", "StyleHeading2",
+            "StyleHeading3", "StyleTitle", "StyleSubtitle", "StyleQuote",
+            "StyleIntenseQuote",
+        };
+
         /// <summary>All selectable paragraph styles: built-ins plus session custom styles.</summary>
         public IReadOnlyList<(string Name, string Key)> GetParagraphStyles()
         {
@@ -8720,9 +8729,34 @@ namespace WriterForge.Editor.Controls
             public bool Hidden { get; set; }
             /// <summary>"Paragraph" or "Character".</summary>
             public string Type { get; set; } = "Paragraph";
+            /// <summary>"BuiltIn", "Document" (template-defined) or "Custom" (session).</summary>
+            public string Origin { get; set; } = "Custom";
+            /// <summary>Shown in the Recommended section of the expanded gallery.</summary>
+            public bool Recommended { get; set; }
+            /// <summary>Position in the gallery (lower = earlier).</summary>
+            public int GalleryOrder { get; set; }
         }
 
         /// <summary>All selectable styles with their effective formatting.</summary>
+        /// <summary>Origin bucket for gallery grouping: built-in, template document, or session custom.</summary>
+        private string StyleOriginFor(string key)
+        {
+            if (BuiltInStyles.Any(b => b.Key == key)) return "BuiltIn";
+            if (Metadata.StyleDefinitions?.Any(d => d.Key == key) == true) return "Document";
+            return "Custom";
+        }
+
+        /// <summary>Gallery position: explicit record order, else built-in index, else after built-ins.</summary>
+        private int StyleGalleryOrderFor(string key)
+        {
+            if (FindExplicitStyleRecord(key)?.GalleryOrder is { } go) return go;
+            var idx = Array.FindIndex(BuiltInStyles, b => b.Key == key);
+            return idx >= 0 ? idx : 1000;
+        }
+
+        private bool StyleRecommendedFor(string key) =>
+            FindExplicitStyleRecord(key)?.Recommended == true || RecommendedBuiltInKeys.Contains(key);
+
         public List<StyleSummary> GetStyleSummaries()
         {
             var usage = BlockTree.AllParagraphs(Document.Document)
@@ -8756,6 +8790,9 @@ namespace WriterForge.Editor.Controls
                     Hidden = rec?.Hidden == true,
                     Type = FindExplicitStyleRecord(key)?.StyleType == "List"
                         ? "List" : "Paragraph",
+                    Origin = StyleOriginFor(key),
+                    Recommended = StyleRecommendedFor(key),
+                    GalleryOrder = StyleGalleryOrderFor(key),
                 });
             }
 
@@ -8784,6 +8821,9 @@ namespace WriterForge.Editor.Controls
                     Color = rec?.Color,
                     Hidden = rec?.Hidden == true,
                     Type = "Character",
+                    Origin = StyleOriginFor(key),
+                    Recommended = StyleRecommendedFor(key),
+                    GalleryOrder = StyleGalleryOrderFor(key),
                 });
             }
 
@@ -8811,19 +8851,20 @@ namespace WriterForge.Editor.Controls
                     Color = rec?.Color,
                     Hidden = rec?.Hidden == true,
                     Type = "Table",
+                    Origin = StyleOriginFor(key),
+                    Recommended = StyleRecommendedFor(key),
+                    GalleryOrder = StyleGalleryOrderFor(key),
                 });
             }
             return list;
         }
 
-        /// <summary>Gallery membership: built-ins always show; customs can be unpinned.</summary>
-        public bool IsStyleInGallery(string key) =>
-            BuiltInStyles.Any(b => b.Key == key) || !_galleryUnpinned.Contains(key);
+        /// <summary>Gallery membership: any style can be pinned/unpinned (session-scoped).</summary>
+        public bool IsStyleInGallery(string key) => !_galleryUnpinned.Contains(key);
 
-        /// <summary>Pin/unpin a custom style to the ribbon gallery.</summary>
+        /// <summary>Pin/unpin a style to the ribbon gallery.</summary>
         public void SetStyleInGallery(string key, bool on)
         {
-            if (BuiltInStyles.Any(b => b.Key == key)) return;
             if (on) _galleryUnpinned.Remove(key); else _galleryUnpinned.Add(key);
             GalleryStylesChanged?.Invoke(this, EventArgs.Empty);
         }
@@ -9235,10 +9276,9 @@ namespace WriterForge.Editor.Controls
             // the Apply button (spec: pane list selects, doesn't apply).
             if (StylesList.SelectedItem is ListBoxItem { Tag: string key })
             {
-                var custom = !BuiltInStyles.Any(b => b.Key == key);
-                StylesGalleryMenuItem.Header = IsStyleInGallery(key) && custom
+                StylesGalleryMenuItem.Header = IsStyleInGallery(key)
                     ? "Remove from Gallery" : "Add to Gallery";
-                StylesGalleryMenuItem.IsEnabled = custom;
+                StylesGalleryMenuItem.IsEnabled = true;
                 StylesHideMenuItem.Header =
                     GetStyleSummaries().FirstOrDefault(s => s.Key == key)?.Hidden == true
                         ? "Unhide Style" : "Hide Style";
@@ -9279,6 +9319,87 @@ namespace WriterForge.Editor.Controls
         /// <summary>Style keys currently in effect at the caret/selection.</summary>
         public IReadOnlySet<string> GetActiveStyleKeys() => ActiveStyleKeys();
 
+        // ---------- Style gallery live preview ----------
+
+        private sealed class StylePreviewState
+        {
+            public readonly List<(Paragraph Para, Style? Style, string? Key)> Items = new();
+        }
+
+        private StylePreviewState? _stylePreview;
+
+        /// <summary>
+        /// Temporarily apply a paragraph style to the current selection/caret
+        /// paragraph for gallery hover preview. The previous style reference and
+        /// tag are snapshotted so <see cref="EndStylePreview"/> restores them
+        /// exactly; direct formatting is untouched because only the style
+        /// reference is swapped. Numbering is intentionally not applied.
+        /// </summary>
+        public void BeginStylePreview(string key)
+        {
+            EndStylePreview();
+            if (IsCharacterStyle(key) || IsTableStyle(key)) return;
+            var style = _builtInStyles.TryGetValue(key, out var s) ? s : FindResource(key) as Style;
+            if (style is null) return;
+
+            var sel = ActiveSelection;
+            var paragraphs = BlockTree.AllParagraphs(ActiveDocument)
+                .Where(p => p.ContentStart.CompareTo(sel.End) <= 0 &&
+                            p.ContentEnd.CompareTo(sel.Start) >= 0)
+                .ToList();
+            if (paragraphs.Count == 0)
+            {
+                var caretPara = (Keyboard.FocusedElement as RichTextBox)?.CaretPosition?.Paragraph
+                                ?? Document.CaretPosition.Paragraph;
+                if (caretPara is not null &&
+                    BlockTree.AllParagraphs(ActiveDocument).Contains(caretPara))
+                    paragraphs.Add(caretPara);
+            }
+            if (paragraphs.Count == 0) return;
+
+            var snap = new StylePreviewState();
+            _suspendDirty = true;
+            try
+            {
+                foreach (var p in paragraphs)
+                {
+                    snap.Items.Add((p, p.Style, EditorTags.GetStyleKey(p)));
+                    p.Style = style;
+                    EditorTags.SetStyleKey(p, key);
+                }
+            }
+            finally
+            {
+                _suspendDirty = false;
+            }
+            _stylePreview = snap;
+            SyncToolbar();
+        }
+
+        /// <summary>Restore the snapshot taken by <see cref="BeginStylePreview"/>.</summary>
+        public void EndStylePreview()
+        {
+            if (_stylePreview is not { } snap) return;
+            _stylePreview = null;
+            var alive = new HashSet<Paragraph>(BlockTree.AllParagraphs(ActiveDocument));
+            _suspendDirty = true;
+            try
+            {
+                foreach (var (para, style, key) in snap.Items)
+                {
+                    if (!alive.Contains(para)) continue;
+                    if (style is not null) para.Style = style;
+                    else para.ClearValue(Paragraph.StyleProperty);
+                    EditorTags.SetStyleKey(para, key);
+                }
+            }
+            finally
+            {
+                _suspendDirty = false;
+            }
+            SyncToolbar();
+        }
+
         /// <summary>Highlight pane items whose style is active at the caret.</summary>
         private void RefreshActiveStyleHighlight()
         {
@@ -9308,6 +9429,20 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Open the Modify Style dialog for a style key.</summary>
         public void ModifyStyle(string key) => OpenStyleDialog(key);
+
+        /// <summary>Prompt for a new name and rename the style (gallery/pane shared).</summary>
+        public void PromptRenameStyle(string key)
+        {
+            var dlg = new TextInputWindow("Rename Style", "Style name:", StyleDisplayName(key))
+            {
+                Owner = Window.GetWindow(this),
+            };
+            if (dlg.ShowDialog() == true && dlg.Value.Trim().Length > 0)
+            {
+                RenameStyle(key, dlg.Value.Trim());
+                RefreshStylesPane();
+            }
+        }
 
         private void OpenStyleDialog(string? key)
         {

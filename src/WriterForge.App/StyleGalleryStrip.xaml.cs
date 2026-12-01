@@ -5,35 +5,63 @@ using WriterForge.Editor.Controls;
 namespace WriterForge.App;
 
 /// <summary>
-/// Word-style visible style gallery: a horizontal strip of live preview tiles
-/// (style name rendered in the style's own formatting), scroll buttons and an
-/// expand button. Tiles show selection state for the active style.
+/// Word-style visible style gallery: a wrapping viewport of live preview tiles
+/// with a vertical navigation strip on the right edge — spinner up/down for
+/// page scrolling plus an expand button for the full gallery popup.
 /// </summary>
-public partial class StyleGalleryStrip : UserControl
+public partial class StyleGalleryStrip : UserControl, IStyleGalleryCommands
 {
     public event Action<string>? StylePicked;
     public event Action<string>? ModifyRequested;
+    public event Action<string>? UpdateMatchRequested;
+    public event Action<string>? RenameRequested;
+    public event Action<string>? DeleteRequested;
+    public event Action<string>? ToggleGalleryRequested;
+    public event Action<string>? PreviewEnterRequested;
+    public event Action? PreviewLeaveRequested;
     public event Action? ExpandRequested;
+
+    /// <summary>Provider for gallery-membership state (Add/Remove menu header).</summary>
+    public Func<string, bool>? GalleryStateProvider
+    {
+        get => _handlers?.IsInGallery;
+        set { if (_handlers is not null) _handlers.IsInGallery = value; }
+    }
 
     private readonly List<EditorControl.StyleSummary> _styles = new();
     private readonly Dictionary<string, Border> _tiles = new();
     private IReadOnlySet<string> _activeKeys = new HashSet<string>();
+    private StyleTileHandlers? _handlers;
 
     public StyleGalleryStrip()
     {
         InitializeComponent();
+        _handlers = new StyleTileHandlers
+        {
+            Pick = key => StylePicked?.Invoke(key),
+            Modify = key => ModifyRequested?.Invoke(key),
+            UpdateMatch = key => UpdateMatchRequested?.Invoke(key),
+            Rename = key => RenameRequested?.Invoke(key),
+            Delete = key => DeleteRequested?.Invoke(key),
+            ToggleGallery = key => ToggleGalleryRequested?.Invoke(key),
+            PreviewEnter = key => PreviewEnterRequested?.Invoke(key),
+            PreviewLeave = () => PreviewLeaveRequested?.Invoke(),
+        };
     }
 
-    /// <summary>Rebuild tiles from style summaries (gallery-visible styles only).</summary>
+    /// <summary>Rebuild tiles from style summaries (gallery-visible styles only,
+    /// in gallery order — visibility is the ShowInGallery flag, not type).</summary>
     public void SetStyles(IEnumerable<EditorControl.StyleSummary> styles)
     {
         _styles.Clear();
-        _styles.AddRange(styles.Where(s => s.IsInGallery && !s.Hidden && s.Type == "Paragraph"));
+        _styles.AddRange(styles
+            .Where(s => s.IsInGallery && !s.Hidden)
+            .OrderBy(s => s.GalleryOrder).ThenBy(s => s.Name));
         _tiles.Clear();
         TileHost.Items.Clear();
         foreach (var s in _styles)
         {
-            var tile = StyleTileFactory.Build(s, Pick, Modify);
+            var tile = StyleTileFactory.Build(s, _handlers!);
             _tiles[s.Key] = tile;
             TileHost.Items.Add(tile);
         }
@@ -55,15 +83,15 @@ public partial class StyleGalleryStrip : UserControl
             tile.Background = _activeKeys.Contains(key) ? active : System.Windows.Media.Brushes.Transparent;
     }
 
-    private void Pick(string key) => StylePicked?.Invoke(key);
-    private void Modify(string key) => ModifyRequested?.Invoke(key);
+    /// <summary>Page the gallery viewport by roughly one visible page.</summary>
+    private void Page(int direction)
+    {
+        var page = Math.Max(Scroller.ViewportHeight - 8, 40);
+        var target = Scroller.VerticalOffset + direction * page;
+        Scroller.ScrollToVerticalOffset(Math.Clamp(target, 0, Scroller.ScrollableHeight));
+    }
 
-    private void ScrollUp_Click(object sender, RoutedEventArgs e) =>
-        Scroller.LineLeft();
-
-    private void ScrollDown_Click(object sender, RoutedEventArgs e) =>
-        Scroller.LineRight();
-
-    private void Expand_Click(object sender, RoutedEventArgs e) =>
-        ExpandRequested?.Invoke();
+    private void ScrollUp_Click(object sender, RoutedEventArgs e) => Page(-1);
+    private void ScrollDown_Click(object sender, RoutedEventArgs e) => Page(1);
+    private void Expand_Click(object sender, RoutedEventArgs e) => ExpandRequested?.Invoke();
 }

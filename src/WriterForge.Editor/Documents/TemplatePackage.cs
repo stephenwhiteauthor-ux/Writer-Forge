@@ -33,6 +33,10 @@ namespace WriterForge.Editor.Documents
         public string? FollowingStyle { get; set; }
         /// <summary>Hide the style from gallery/pane lists.</summary>
         public bool Hidden { get; set; }
+        /// <summary>Mark the style as recommended (shown in the Recommended section).</summary>
+        public bool Recommended { get; set; }
+        /// <summary>Explicit position in the style gallery (null = default ordering).</summary>
+        public int? GalleryOrder { get; set; }
         /// <summary>Space before / left / right / after in DIPs (null = auto).</summary>
         public double? MarginLeft { get; set; }
         public double? MarginTop { get; set; }

@@ -45,6 +45,41 @@
         <Style TargetType="ribbon:RibbonApplicationMenu">
             <Setter Property="Visibility" Value="Collapsed"/>
         </Style>
+
+        <!-- Styles group chrome: RibbonGroup can't size a plain UserControl
+             gallery, so this template hosts the content directly with the
+             group label and dialog-launcher arrow drawn by us. -->
+        <Style x:Key="StylesGroupChrome" TargetType="RibbonGroup">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RibbonGroup">
+                        <Border BorderBrush="#FFCCCCCC" BorderThickness="0,0,1,0"
+                                Padding="3,1,3,0" Background="Transparent">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="22"/>
+                                </Grid.RowDefinitions>
+                                <ItemsPresenter Grid.Row="0" Margin="0,0,0,2"/>
+                                <Grid Grid.Row="1">
+                                    <TextBlock Text="{TemplateBinding Header}"
+                                               FontSize="11" Foreground="#FF444444"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                    <Button Content="❯" Width="15" Height="15" Padding="0"
+                                            FontSize="9" Foreground="#FF666666"
+                                            Background="Transparent" BorderThickness="0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Center"
+                                            ToolTip="Styles pane"
+                                            Click="StylesLauncher_Click"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </RibbonWindow.Resources>
 
     <Grid>
@@ -355,8 +390,8 @@
                     <RibbonToggleButton x:Name="MarksToggle" Label="¶" ToolTip="Show/hide formatting marks (Ctrl+Shift+8)" Click="MarksToggle_Click" SmallImageSource="pack://application:,,,/assets/icons/pilcrow.png" LargeImageSource="pack://application:,,,/assets/icons/pilcrow.png"/>
                 </RibbonGroup>
 
-                <RibbonGroup Header="Styles" local:RibbonGroupLauncher.ShowLauncher="True" local:RibbonGroupLauncher.LauncherToolTip="Styles pane" local:RibbonGroupLauncher.LauncherClick="StylesLauncher_Click">
-                    <local:StyleGalleryStrip x:Name="StyleStrip" Width="380" Height="72"/>
+                <RibbonGroup Header="Styles" Style="{StaticResource StylesGroupChrome}">
+                    <local:StyleGalleryStrip x:Name="StyleStrip" Width="400" Height="104"/>
                 </RibbonGroup>
 
                 <RibbonGroup Header="Editing">    <RibbonGroup.GroupSizeDefinitions>

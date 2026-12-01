@@ -41,16 +41,16 @@ public partial class MainWindow : RibbonWindow
         Editor.ToolbarStateChanged += (_, s) => ApplyEditorState(s);
         Editor.ParagraphStylesChanged += (_, _) => PopulateStyleBox();
         Editor.GalleryStylesChanged += (_, _) => PopulateStyleBox();
-        StyleStrip.StylePicked += key => Editor.SetStyle(key);
-        StyleStrip.ModifyRequested += key => Editor.ModifyStyle(key);
+        WireStyleGallery(StyleStrip);
+        WireStyleGallery(ExpandedGalleryHost);
         StyleStrip.ExpandRequested += OpenStyleGalleryPopup;
-        ExpandedGalleryHost.StylePicked += key => Editor.SetStyle(key);
-        ExpandedGalleryHost.ModifyRequested += key => Editor.ModifyStyle(key);
         ExpandedGalleryHost.NewStyleRequested += () => Editor.NewStyle();
         ExpandedGalleryHost.ClearFormattingRequested += () => Editor.ClearFormatting();
         ExpandedGalleryHost.ApplyStylesRequested += OpenApplyStylesDialog;
         ExpandedGalleryHost.ManageStylesRequested += () => Editor.OpenManageStyles();
         ExpandedGalleryHost.PickedAndClose += () => StyleGalleryPopup.IsOpen = false;
+        StyleStrip.GalleryStateProvider = key => Editor.IsStyleInGallery(key);
+        ExpandedGalleryHost.GalleryStateProvider = key => Editor.IsStyleInGallery(key);
         Editor.CaretParagraphChanged += (_, _) =>
         {
             StyleStrip.SetActiveKeys(Editor.GetActiveStyleKeys());
@@ -153,6 +153,30 @@ public partial class MainWindow : RibbonWindow
 
     private void StylesLauncher_Click(object sender, RoutedEventArgs e) =>
         Editor.ToggleStylesPane();
+
+    /// <summary>Shared wiring for the ribbon gallery strip and expanded popup:
+    /// apply/preview plus the full style-management command set.</summary>
+    private void WireStyleGallery(IStyleGalleryCommands g)
+    {
+        g.StylePicked += key => { Editor.SetStyle(key); Editor.EndStylePreview(); };
+        g.ModifyRequested += key => Editor.ModifyStyle(key);
+        g.UpdateMatchRequested += key =>
+        {
+            if (Editor.UpdateStyleToMatchSelection(key)) PopulateStyleBox();
+        };
+        g.RenameRequested += key => { Editor.PromptRenameStyle(key); PopulateStyleBox(); };
+        g.DeleteRequested += key =>
+        {
+            if (Editor.DeleteStyle(key)) PopulateStyleBox();
+        };
+        g.ToggleGalleryRequested += key =>
+        {
+            Editor.SetStyleInGallery(key, !Editor.IsStyleInGallery(key));
+            PopulateStyleBox();
+        };
+        g.PreviewEnterRequested += key => Editor.BeginStylePreview(key);
+        g.PreviewLeaveRequested += () => Editor.EndStylePreview();
+    }
 
     /// <summary>Expand Gallery: refresh the popup tiles and show it under the strip.</summary>
     private void OpenStyleGalleryPopup()
