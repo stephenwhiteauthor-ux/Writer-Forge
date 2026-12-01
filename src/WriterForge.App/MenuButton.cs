@@ -12,7 +12,7 @@ public class MenuButton : RibbonMenuButton
 {
     public static readonly DependencyProperty IsCheckedProperty =
         DependencyProperty.Register(nameof(IsChecked), typeof(bool), typeof(MenuButton),
-            new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
+            new FrameworkPropertyMetadata(false));
 
     public bool IsChecked
     {
