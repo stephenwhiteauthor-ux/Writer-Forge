@@ -44,7 +44,9 @@ public class MenuButton : RibbonMenuButton
         if (e.Handled || !IsEnabled || Items.Count == 0)
             return;
 
-        var restore = new List<object>();
+        var restore = Items.Cast<object>().ToList();
+        Items.Clear();
+
         var menu = new ContextMenu
         {
             PlacementTarget = this,
@@ -52,12 +54,8 @@ public class MenuButton : RibbonMenuButton
             StaysOpen = false,
         };
 
-        foreach (var item in Items)
-        {
-            restore.Add(item);
+        foreach (var item in restore)
             menu.Items.Add(Hostable(item));
-        }
-        Items.Clear();
 
         menu.Closed += (_, _) =>
         {
