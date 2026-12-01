@@ -34,6 +34,8 @@ public class MenuButton : RibbonMenuButton
         set => SetValue(IsCheckedProperty, value);
     }
 
+    private ContextMenu? _openMenu;
+
     public MenuButton()
     {
         PreviewMouseLeftButtonUp += OnPreviewLeftButtonUp;
@@ -41,7 +43,7 @@ public class MenuButton : RibbonMenuButton
 
     private void OnPreviewLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (e.Handled || !IsEnabled || Items.Count == 0)
+        if (e.Handled || _openMenu is { IsOpen: true } || !IsEnabled || Items.Count == 0)
             return;
 
         var restore = Items.Cast<object>().ToList();
@@ -53,6 +55,7 @@ public class MenuButton : RibbonMenuButton
             Placement = PlacementMode.Bottom,
             StaysOpen = false,
         };
+        _openMenu = menu;
 
         foreach (var item in restore)
             menu.Items.Add(Hostable(item));
@@ -62,6 +65,8 @@ public class MenuButton : RibbonMenuButton
             menu.Items.Clear();
             foreach (var item in restore)
                 Items.Add(item);
+            if (ReferenceEquals(_openMenu, menu))
+                _openMenu = null;
         };
 
         menu.IsOpen = true;
