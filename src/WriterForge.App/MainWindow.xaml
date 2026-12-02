@@ -140,7 +140,7 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <ribbon:RibbonSplitButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" Click="PasteMain_Click" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png">
+                    <ribbon:RibbonSplitButton x:Name="PasteButton" Label="Paste" ToolTip="Paste" Click="PasteMain_Click" DropDownOpened="PasteDropDown_Diagnostic" SmallImageSource="pack://application:,,,/assets/icons/paste.png" LargeImageSource="pack://application:,,,/assets/icons/paste.png">
                         <MenuItem Header="Keep Source Formatting" ToolTip="Paste (Ctrl+V)" Click="PasteKeepFormatting_Click" Icon="pack://application:,,,/assets/icons/paste.png"/>
                         <MenuItem Header="Merge Formatting" ToolTip="Paste as plain text (adopts destination formatting)" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/merge-formatting.png"/>
                         <MenuItem Header="Keep Text Only" Click="PasteKeepText_Click" Icon="pack://application:,,,/assets/icons/keep-text-only.png"/>
