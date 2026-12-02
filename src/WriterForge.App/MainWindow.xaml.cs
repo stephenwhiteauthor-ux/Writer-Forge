@@ -1811,18 +1811,32 @@ public partial class MainWindow : RibbonWindow
             ? GrammarCheckService.PublicApi
             : _settings.LanguageToolUrl.Trim().TrimEnd('/');
         Editor.ApplyProofingSettings(_settings.SpellCheckEnabled, _settings.GrammarCheckEnabled);
+        // Map Options values onto existing consumers.
+        _settings.MacrosEnabled = _settings.MacroSecurityLevel != "disable-all";
+        if (!string.IsNullOrWhiteSpace(_settings.UserName)) _settings.DefaultAuthor = _settings.UserName;
+        EditorControl.ApplyMathPreferences(_settings);
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e)
+    private void Settings_Click(object sender, RoutedEventArgs e) => OpenOptions();
+
+    private void Options_Click(object sender, RoutedEventArgs e) => OpenOptions();
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void OpenOptions()
     {
-        var dialog = new SettingsWindow(_settings) { Owner = this };
-        if (dialog.ShowDialog() == true)
+        var dialog = new OptionsWindow(CloneSettings(_settings), s =>
         {
-            _settings = dialog.Settings;
+            _settings = s;
             _settings.Save();
             ApplySettings();
-        }
+        }) { Owner = this };
+        dialog.ShowDialog();
     }
+
+    private static AppSettings CloneSettings(AppSettings s) =>
+        System.Text.Json.JsonSerializer.Deserialize<AppSettings>(
+            System.Text.Json.JsonSerializer.Serialize(s)) ?? new AppSettings();
 
     private void SmartQuotes_Click(object sender, RoutedEventArgs e) => RecordTool("SmartQuotes", "Smart quotes", () => Editor.SmartQuotes());
     private void Ellipsis_Click(object sender, RoutedEventArgs e) => RecordTool("Ellipsis", "Ellipsis normalisation", () => Editor.NormalizeEllipsis());
@@ -2388,7 +2402,7 @@ public partial class MainWindow : RibbonWindow
 
     private void MacroSettings_Click(object sender, RoutedEventArgs e)
     {
-        new SettingsWindow(_settings) { Owner = this }.ShowDialog();
+        OpenOptions();
         EditorControl.ApplyMathPreferences(_settings);
     }
 
