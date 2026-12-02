@@ -1,8 +1,5 @@
 ﻿using System.IO;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Input;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace WriterForge.App;
@@ -17,28 +14,6 @@ public partial class App : Application
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
-
-        // MenuItem.Icon is object-typed: a pack-URI string renders as clipped
-        // text ("pac…") in the icon column instead of an image. Convert string
-        // icons to Image elements as each menu item loads.
-        EventManager.RegisterClassHandler(typeof(MenuItem), FrameworkElement.LoadedEvent,
-            new RoutedEventHandler((_, e) =>
-            {
-                if (e.OriginalSource is MenuItem { Icon: string uri } mi
-                    && uri.StartsWith("pack://", StringComparison.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        mi.Icon = new Image
-                        {
-                            Width = 16,
-                            Height = 16,
-                            Source = new BitmapImage(new Uri(uri, UriKind.Absolute)),
-                        };
-                    }
-                    catch { }
-                }
-            }));
 
         base.OnStartup(e);
     }

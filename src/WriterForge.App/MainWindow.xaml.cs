@@ -522,8 +522,6 @@ public partial class MainWindow : RibbonWindow
     private void PasteKeepFormatting_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepFormatting();
     private void PasteKeepText_Click(object sender, RoutedEventArgs e) => Editor.PasteKeepText();
     private void PainterOnce_Click(object sender, RoutedEventArgs e) => Editor.FormatPainter(false);
-    private void PasteDropDown_Diagnostic(object sender, EventArgs e) =>
-        MenuButton.DumpTopLevelWindows("Paste split-button dropdown opened");
 
     private void PainterLocked_Click(object sender, RoutedEventArgs e) => Editor.FormatPainter(true);
 

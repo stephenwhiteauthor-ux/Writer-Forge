@@ -71,63 +71,7 @@ public class MenuButton : RibbonMenuButton
 
         menu.IsOpen = true;
         e.Handled = true;
-
-        DumpTopLevelWindows($"MenuButton '{Label}' open");
     }
-
-    // TEMP DIAGNOSTIC: list this process's visible top-level windows to prove
-    // whether the dropdown opens one popup or two.
-    internal static void DumpTopLevelWindows(string tag)
-    {
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine($"--- {DateTime.Now:HH:mm:ss.fff} {tag} ---");
-        var procId = Environment.ProcessId;
-        EnumWindows((hWnd, _) =>
-        {
-            GetWindowThreadProcessId(hWnd, out var pid);
-            if (pid != procId || !IsWindowVisible(hWnd)) return true;
-            GetWindowRect(hWnd, out var rc);
-            var cls = new char[256];
-            GetClassName(hWnd, cls, cls.Length);
-            var title = new char[256];
-            GetWindowText(hWnd, title, title.Length);
-            var style = GetWindowLong(hWnd, GWL_STYLE);
-            var owner = GetWindow(hWnd, GW_OWNER);
-            sb.AppendLine($"hwnd={hWnd} class={new string(cls).TrimEnd('\0')} title='{new string(title).TrimEnd('\0')}' " +
-                          $"style=0x{style:X8} owner={owner} rect=({rc.Left},{rc.Top})-({rc.Right},{rc.Bottom})");
-            return true;
-        }, IntPtr.Zero);
-        var path = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "WriterForge", "popup-debug.log");
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
-        System.IO.File.AppendAllText(path, sb.ToString());
-    }
-
-    private const int GWL_STYLE = -16;
-    private const uint GW_OWNER = 4;
-
-    private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool IsWindowVisible(IntPtr hWnd);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern int GetClassName(IntPtr hWnd, char[] lpClassName, int nMaxCount);
-    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
-    private static extern int GetWindowText(IntPtr hWnd, char[] lpString, int nMaxCount);
-    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLong")]
-    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
-
-    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-    private struct RECT { public int Left, Top, Right, Bottom; }
 
     private static object Hostable(object item)
     {
