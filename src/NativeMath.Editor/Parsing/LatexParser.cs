@@ -3,6 +3,9 @@ using NativeMath.Editor.Model;
 
 namespace NativeMath.Editor.Parsing
 {
+    /// <summary>A LaTeX parse problem: char offset into the source + message.</summary>
+    public sealed record LatexDiagnostic(int Position, string Message);
+
     /// <summary>
     /// Parses LaTeX math source into a MathAtom tree. Supports the command set
     /// the Mathematics ribbon produces: \frac, \sqrt[{}, scripts ^ _ {},
@@ -194,9 +197,13 @@ namespace NativeMath.Editor.Parsing
         };
 
         /// <summary>Parse LaTeX source into a MathListAtom.</summary>
-        public static MathListAtom Parse(string latex)
+        public static MathListAtom Parse(string latex) => Parse(latex, null);
+
+        /// <summary>Parse LaTeX source, collecting diagnostics (unknown commands,
+        /// unclosed groups, stray braces) into <paramref name="diagnostics"/> when given.</summary>
+        public static MathListAtom Parse(string latex, IList<LatexDiagnostic>? diagnostics)
         {
-            var p = new Parser(latex);
+            var p = new Parser(latex, diagnostics);
             var root = new MathListAtom();
             root.AddRange(MathListAtom.Body, p.ParseSequence());
             return root;
@@ -205,8 +212,11 @@ namespace NativeMath.Editor.Parsing
         private sealed class Parser
         {
             private readonly string _s;
+            private readonly IList<LatexDiagnostic>? _diag;
             private int _i;
-            public Parser(string s) { _s = s; }
+            public Parser(string s, IList<LatexDiagnostic>? diag) { _s = s; _diag = diag; }
+
+            private void Diag(int pos, string msg) => _diag?.Add(new LatexDiagnostic(pos, msg));
 
             public bool Eof => _i >= _s.Length;
             public char Peek => Eof ? '\0' : _s[_i];
@@ -234,10 +244,11 @@ namespace NativeMath.Editor.Parsing
             public List<MathAtom> ReadGroup()
             {
                 SkipSpace();
+                var bracePos = _i;
                 if (Consume('{'))
                 {
                     var atoms = ParseSequence("}");
-                    Consume('}');
+                    if (!Consume('}')) Diag(bracePos, "Unclosed '{' — missing '}'");
                     return atoms;
                 }
                 var single = ParseAtom();
@@ -248,6 +259,7 @@ namespace NativeMath.Editor.Parsing
             private string ReadRawGroup()
             {
                 SkipSpace();
+                var bracePos = _i;
                 if (!Consume('{')) return "";
                 var depth = 1;
                 var start = _i;
@@ -259,7 +271,7 @@ namespace NativeMath.Editor.Parsing
                     _i++;
                 }
                 var raw = _s[start.._i];
-                Consume('}');
+                if (!Consume('}')) Diag(bracePos, "Unclosed '{' — missing '}'");
                 return raw;
             }
 
@@ -343,6 +355,7 @@ namespace NativeMath.Editor.Parsing
                 char c = Peek;
                 if (c == '\\') return ParseCommand();
                 if (c == '{') { var g = ReadGroup(); return Wrap(g); }
+                if (c == '}') { _i++; Diag(_i - 1, "Unexpected '}' with no matching '{'"); return new TextAtom("}", "upright"); }
                 if (c == '^' || c == '_') return null; // handled by script attachment
                 if (c == '&') { _i++; return null; }
 
@@ -378,6 +391,7 @@ namespace NativeMath.Editor.Parsing
 
             private MathAtom ParseCommand()
             {
+                var cmdStart = _i;
                 _i++; // backslash
                 var name = new StringBuilder();
                 while (!Eof && char.IsLetter(Peek)) name.Append(Next());
@@ -636,7 +650,8 @@ namespace NativeMath.Editor.Parsing
                         wrap.Add(MathListAtom.Body, paren);
                         return wrap;
                     default:
-                        // unknown command → treat letters as upright text
+                        // unknown command → report it, then treat letters as upright text
+                        Diag(cmdStart, $"Unknown command '{cmd}'");
                         return new TextAtom(name.ToString(), "upright");
                 }
             }

@@ -40,6 +40,9 @@ namespace WriterForge.Editor.Services
         public double MathFontSize { get; set; } = 18;
         public string MathFontFamily { get; set; } = "Cambria Math";
 
+        /// <summary>Default equation number format: "(n)", "[n]", "(n.n)", "(A.n)".</summary>
+        public string MathNumberStyle { get; set; } = "(n)";
+
         /// <summary>Insert soft hyphens at Liang-algorithm break points throughout the document.</summary>
         public bool AutoHyphenation { get; set; }
 

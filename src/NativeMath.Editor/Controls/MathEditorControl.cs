@@ -255,16 +255,27 @@ namespace NativeMath.Editor.Controls
         // ---------- latex sync ----------
 
         private bool _updating;
+
+        /// <summary>Diagnostics from the most recent LaTeX parse (unknown commands,
+        /// unclosed groups, stray braces). Empty when the source is clean.</summary>
+        public IReadOnlyList<Parsing.LatexDiagnostic> LastDiagnostics { get; private set; } = Array.Empty<Parsing.LatexDiagnostic>();
+
+        /// <summary>Raised after a parse updates <see cref="LastDiagnostics"/>.</summary>
+        public event EventHandler? DiagnosticsChanged;
+
         private void OnLatexChanged(string value)
         {
             if (_updating) return;
+            var diags = new List<Parsing.LatexDiagnostic>();
             try
             {
-                _root = LatexParser.Parse(value);
+                _root = LatexParser.Parse(value, diags);
                 _slot = FindFirstPlaceholder(_root) ?? _root.Branch(MathListAtom.Body).FirstOrDefault() as PlaceholderAtom;
                 _textTarget = null;
                 _caretEnd = false;
                 _lastInArray = false;
+                LastDiagnostics = diags;
+                DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
                 Invalidate();
                 RaiseSelectionChanged();
                 FormulaChanged?.Invoke(this, EventArgs.Empty);
@@ -869,6 +880,58 @@ namespace NativeMath.Editor.Controls
                 new PropertyMetadata(0, (d, _) => ((MathEditorControl)d).Invalidate()));
         /// <summary>Equation number for numbered display equations (0 = unnumbered).</summary>
         public int EquationNumber { get => (int)GetValue(EquationNumberProperty); set => SetValue(EquationNumberProperty, value); }
+
+        public static readonly DependencyProperty ChapterNumberProperty =
+            DependencyProperty.Register(nameof(ChapterNumber), typeof(int), typeof(MathEditorControl),
+                new PropertyMetadata(0, (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Chapter number for (1.1)/(A.1)-style numbering (0 = no chapter).</summary>
+        public int ChapterNumber { get => (int)GetValue(ChapterNumberProperty); set => SetValue(ChapterNumberProperty, value); }
+
+        public static readonly DependencyProperty EquationInChapterProperty =
+            DependencyProperty.Register(nameof(EquationInChapter), typeof(int), typeof(MathEditorControl),
+                new PropertyMetadata(0, (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Per-chapter equation index used by chapter formats (0 = unset).</summary>
+        public int EquationInChapter { get => (int)GetValue(EquationInChapterProperty); set => SetValue(EquationInChapterProperty, value); }
+
+        public static readonly DependencyProperty NumberStyleProperty =
+            DependencyProperty.Register(nameof(NumberStyle), typeof(string), typeof(MathEditorControl),
+                new PropertyMetadata("(n)", (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Number format: "(n)", "[n]", "(n.n)" chapter.eq, "(A.n)" appendix.eq.</summary>
+        public string NumberStyle { get => (string)GetValue(NumberStyleProperty); set => SetValue(NumberStyleProperty, value); }
+
+        public static readonly DependencyProperty CustomNumberLabelProperty =
+            DependencyProperty.Register(nameof(CustomNumberLabel), typeof(string), typeof(MathEditorControl),
+                new PropertyMetadata("", (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>Custom label override (e.g. "(*)", "(H1)"); empty = auto number.</summary>
+        public string CustomNumberLabel { get => (string)GetValue(CustomNumberLabelProperty); set => SetValue(CustomNumberLabelProperty, value); }
+
+        public static readonly DependencyProperty SubEquationIndexProperty =
+            DependencyProperty.Register(nameof(SubEquationIndex), typeof(int), typeof(MathEditorControl),
+                new PropertyMetadata(0, (d, _) => ((MathEditorControl)d).Invalidate()));
+        /// <summary>0 = none; 1–26 appends a suffix letter for sub-equation grouping (1a, 1b…).</summary>
+        public int SubEquationIndex { get => (int)GetValue(SubEquationIndexProperty); set => SetValue(SubEquationIndexProperty, value); }
+
+        /// <summary>Formatted equation label honouring number style, chapter prefix,
+        /// sub-equation letter and custom labels. Empty when unnumbered.</summary>
+        public string EquationLabel()
+        {
+            if (!string.IsNullOrWhiteSpace(CustomNumberLabel)) return CustomNumberLabel.Trim();
+            if (EquationNumber <= 0) return "";
+            var eq = EquationInChapter > 0 ? EquationInChapter : EquationNumber;
+            var core = NumberStyle switch
+            {
+                "[n]" => $"[{EquationNumber}]",
+                "(n.n)" => ChapterNumber > 0 ? $"({ChapterNumber}.{eq})" : $"({EquationNumber})",
+                "(A.n)" => ChapterNumber > 0 ? $"({(char)('A' + Math.Min(ChapterNumber, 26) - 1)}.{eq})" : $"({EquationNumber})",
+                _ => $"({EquationNumber})",
+            };
+            if (SubEquationIndex is > 0 and <= 26)
+            {
+                var letter = (char)('a' + SubEquationIndex - 1);
+                core = core[..^1] + letter + core[^1];
+            }
+            return core;
+        }
 
         public static readonly DependencyProperty FrameEnabledProperty =
             DependencyProperty.Register(nameof(FrameEnabled), typeof(bool), typeof(MathEditorControl),
@@ -2000,6 +2063,17 @@ namespace NativeMath.Editor.Controls
             /// <summary>Atom bounds from the last render — used for click hit-testing.</summary>
             public IDictionary<MathAtom, Rect>? LastBounds { get; private set; }
 
+            // custom-drawn element: claim every point inside our bounds so
+            // clicks reach MouseLeftButtonDown (default hit-test is geometry-based
+            // and can miss anti-aliased/drawn content)
+            protected override HitTestResult? HitTestCore(PointHitTestParameters hitTestParameters)
+            {
+                var p = hitTestParameters.HitPoint;
+                return p.X >= 0 && p.Y >= 0 && p.X <= ActualWidth && p.Y <= ActualHeight
+                    ? new PointHitTestResult(this, p)
+                    : null;
+            }
+
             protected override Size MeasureOverride(Size availableSize)
             {
                 try { _owner._renderer.Dpi = VisualTreeHelper.GetDpi(this); } catch { }
@@ -2034,7 +2108,9 @@ namespace NativeMath.Editor.Controls
                     // equation number, flush right for display equations
                     if (_owner.DisplayMode == MathDisplayMode.Display && _owner.EquationNumber > 0)
                     {
-                        var num = new FormattedText($"({_owner.EquationNumber})",
+                        var label = _owner.EquationLabel();
+                        if (label.Length == 0) label = $"({_owner.EquationNumber})";
+                        var num = new FormattedText(label,
                             System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
                             new Typeface(new FontFamily(_owner.MathFontFamily), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
                             _owner.MathFontSize * 0.85, Brushes.Black,

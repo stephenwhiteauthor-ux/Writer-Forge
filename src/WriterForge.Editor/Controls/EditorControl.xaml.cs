@@ -3714,6 +3714,7 @@ namespace WriterForge.Editor.Controls
         public static bool DefaultMathAutoConvert { get; set; } = true;
         public static double DefaultMathFontSize { get; set; } = 18;
         public static string DefaultMathFontFamily { get; set; } = "Cambria Math";
+        public static string DefaultMathNumberStyle { get; set; } = "(n)";
 
         /// <summary>Push persisted AppSettings math prefs into the static defaults.</summary>
         public static void ApplyMathPreferences(AppSettings s)
@@ -3728,6 +3729,7 @@ namespace WriterForge.Editor.Controls
             DefaultMathAutoConvert = s.MathAutoConvert;
             DefaultMathFontSize = s.MathFontSize > 0 ? s.MathFontSize : 18;
             DefaultMathFontFamily = string.IsNullOrWhiteSpace(s.MathFontFamily) ? "Cambria Math" : s.MathFontFamily;
+            DefaultMathNumberStyle = string.IsNullOrWhiteSpace(s.MathNumberStyle) ? "(n)" : s.MathNumberStyle;
         }
 
         private static MathEditorControl CreateMathControl(bool display, bool numbered, int nextNumber = 0)
@@ -3739,6 +3741,7 @@ namespace WriterForge.Editor.Controls
                 MathFontFamily = DefaultMathFontFamily,
                 SyntaxMode = DefaultMathSyntax,
                 AutoConvert = DefaultMathAutoConvert,
+                NumberStyle = DefaultMathNumberStyle,
             };
             if (numbered && display)
             {
@@ -3753,6 +3756,7 @@ namespace WriterForge.Editor.Controls
         {
             var m = CreateMathControl(display, numbered, NextMathEquationNumber());
             InsertInlineAtCaret(new InlineUIContainer(m));
+            if (numbered && display) RenumberMathEquations();
             NoteStructureChanged();
             return OpenMathEditorFor(m, true);
         }
@@ -4253,13 +4257,35 @@ namespace WriterForge.Editor.Controls
             return max + 1;
         }
 
-        /// <summary>Renumber all numbered display equations sequentially.</summary>
+        /// <summary>Renumber all numbered display equations sequentially.
+        /// Equations after each Heading 1 get a chapter number and a per-chapter
+        /// index for (1.1)/(A.1)-style formats; EquationNumber stays a global sequence.</summary>
         public void RenumberMathEquations()
         {
-            var n = 0;
-            foreach (var m in AllMathControls())
-                if (m.DisplayMode == NativeMath.Editor.Controls.MathDisplayMode.Display && m.EquationNumber > 0)
-                    m.EquationNumber = ++n;
+            var chapter = 0;
+            var global = 0;
+            var inChapter = new Dictionary<int, int>();
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                if (StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p)) == 1)
+                {
+                    chapter++;
+                    inChapter[chapter] = 0;
+                }
+                foreach (var inline in p.Inlines)
+                {
+                    if (inline is InlineUIContainer c && c.Child is MathEditorControl m
+                        && m.DisplayMode == NativeMath.Editor.Controls.MathDisplayMode.Display && m.EquationNumber > 0)
+                    {
+                        global++;
+                        var eq = (inChapter.TryGetValue(chapter, out var v) ? v : 0) + 1;
+                        inChapter[chapter] = eq;
+                        m.EquationNumber = global;
+                        m.ChapterNumber = chapter;
+                        m.EquationInChapter = eq;
+                    }
+                }
+            }
         }
 
         /// <summary>Every math editor in the document, in order.</summary>
@@ -6996,6 +7022,9 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Mark dirty and schedule repagination after a structural (non-text) edit.</summary>
+        /// <summary>Notify the host that equation numbering/labels changed (dirty + renumber hooks).</summary>
+        public void NoteMathStructureChanged() => NoteStructureChanged();
+
         private void NoteStructureChanged()
         {
             SetDirty(true);

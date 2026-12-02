@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Controls.Ribbon;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -58,6 +59,7 @@ public partial class MainWindow : RibbonWindow
             ExpandedGalleryHost.SetActiveKeys(Editor.GetActiveStyleKeys());
         };
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
+        Editor.ActiveMathChanged += OnFormulaBarActiveMathChanged;
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
         _syncScrolling = _settings.SyncScrolling;
@@ -1578,6 +1580,61 @@ public partial class MainWindow : RibbonWindow
             SetFocusMode(false);
             e.Handled = true;
         }
+        else if (e.Key == Key.Oem5 && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            ToggleFormulaBar();
+            e.Handled = true;
+        }
+    }
+
+    // ---------- synchronized formula bar (Ctrl+\) ----------
+
+    private bool _formulaBarSync;
+    private MathEditorControl? _formulaBarSubscribed;
+
+    private void FormulaBarToggle_Click(object sender, RoutedEventArgs e) => ToggleFormulaBar();
+
+    private void ToggleFormulaBar()
+    {
+        var show = FormulaBarPanel.Visibility != Visibility.Visible;
+        FormulaBarPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show) SyncFormulaBar();
+    }
+
+    private void SyncFormulaBar()
+    {
+        var m = Editor.ActiveMath;
+        _formulaBarSync = true;
+        try { FormulaBarBox.Text = m?.ToLatex() ?? ""; }
+        finally { _formulaBarSync = false; }
+    }
+
+    private void OnFormulaBarActiveMathChanged(object? sender, MathEditorControl? m)
+    {
+        if (_formulaBarSubscribed is not null)
+            _formulaBarSubscribed.FormulaChanged -= FormulaBarMath_FormulaChanged;
+        _formulaBarSubscribed = m;
+        if (m is not null)
+            m.FormulaChanged += FormulaBarMath_FormulaChanged;
+        if (FormulaBarPanel.Visibility == Visibility.Visible) SyncFormulaBar();
+    }
+
+    private void FormulaBarMath_FormulaChanged(object? sender, EventArgs e)
+    {
+        // edits made inside the equation itself refresh the bar; skip while
+        // the user is typing in the bar so the caret isn't yanked
+        if (FormulaBarPanel.Visibility == Visibility.Visible && !FormulaBarBox.IsKeyboardFocused)
+            SyncFormulaBar();
+    }
+
+    private void FormulaBarBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_formulaBarSync) return;
+        var m = Editor.ActiveMath;
+        if (m is null || m.IsReadOnly) return;
+        _formulaBarSync = true;
+        try { m.Latex = FormulaBarBox.Text; }
+        finally { _formulaBarSync = false; }
     }
 
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -2119,7 +2176,8 @@ public partial class MainWindow : RibbonWindow
 
     private void MathCopyPng_Click(object sender, RoutedEventArgs e)
     {
-        var bytes = MathActive().RenderToPng(300);
+        var dpi = int.TryParse((sender as MenuItem)?.Tag as string, out var d) ? d : 300;
+        var bytes = MathActive().RenderToPng(dpi);
         var bmp = new BitmapImage();
         bmp.BeginInit();
         bmp.StreamSource = new MemoryStream(bytes);
@@ -2132,6 +2190,13 @@ public partial class MainWindow : RibbonWindow
     {
         var text = Clipboard.GetText();
         if (string.IsNullOrWhiteSpace(text)) return;
+        if (text.Contains("<m:oMath", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Word OMML equations can't be imported yet. " +
+                "Copy the equation as LaTeX or MathML instead, or use Paste Formula to type it.",
+                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var m = Editor.MathTarget();
         if (text.Contains("<math", StringComparison.OrdinalIgnoreCase))
             m.LoadMathML(text);
@@ -2498,6 +2563,57 @@ public partial class MainWindow : RibbonWindow
         var m = Editor.MathTarget();
         m.NextEquationNumberHint = Editor.NextMathEquationNumber();
         m.ExecuteCommand(MathCommand.NumberToggle);
+        Editor.RenumberMathEquations();
+    }
+
+    /// <summary>Numbered display equations the numbering commands apply to:
+    /// the active equation when it is one, otherwise every numbered display equation.</summary>
+    private IEnumerable<MathEditorControl> MathNumberTargets()
+    {
+        var active = Editor.ActiveMath;
+        if (active is { DisplayMode: MathDisplayMode.Display, EquationNumber: > 0 })
+        {
+            yield return active;
+            yield break;
+        }
+        foreach (var m in Editor.AllMathControls())
+            if (m.DisplayMode == MathDisplayMode.Display && m.EquationNumber > 0)
+                yield return m;
+    }
+
+    private void MathNumberStyle_Click(object sender, RoutedEventArgs e)
+    {
+        var style = (sender as MenuItem)?.Tag as string ?? "(n)";
+        var any = false;
+        foreach (var m in MathNumberTargets()) { m.NumberStyle = style; any = true; }
+        if (any) Editor.NoteMathStructureChanged();
+        _settings.MathNumberStyle = style;
+        _settings.Save();
+        EditorControl.ApplyMathPreferences(_settings);
+    }
+
+    private void MathSubEquation_Click(object sender, RoutedEventArgs e)
+    {
+        var idx = int.TryParse((sender as MenuItem)?.Tag as string, out var i) ? i : 0;
+        foreach (var m in MathNumberTargets()) m.SubEquationIndex = idx;
+        Editor.NoteMathStructureChanged();
+    }
+
+    private void MathCustomLabel_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new TextInputWindow("Custom equation label",
+            "Enter a label such as (*) or (H1). Leave empty to clear.",
+            MathNumberTargets().FirstOrDefault()?.CustomNumberLabel ?? "") { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+        var label = dlg.Value;
+        foreach (var m in MathNumberTargets()) m.CustomNumberLabel = label;
+        Editor.NoteMathStructureChanged();
+    }
+
+    private void MathClearCustomLabel_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var m in MathNumberTargets()) m.CustomNumberLabel = "";
+        Editor.NoteMathStructureChanged();
     }
 
     private void MathColor_Click(object sender, RoutedEventArgs e)
@@ -2565,10 +2681,9 @@ public partial class MainWindow : RibbonWindow
 
     private void MathSymbolPicker_Click(object sender, RoutedEventArgs e)
     {
-        var win = new WriterForge.Editor.Windows.MathSymbolWindow(
-            sym => MathActive().InsertSymbolText(sym))
-        { Owner = this };
-        win.Show();
+        // Opens the equation editor, which now hosts the symbol/structure
+        // palette docked at the bottom — one workspace for building formulas.
+        Editor.MathTarget();
     }
 
     private void MathMatrixGrid_Click(object sender, RoutedEventArgs e)

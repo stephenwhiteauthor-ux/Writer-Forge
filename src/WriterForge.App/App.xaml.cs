@@ -36,7 +36,16 @@ public partial class App : Application
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         WriteCrashLog("Dispatcher", e.Exception);
-        // Let the app crash — the log captures the stack for diagnosis.
+
+        // WPF framework bug: StylusWisp throws a NullReferenceException inside
+        // Popup.OnLostMouseCapture when a context menu closes while stylus/touch
+        // capture is being restored. The popup is already closed and UI state is
+        // consistent, so this one is safe to swallow rather than crash the app.
+        if (e.Exception is NullReferenceException &&
+            e.Exception.StackTrace?.Contains("StylusWisp") == true)
+        {
+            e.Handled = true;
+        }
     }
 
     private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
