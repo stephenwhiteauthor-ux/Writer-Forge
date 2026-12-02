@@ -8,32 +8,33 @@
         </Grid.ColumnDefinitions>
 
         <!-- Gallery viewport: preview tiles wrap into rows and page vertically -->
-        <ScrollViewer Grid.Column="0" x:Name="Scroller"
-                      VerticalScrollBarVisibility="Hidden"
-                      HorizontalScrollBarVisibility="Disabled"
-                      Margin="1,1,0,1">
-            <ItemsControl x:Name="TileHost">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-            </ItemsControl>
-        </ScrollViewer>
+        <Grid Grid.Column="0">
+            <ScrollViewer x:Name="Scroller"
+                          VerticalScrollBarVisibility="Hidden"
+                          HorizontalScrollBarVisibility="Disabled"
+                          Margin="1,1,0,1">
+                <ItemsControl x:Name="TileHost">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </ScrollViewer>
+            <Button Content="▾" ToolTip="Expand gallery"
+                    Click="Expand_Click" Padding="0" Width="16" Height="16"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Margin="0,0,2,2" Panel.ZIndex="1"/>
+        </Grid>
 
-        <!-- Right-edge navigation strip: spinner up/down + expand, stacked -->
+        <!-- Right-edge navigation strip: up/down pair joined in the middle -->
         <Grid Grid.Column="1" Width="18" Margin="2,0,0,0">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="*"/>
-            </Grid.RowDefinitions>
-            <Button Grid.Row="0" Content="▲" ToolTip="Scroll gallery up"
-                    Click="ScrollUp_Click" Padding="0"/>
-            <Button Grid.Row="1" Content="▼" ToolTip="Scroll gallery down"
-                    Click="ScrollDown_Click" Padding="0"/>
-            <Button Grid.Row="2" Content="▾" ToolTip="Expand gallery"
-                    Click="Expand_Click" Padding="0"/>
+            <StackPanel VerticalAlignment="Top" Margin="0,6,0,0">
+                <Button Content="▲" ToolTip="Scroll gallery up"
+                        Click="ScrollUp_Click" Padding="0" Height="20"/>
+                <Button Content="▼" ToolTip="Scroll gallery down"
+                        Click="ScrollDown_Click" Padding="0" Height="20"/>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>
