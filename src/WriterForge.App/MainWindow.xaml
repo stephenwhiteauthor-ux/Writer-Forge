@@ -1646,14 +1646,13 @@
 
             <!-- ================= MATHEMATICS ================= -->
             <!-- ================= MATHEMATICS TAB =================
-                 Intentionally minimal: equation creation + the symbol/structure
-                 palette only. All structure/function/format buttons were removed
-                 pending the standalone math engine (NativeMath.Editor NuGet):
-                 WYSIWYG formula workspace + structural validator + operation
-                 checker + calculator. Ribbon buttons return once that ships. -->
+                 Single entry point: "Type Equation" opens the equation editor
+                 workspace (palette + click editing + LaTeX source/diagnostics).
+                 All other ribbon buttons removed pending the standalone math
+                 engine (NativeMath.Editor NuGet): structural validator +
+                 operation checker + calculator. Buttons return once that ships. -->
             <RibbonTab Header="Mathematics">
-                <!-- ============ GROUP 1: INSERT & INPUT ============ -->
-                <RibbonGroup Header="Insert">    <RibbonGroup.GroupSizeDefinitions>
+                <RibbonGroup Header="Equation">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>
         <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
         </RibbonGroupSizeDefinition>
@@ -1667,72 +1666,8 @@
     </RibbonGroup.GroupSizeDefinitions>
 
                     <StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <local:MenuButton x:Name="MathNewEqMenu" Label="New Equation" ToolTip="Insert an equation (Alt+=)" SmallImageSource="pack://application:,,,/assets/icons/new-equation.png" LargeImageSource="pack://application:,,,/assets/icons/new-equation.png">
-                                <MenuItem Header="Inline Equation" Click="MathNewInline_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/inline-equation.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <MenuItem Header="Display Equation" Click="MathNewDisplay_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/display-equation.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <Separator/>
-                                <MenuItem Header="Aligned Derivation Array" Click="MathNewTemplate_Click"
-                                          Tag="\begin{aligned} \square &amp;= \square \\ &amp;= \square \end{aligned}"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/aligned-derivation-array.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <MenuItem Header="3-Column Proof Block" Click="MathNewTemplate_Click"
-                                          Tag="\begin{aligned} \square &amp;= \square &amp;\;[\square] \\ &amp;= \square &amp;\;[\square] \end{aligned}"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/3-column-proof-block.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <Separator/>
-                                <MenuItem Header="Formula Gallery"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/formula-gallery.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon>
-                                    <MenuItem Header="Quadratic Formula" Click="MathNewTemplate_Click"
-                                              Tag="x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/quadratic-formula.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Binomial Theorem" Click="MathNewTemplate_Click"
-                                              Tag="(x+y)^n = \sum_{k=0}^{n} \binom{n}{k} x^{n-k} y^k"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/binomial-theorem.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Taylor Series" Click="MathNewTemplate_Click"
-                                              Tag="f(x) = \sum_{n=0}^{\infty} \frac{f^{(n)}(a)}{n!}(x-a)^n"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/taylor-series.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Euler's Identity" Click="MathNewTemplate_Click"
-                                              Tag="e^{i\pi} + 1 = 0"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/euler-s27-s-identity.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Bayes' Theorem" Click="MathNewTemplate_Click"
-                                              Tag="P(A|B) = \frac{P(B|A)\,P(A)}{P(B)}"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/bayes-s27-theorem.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Normal PDF" Click="MathNewTemplate_Click"
-                                              Tag="f(x) = \frac{1}{\sigma\sqrt{2\pi}} e^{-\frac{(x-\mu)^2}{2\sigma^2}}"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/normal-pdf.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Schrödinger Equation" Click="MathNewTemplate_Click"
-                                              Tag="i\hbar\frac{\partial}{\partial t}\Psi = \hat{H}\Psi"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/schr-sf6-dinger-equation.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                    <MenuItem Header="Maxwell (Gauss)" Click="MathNewTemplate_Click"
-                                              Tag="\nabla \cdot \mathbf{E} = \frac{\rho}{\varepsilon_0}"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/maxwell-s28-gauss-s29.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                </MenuItem>
-                                <Separator/>
-                                <MenuItem x:Name="MathSaveGalleryItem" Header="Save Selection to Gallery..." Click="MathSaveGallery_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/save-selection-to-gallery-s2e-s2e-s2e.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                            </local:MenuButton>
-                            <RibbonButton Label="Type / Paste Formula" ToolTip="Ctrl+Shift+M — formula dialog"
-                                          Click="MathPasteFormula_Click" SmallImageSource="pack://application:,,,/assets/icons/type-s2f-paste-formula.png" LargeImageSource="pack://application:,,,/assets/icons/type-s2f-paste-formula.png"/>
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <local:MenuButton Label="Input Syntax" ToolTip="Math input syntax" SmallImageSource="pack://application:,,,/assets/icons/input-syntax.png" LargeImageSource="pack://application:,,,/assets/icons/input-syntax.png">
-                                <MenuItem Header="UnicodeMath (Auto-Convert)" Click="MathSyntax_Click" Tag="unicode"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/unicodemath-s28-auto-convert-s29.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <MenuItem Header="AsciiMath (Zero-Backslash)" Click="MathSyntax_Click" Tag="ascii"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/asciimath-s28-zero-backslash-s29.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <MenuItem Header="LaTeX Mode" Click="MathSyntax_Click" Tag="latex"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/latex-mode.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                                <MenuItem Header="Visual Click-Only" Click="MathSyntax_Click" Tag="visual"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/visual-click-only.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                            </local:MenuButton>
-                            <RibbonButton Label="Ink to Math" ToolTip="Draw an equation — handwriting recognition converts it to LaTeX" Click="InkToMath_Click" SmallImageSource="pack://application:,,,/assets/icons/ink-to-math.png" LargeImageSource="pack://application:,,,/assets/icons/ink-to-math.png"/>
-                            <local:MenuButton Label="Preferences" ToolTip="Equation preferences" SmallImageSource="pack://application:,,,/assets/icons/preferences.png" LargeImageSource="pack://application:,,,/assets/icons/preferences.png">
-                                <MenuItem Header="Equation Preferences..." Click="MathPrefs_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/equation-preferences-s2e-s2e-s2e.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                            </local:MenuButton>
-                        </StackPanel>
-                    </StackPanel>
-                </RibbonGroup>
-
-                <!-- ============ GROUP 2: SYMBOLS & OPERATORS ============ -->
-                <RibbonGroup Header="Symbols &amp; Structures">    <RibbonGroup.GroupSizeDefinitions>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition IsCollapsed="True"/>
-    </RibbonGroup.GroupSizeDefinitions>
-
-                    <StackPanel>
-                        <RibbonButton Label="Symbols &amp; Structures" ToolTip="Opens the symbol and structure palette — click items to insert them into the active equation"
-                                      Click="MathSymbolPicker_Click" SmallImageSource="pack://application:,,,/assets/icons/more-symbols-s2e-s2e-s2e.png" LargeImageSource="pack://application:,,,/assets/icons/more-symbols-s2e-s2e-s2e.png"/>
+                        <RibbonButton Label="Type Equation" ToolTip="Opens the equation editor — type or click symbols and structures to build the formula"
+                                      Click="MathSymbolPicker_Click" SmallImageSource="pack://application:,,,/assets/icons/new-equation.png" LargeImageSource="pack://application:,,,/assets/icons/new-equation.png"/>
                     </StackPanel>
                 </RibbonGroup>
 

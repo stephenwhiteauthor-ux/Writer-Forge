@@ -71,7 +71,6 @@ public partial class MainWindow : RibbonWindow
         BuildReferencesMenus();
         PopulateClipboardMenu();
         PopulateQuickPartsMenu();
-        PopulateMathGallery();
         InitFontBox();
         OfficeClipboard.Changed += PopulateClipboardMenu;
         UpdateTitle();
@@ -364,45 +363,9 @@ public partial class MainWindow : RibbonWindow
         PopulateQuickPartsMenu();
     }
 
-    private void PopulateMathGallery()
-    {
-        // Keep the first two items (Inline/Display) + separator + Save item; rebuild gallery.
-        while (MathNewEqMenu.Items.Count > 4) MathNewEqMenu.Items.RemoveAt(4);
-        if (_settings.SavedEquations.Count == 0)
-        {
-            MathNewEqMenu.Items.Insert(3, new MenuItem { Header = "(no saved equations)", IsEnabled = false });
-            return;
-        }
-        foreach (var latex in _settings.SavedEquations)
-        {
-            var mi = new MenuItem
-            {
-                Header = latex.Length > 40 ? latex[..40] + "…" : latex,
-                ToolTip = latex,
-                Tag = latex,
-            };
-            mi.Click += (_, _) => Editor.InsertMathLatex((string)mi.Tag!);
-            MathNewEqMenu.Items.Insert(3, mi);
-        }
-    }
-
-    private void MathSaveGallery_Click(object sender, RoutedEventArgs e)
-    {
-        var m = Editor.MathWindowEditor ?? Editor.ActiveMathControl();
-        if (m is null)
-        {
-            MessageBox.Show(this, "Insert or click an equation first.",
-                "Save Equation", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        var latex = m.ToLatex();
-        if (!_settings.SavedEquations.Contains(latex))
-        {
-            _settings.SavedEquations.Add(latex);
-            _settings.Save();
-        }
-        PopulateMathGallery();
-    }
+    // Saved-equations gallery removed with the New Equation menu — the
+    // equation editor palette is now the single formula entry point.
+    // _settings.SavedEquations data is preserved for when it returns.
 
     private void DrawTable_Click(object sender, RoutedEventArgs e) => Editor.BeginDrawTable();
 
