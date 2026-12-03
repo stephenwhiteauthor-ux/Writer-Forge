@@ -45,7 +45,15 @@ namespace WriterForge.Math.Model
 
         public override IEnumerable<MathNode> Children() => _cells.SelectMany(r => r);
 
-        private List<(MathRow Cell, double X, double Y)>? _layout;
+        private List<(MathRow Cell, double X, double Y, double W, double H)>? _layout;
+        /// <summary>Cell placements from the last <see cref="Measure"/> — used by hit-testing.</summary>
+        public IReadOnlyList<(MathRow Cell, double X, double Y, double W, double H)>? LastLayout => _layout;
+
+        public override void InvalidateLayout()
+        {
+            _layout = null;
+            base.InvalidateLayout();
+        }
         private double[] _colX = Array.Empty<double>();
         private double[] _rowY = Array.Empty<double>();
         private double[] _colW = Array.Empty<double>();
@@ -80,11 +88,12 @@ namespace WriterForge.Math.Model
             var y = ctx.FontSize * 0.12;
             for (var r = 0; r < Rows; r++) { _rowY[r] = y; y += _rowH[r] + rowGap; }
 
-            _layout = new List<(MathRow, double, double)>();
+            _layout = new List<(MathRow, double, double, double, double)>();
             for (var r = 0; r < Rows; r++)
                 for (var c = 0; c < Cols; c++)
                     _layout.Add((Cell(r, c), _colX[c] + (_colW[c] - sizes[r, c].Width) / 2,
-                        _rowY[r] + (_rowH[r] - sizes[r, c].Height) / 2));
+                        _rowY[r] + (_rowH[r] - sizes[r, c].Height) / 2,
+                        sizes[r, c].Width, sizes[r, c].Height));
             return _size;
         }
 
@@ -113,7 +122,7 @@ namespace WriterForge.Math.Model
                 var hy = y + _rowY[HDividerAfter + 1] - ctx.FontSize * 0.2;
                 dc.DrawLine(pen, new Point(x, hy), new Point(x + _size.Width, hy));
             }
-            foreach (var (cell, cx, cy) in _layout!)
+            foreach (var (cell, cx, cy, _, _) in _layout!)
                 cell.Render(dc, ctx, x + cx, y + cy);
         }
     }

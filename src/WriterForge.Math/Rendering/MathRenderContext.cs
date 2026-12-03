@@ -33,14 +33,14 @@ namespace WriterForge.Math.Rendering
         };
 
         /// <summary>FormattedText for a run of math characters.</summary>
-        public FormattedText Text(string s, Model.MathTextKind kind, double? size = null)
+        public FormattedText Text(string s, Model.MathTextKind kind, double? size = null, Brush? brush = null)
         {
             var weight = kind == Model.MathTextKind.Bold ? FontWeights.Bold : FontWeights.Normal;
             var style = kind == Model.MathTextKind.Italic ? FontStyles.Italic : FontStyles.Normal;
             return new FormattedText(s, System.Globalization.CultureInfo.InvariantCulture,
                 FlowDirection.LeftToRight,
                 new Typeface(new FontFamily(FontFamily), style, weight, FontStretches.Normal),
-                size ?? FontSize, Ink, Dpi);
+                size ?? FontSize, brush ?? Ink, Dpi);
         }
     }
 }

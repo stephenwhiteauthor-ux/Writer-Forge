@@ -32,10 +32,10 @@ namespace WriterForge.Math.Controls
                 new FrameworkPropertyMetadata(Brushes.Black, FrameworkPropertyMetadataOptions.AffectsRender));
         public Brush Tint { get => (Brush)GetValue(TintProperty); set => SetValue(TintProperty, value); }
 
-        private const double Pad = 4;
-        private const double TopPad = 12; // room for accents/scripts that reach above the box
+        protected const double Pad = 4;
+        protected const double TopPad = 12; // room for accents/scripts that reach above the box
 
-        private MathRenderContext Ctx() => new()
+        protected MathRenderContext Ctx() => new()
         {
             FontFamily = FontFamily,
             FontSize = FontSize,

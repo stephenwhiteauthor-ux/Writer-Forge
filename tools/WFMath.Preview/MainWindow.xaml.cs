@@ -13,6 +13,8 @@ namespace WFMath.Preview
         public MainWindow()
         {
             InitializeComponent();
+            Editor.Activate();
+            Editor.Changed += (_, _) => { };
             var samples = BuildSamples();
             foreach (var (name, node) in samples)
             {
@@ -43,6 +45,113 @@ namespace WFMath.Preview
                 enc.Save(fs);
             }
             catch { }
+        }
+
+        // ---------- editable playground ----------
+
+        /// <summary>Editable slot row — a visible placeholder (with hint) the user clicks and types into.</summary>
+        private static MathRow ER(string? hint = null)
+        {
+            var r = new MathRow();
+            r.Add(new MathPlaceholder { Hint = hint });
+            return r;
+        }
+
+        /// <summary>Insert a node then return keyboard focus to the editor
+        /// (the clicked button steals focus otherwise).</summary>
+        private void Ins(MathNode node)
+        {
+            Editor.InsertNode(node);
+            Editor.Focus();
+        }
+
+        private void InsFraction(object sender, RoutedEventArgs e)
+        {
+            var f = new MathFraction
+            {
+                Num = ER("a"), Den = ER("b"), Style = FractionStyle.Stacked,
+            };
+            Ins(f);
+        }
+
+        private void InsSup(object sender, RoutedEventArgs e)
+        {
+            var s = new MathScript { Base = ER("x"), Sup = ER("n"), Layout = ScriptLayout.Super };
+            Ins(s);
+        }
+
+        private void InsSub(object sender, RoutedEventArgs e)
+        {
+            var s = new MathScript { Base = ER("x"), Sub = ER("n"), Layout = ScriptLayout.Sub };
+            Ins(s);
+        }
+
+        private void InsSuperSub(object sender, RoutedEventArgs e)
+        {
+            var s = new MathScript { Base = ER("x"), Sup = ER("n"), Sub = ER("m"), Layout = ScriptLayout.SuperSub };
+            Ins(s);
+        }
+
+        private void InsRadical(object sender, RoutedEventArgs e)
+        {
+            var r = new MathRadical { Radicand = ER("x") };
+            Ins(r);
+        }
+
+        private void InsCbrt(object sender, RoutedEventArgs e)
+        {
+            var r = new MathRadical { Radicand = ER("x"), Degree = ER("n") };
+            Ins(r);
+        }
+
+        private void InsParen(object sender, RoutedEventArgs e)
+        {
+            var d = new MathDelimiter { Left = "(", Right = ")", Body = ER("x") };
+            Ins(d);
+        }
+
+        private void InsBrackets(object sender, RoutedEventArgs e)
+        {
+            var d = new MathDelimiter { Left = "[", Right = "]", Body = ER("x") };
+            Ins(d);
+        }
+
+        private void InsSum(object sender, RoutedEventArgs e)
+        {
+            var uo = new MathUnderOver { Base = new MathText("∑", MathTextKind.Upright), Over = ER("n"), Under = ER("i=1") };
+            Ins(uo);
+        }
+
+        private void InsMatrix(object sender, RoutedEventArgs e)
+        {
+            var m = MathMatrix.Create(2, 2);
+            for (var r = 0; r < 2; r++)
+                for (var c = 0; c < 2; c++)
+                    m.Cell(r, c).Add(new MathPlaceholder());
+            Ins(m);
+        }
+
+        private void DebugDump(object sender, RoutedEventArgs e)
+        {
+            var sb = new System.Text.StringBuilder();
+            Dump(Editor.Root, 0, sb);
+            MessageBox.Show(sb.ToString(), "Tree dump");
+        }
+
+        private static void Dump(MathNode? n, int depth, System.Text.StringBuilder sb)
+        {
+            if (n is null) { sb.Append(' ', depth * 2).AppendLine("<null>"); return; }
+            sb.Append(' ', depth * 2).Append(n.GetType().Name);
+            if (n is MathText t) sb.Append($" \"{t.Text}\"");
+            if (n is MathPlaceholder) sb.Append(" (slot)");
+            sb.AppendLine();
+            foreach (var c in n.Children()) Dump(c, depth + 1, sb);
+        }
+
+        private void ClearEditor(object sender, RoutedEventArgs e)
+        {
+            Editor.Root = new MathRow();
+            Editor.Activate();
         }
 
         // ---------- sample formulas ----------

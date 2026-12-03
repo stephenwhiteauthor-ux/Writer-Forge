@@ -32,6 +32,13 @@ namespace WriterForge.Math.Model
             }
         }
 
+        /// <summary>Drop cached layout so the next Measure/Render recomputes.
+        /// Containers that cache child placements must override.</summary>
+        public virtual void InvalidateLayout()
+        {
+            foreach (var c in Children()) c.InvalidateLayout();
+        }
+
         /// <summary>Direct child nodes — overridden by containers.</summary>
         public virtual IEnumerable<MathNode> Children() => Enumerable.Empty<MathNode>();
     }
@@ -45,7 +52,18 @@ namespace WriterForge.Math.Model
         public void AddRange(IEnumerable<MathNode> ns) { foreach (var n in ns) Add(n); }
         public override IEnumerable<MathNode> Children() => Items;
 
-        private List<(MathNode Node, double X, double Top)>? _layout;
+        /// <summary>One item's placed geometry after <see cref="Measure"/> (row-local coords).</summary>
+        public readonly record struct ItemSlot(MathNode Node, double X, double Top, double Width, double Height);
+
+        private List<ItemSlot>? _layout;
+        /// <summary>Item placements from the last <see cref="Measure"/> — used by hit-testing.</summary>
+        public IReadOnlyList<ItemSlot>? LastLayout => _layout;
+
+        public override void InvalidateLayout()
+        {
+            _layout = null;
+            base.InvalidateLayout();
+        }
 
         public override Size Measure(MathRenderContext ctx)
         {
@@ -56,7 +74,7 @@ namespace WriterForge.Math.Model
             double x = 0;
             _layout = m.Select(i =>
             {
-                var t = (i.Node, x, baseline - i.Node.Baseline);
+                var t = new ItemSlot(i.Node, x, baseline - i.Node.Baseline, i.Size.Width, i.Size.Height);
                 x += i.Size.Width;
                 return t;
             }).ToList();
@@ -66,8 +84,8 @@ namespace WriterForge.Math.Model
         public override void Render(System.Windows.Media.DrawingContext dc, MathRenderContext ctx, double x, double y)
         {
             if (_layout is null) Measure(ctx);
-            foreach (var (node, cx, top) in _layout!)
-                node.Render(dc, ctx, x + cx, y + top);
+            foreach (var slot in _layout!)
+                slot.Node.Render(dc, ctx, x + slot.X, y + slot.Top);
         }
     }
 
@@ -108,15 +126,18 @@ namespace WriterForge.Math.Model
             return new Size(w, ctx.FontSize * 1.05);
         }
 
+        private static readonly Brush SlotPen = new SolidColorBrush(Color.FromArgb(0x99, 0x88, 0x88, 0x88));
+        private static readonly Brush SlotHint = new SolidColorBrush(Color.FromArgb(0xBB, 0x88, 0x88, 0x88));
+
         public override void Render(System.Windows.Media.DrawingContext dc, MathRenderContext ctx, double x, double y)
         {
-            var pen = new Pen(ctx.Ink, 0.7) { DashStyle = System.Windows.Media.DashStyles.Dash };
+            var pen = new Pen(SlotPen, 0.7) { DashStyle = System.Windows.Media.DashStyles.Dash };
             pen.Freeze();
             var h = ctx.FontSize * 0.72;
             dc.DrawRectangle(null, pen, new Rect(x, y + Baseline - h * 0.85, ctx.FontSize * 1.05, h));
             if (Hint is { Length: > 0 } hint)
             {
-                var ft = ctx.Text(hint, Model.MathTextKind.Upright, ctx.FontSize * 0.55);
+                var ft = ctx.Text(hint, Model.MathTextKind.Upright, ctx.FontSize * 0.72, SlotHint);
                 var gy = y + Baseline - ft.Height * 0.55;
                 dc.DrawText(ft, new System.Windows.Point(x + ctx.FontSize * 0.08, gy));
             }
