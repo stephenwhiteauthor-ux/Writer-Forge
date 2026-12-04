@@ -5,9 +5,9 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
-    <AssemblyName>WriterForge.Math</AssemblyName>
-    <RootNamespace>WriterForge.Math</RootNamespace>
-    <PackageId>WriterForge.Math</PackageId>
+    <AssemblyName>WFMath</AssemblyName>
+    <RootNamespace>WFMath</RootNamespace>
+    <PackageId>WFMath</PackageId>
     <Version>0.1.0</Version>
     <Description>WriterForge math engine: layout-tree model, WPF renderer, inline editing, validation, calculation. No LaTeX, no atom model.</Description>
     <Authors>WriterForge</Authors>

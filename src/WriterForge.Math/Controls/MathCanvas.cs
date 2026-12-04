@@ -1,9 +1,9 @@
 using System.Windows;
 using System.Windows.Media;
-using WriterForge.Math.Model;
-using WriterForge.Math.Rendering;
+using WFMath.Model;
+using WFMath.Rendering;
 
-namespace WriterForge.Math.Controls
+namespace WFMath.Controls
 {
     /// <summary>
     /// FrameworkElement that measures and renders a <see cref="MathNode"/> tree.

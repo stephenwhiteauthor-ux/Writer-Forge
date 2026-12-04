@@ -1,10 +1,10 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
-using WriterForge.Math.Model;
-using WriterForge.Math.Rendering;
+using WFMath.Model;
+using WFMath.Rendering;
 
-namespace WriterForge.Math.Controls
+namespace WFMath.Controls
 {
     /// <summary>
     /// Editable math canvas on the layout-tree engine. The caret lives in a
@@ -119,6 +119,17 @@ namespace WriterForge.Math.Controls
             base.OnMouseLeftButtonDown(e);
         }
 
+        /// <summary>Programmatic click at canvas coords — used by tests/hosts
+        /// that can't synthesize mouse input. Returns true if a caret was set.</summary>
+        public bool ClickAt(double x, double y)
+        {
+            var hit = HitTest(x - Pad, y - TopPad);
+            if (hit is not { } h) return false;
+            SetCaret(h.Row, h.Index, h.Char, h.Ctx);
+            IsActive = true;
+            return true;
+        }
+
         // ---------------- keyboard ----------------
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -156,10 +167,20 @@ namespace WriterForge.Math.Controls
             }
         }
 
+        /// <summary>Guarantee a live caret — palette inserts and typed input with
+        /// no prior click land at the end of the formula rather than vanishing.</summary>
+        private void EnsureCaret()
+        {
+            if (_caretRow is not null && CaretAlive()) return;
+            var root = EffectiveRoot();
+            SetCaret(root, root.Items.Count, -1, Ctx());
+        }
+
         /// <summary>Insert text (typed chars, IME, palette text buttons).</summary>
         public void InputText(string text)
         {
-            if (IsReadOnly || _caretRow is null || !CaretAlive()) return;
+            if (IsReadOnly) return;
+            EnsureCaret();
             foreach (var c in text) InputChar(c);
         }
 
@@ -172,7 +193,7 @@ namespace WriterForge.Math.Controls
             var ctx = _caretCtx ?? Ctx();
 
             // inside a text run → splice the char in
-            if (_caretChar >= 0 && _caretIndex < row.Items.Count
+            if (_caretChar >= 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
                 && row.Items[_caretIndex] is MathText t)
             {
                 t.Text = t.Text.Insert(System.Math.Min(_caretChar, t.Text.Length), c.ToString());
@@ -236,11 +257,16 @@ namespace WriterForge.Math.Controls
             if (row is null || !CaretAlive()) return;
             var ctx = _caretCtx ?? Ctx();
 
-            if (_caretChar > 0 && row.Items[_caretIndex] is MathText t)
+            if (_caretChar > 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathText t)
             {
                 t.Text = t.Text.Remove(_caretChar - 1, 1);
                 _caretChar--;
-                if (t.Text.Length == 0) { row.Items.RemoveAt(_caretIndex); _caretChar = -1; _caretIndex--; }
+                if (t.Text.Length == 0)
+                {
+                    row.Items.RemoveAt(_caretIndex);
+                    SetCaret(row, _caretIndex - 1, -1, ctx);
+                }
                 Mutated();
                 InvalidateVisual();
                 return;
@@ -248,7 +274,8 @@ namespace WriterForge.Math.Controls
             if (_caretChar == 0) { _caretChar = -1; InvalidateVisual(); return; }
 
             // caret sits before a placeholder → backspace removes the placeholder
-            if (_caretIndex < row.Items.Count && row.Items[_caretIndex] is MathPlaceholder)
+            if (_caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathPlaceholder)
             {
                 row.Items.RemoveAt(_caretIndex);
                 Mutated();
@@ -291,7 +318,8 @@ namespace WriterForge.Math.Controls
             if (row is null || !CaretAlive()) return;
             var ctx = _caretCtx ?? Ctx();
 
-            if (_caretChar >= 0 && row.Items[_caretIndex] is MathText t)
+            if (_caretChar >= 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathText t)
             {
                 if (_caretChar < t.Text.Length)
                 {
@@ -321,7 +349,8 @@ namespace WriterForge.Math.Controls
             if (row is null || !CaretAlive()) return;
             var ctx = _caretCtx ?? Ctx();
 
-            if (_caretChar >= 0 && row.Items[_caretIndex] is MathText t)
+            if (_caretChar >= 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathText t)
             {
                 var len = t.Text.Length;
                 var nc = _caretChar + dir;
@@ -374,12 +403,13 @@ namespace WriterForge.Math.Controls
         /// caret into its first editable row. Returns false when read-only.</summary>
         public bool InsertNode(MathNode node)
         {
-            if (IsReadOnly || _caretRow is null || !CaretAlive()) return false;
-            var row = _caretRow;
+            if (IsReadOnly) return false;
+            EnsureCaret();
+            var row = _caretRow!;
             var ctx = _caretCtx ?? Ctx();
 
             // splicing inside a text run: split it around the insertion point
-            if (_caretChar >= 0 && _caretIndex < row.Items.Count
+            if (_caretChar >= 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
                 && row.Items[_caretIndex] is MathText t)
             {
                 var c = System.Math.Clamp(_caretChar, 0, t.Text.Length);
@@ -398,7 +428,8 @@ namespace WriterForge.Math.Controls
             }
 
             // on a placeholder → the structure replaces it
-            if (_caretIndex < row.Items.Count && row.Items[_caretIndex] is MathPlaceholder)
+            if (_caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathPlaceholder)
                 row.Items.RemoveAt(_caretIndex);
 
             row.Items.Insert(_caretIndex, node);
@@ -515,8 +546,16 @@ namespace WriterForge.Math.Controls
         private HitResult? HitTest(double px, double py)
         {
             var root = EffectiveRoot();
-            root.Measure(Ctx());
-            return HitContainer(root, px, py, Ctx());
+            var ctx = Ctx();
+            var size = root.Measure(ctx);
+            var hit = HitContainer(root, px, py, ctx);
+            if (hit is not null) return hit;
+            // clicks beside/below the items still place the caret — snap to the
+            // end of the root row so empty formulas and past-the-end clicks work
+            var band = System.Math.Max(size.Height, ctx.FontSize) + 8;
+            if (py >= -4 && py <= band)
+                return new HitResult(root, root.Items.Count, -1, ctx);
+            return null;
         }
 
         private HitResult? HitRow(MathRow row, double lx, double ly, MathRenderContext ctx)
@@ -630,17 +669,16 @@ namespace WriterForge.Math.Controls
 
                 case MathRadical rad:
                     var rs = rad.Radicand.Measure(ctx);
-                    var rx = ctx.FontSize * 0.5;
-                    var radTop = rad.Baseline - rad.Radicand.Baseline - ctx.FontSize * 0.03;
-                    yield return new Region(rad.Radicand, rx, radTop, rs.Width, rs.Height, ctx);
+                    var hasDeg = rad.Degree is not null;
+                    var rxOff = MathRadical.RadicandOffset(ctx, hasDeg);
+                    var radTop = rad.Baseline - rad.Radicand.Baseline;
+                    yield return new Region(rad.Radicand, rxOff, radTop, rs.Width, rs.Height, ctx);
                     if (rad.Degree is { } deg)
                     {
                         var dctx = ctx.Scripted();
                         var ds = deg.Measure(dctx);
-                        var signH = rs.Height + ctx.FontSize * 0.15;
-                        var signTop = rad.Baseline - signH * 0.75;
-                        yield return new Region(deg, ctx.FontSize * 0.04,
-                            signTop - ds.Height * 0.5, ds.Width, ds.Height, dctx);
+                        yield return new Region(deg, ctx.FontSize * 0.02,
+                            ctx.FontSize * 0.02, ds.Width, ds.Height, dctx);
                     }
                     yield break;
 

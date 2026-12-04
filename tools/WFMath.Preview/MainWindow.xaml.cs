@@ -3,8 +3,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using WriterForge.Math.Controls;
-using WriterForge.Math.Model;
+using WFMath.Controls;
+using WFMath.Model;
 
 namespace WFMath.Preview
 {
@@ -131,11 +131,58 @@ namespace WFMath.Preview
             Ins(m);
         }
 
+        /// <summary>Auto-test: fresh radical, programmatic click into the
+        /// radicand slot, type text, report what landed where.</summary>
+        private void RadTest_Click(object sender, RoutedEventArgs e)
+        {
+            Editor.Root = new MathRow();
+            var rad = new MathRadical { Radicand = ER("x") };
+            Editor.InsertNode(rad);
+            Editor.Focus();
+
+            // radicand placeholder approx position: Pad + RadicandOffset, TopPad + ~0.5em
+            var u = Editor.FontSize;
+            var rx = 4 + u * 0.44 + u * 0.3;   // inside the placeholder box
+            var ry = 12 + u * 0.35;
+            var clicked = Editor.ClickAt(rx, ry);
+
+            var rowBefore = Editor.CaretRow?.GetType().Name ?? "null";
+            Editor.InputText("6");
+            var sb = new System.Text.StringBuilder();
+            Dump(Editor.Root, 0, sb);
+            var report =
+                $"clickAt({rx:F0},{ry:F0}) = {clicked}\ncaretRow before type = {rowBefore}\n\n{sb}";
+            var dir = @"D:\WriterForge\logs";
+            System.IO.Directory.CreateDirectory(dir);
+            var path = System.IO.Path.Combine(dir, "radtest.txt");
+            System.IO.File.WriteAllText(path, report);
+            MessageBox.Show($"Report written to:\n{path}", "RadTest");
+            try { System.Diagnostics.Process.Start("notepad.exe", path); } catch { }
+        }
+
         private void DebugDump(object sender, RoutedEventArgs e)
         {
             var sb = new System.Text.StringBuilder();
             Dump(Editor.Root, 0, sb);
-            MessageBox.Show(sb.ToString(), "Tree dump");
+            var ser = WFMath.Serialization.MathSerializer.Write(Editor.Root);
+            sb.AppendLine("--- serialized ---").AppendLine(ser);
+            var status = "";
+            try
+            {
+                var back = WFMath.Serialization.MathSerializer.Parse(ser);
+                var ser2 = WFMath.Serialization.MathSerializer.Write(back);
+                status = ser == ser2 ? "round-trip OK" : "ROUND-TRIP MISMATCH";
+                if (ser != ser2) sb.AppendLine(ser2);
+            }
+            catch (Exception ex) { status = "PARSE FAIL: " + ex.Message; }
+            sb.AppendLine("--- " + status + " ---");
+
+            var dir = @"D:\WriterForge\logs";
+            System.IO.Directory.CreateDirectory(dir);
+            var path = System.IO.Path.Combine(dir, "wfmath_debug.txt");
+            System.IO.File.WriteAllText(path, sb.ToString());
+            MessageBox.Show(status + "\n\nFull dump written to:\n" + path, "Tree dump");
+            try { System.Diagnostics.Process.Start("notepad.exe", path); } catch { }
         }
 
         private static void Dump(MathNode? n, int depth, System.Text.StringBuilder sb)

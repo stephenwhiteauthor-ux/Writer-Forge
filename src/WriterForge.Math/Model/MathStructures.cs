@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Media;
-using WriterForge.Math.Rendering;
+using WFMath.Rendering;
 
-namespace WriterForge.Math.Model
+namespace WFMath.Model
 {
     public enum FractionStyle { Stacked, Skewed, Linear }
     public enum ScriptLayout { Super, Sub, SuperSub }
@@ -160,34 +160,72 @@ namespace WriterForge.Math.Model
             if (Degree is not null) yield return Degree;
         }
 
+        /// <summary>X offset of the radicand — the radical sign is drawn
+        /// geometrically (check + upstroke meeting the vinculum), not as a
+        /// font glyph. A degree index (∛) needs extra room on the left.</summary>
+        internal static double RadicandOffset(MathRenderContext ctx, bool hasDegree) =>
+            ctx.FontSize * (hasDegree ? 0.60 : 0.44);
+
+        /// <summary>X origin of the radical stroke within the node.</summary>
+        private static double SignOrigin(MathRenderContext ctx, bool hasDegree) =>
+            ctx.FontSize * (hasDegree ? 0.28 : 0.02);
+
         public override Size Measure(MathRenderContext ctx)
         {
             var rs = Radicand.Measure(ctx);
-            var ds = Degree?.Measure(ctx.Scripted());
-            var signH = rs.Height + ctx.FontSize * 0.15;
-            var gap = ctx.FontSize * 0.08;
-            var topPad = ds is null ? 0 : ds.Value.Height * 0.35;
-            Baseline = topPad + rs.Height * 0.82 + ctx.FontSize * 0.04;
-            return new Size(ctx.FontSize * 0.55 + gap + rs.Width + ctx.FontSize * 0.1,
-                topPad + rs.Height + ctx.FontSize * 0.18);
+            var u = ctx.FontSize;
+            // room above the vinculum only when a degree index is present
+            var top = u * (Degree is not null ? 0.75 : 0.08);
+            var vincGap = u * 0.04;
+            Baseline = top + vincGap + Radicand.Baseline;
+            return new Size(RadicandOffset(ctx, Degree is not null) + rs.Width + u * 0.14,
+                Baseline + (rs.Height - Radicand.Baseline) + u * 0.14);
         }
 
         public override void Render(DrawingContext dc, MathRenderContext ctx, double x, double y)
         {
+            var u = ctx.FontSize;
+            var hasDeg = Degree is not null;
+            var sx = x + SignOrigin(ctx, hasDeg);
             var rs = Radicand.Measure(ctx);
-            var signH = rs.Height + ctx.FontSize * 0.15;
-            var sign = ctx.Text("√", MathTextKind.Upright, signH * 0.95);
-            var signTop = y + Baseline - signH * 0.75;
-            dc.DrawText(sign, new Point(x, signTop + signH * 0.15 - sign.Baseline * 0.3));
-            var rx = x + ctx.FontSize * 0.5;
-            var radTop = y + Baseline - Radicand.Baseline - ctx.FontSize * 0.03;
+            var rx = x + RadicandOffset(ctx, hasDeg);
+            var radTop = y + Baseline - Radicand.Baseline;
+            var vincY = radTop - u * 0.04;
+
+            // radical sign: short down-stroke to a low point, then an up-stroke
+            // that rises to meet the LEFT END of the vinculum — no peak above it
+            var penW = System.Math.Max(0.9, u * 0.05);
+            var pen = new Pen(ctx.Ink, penW)
+            {
+                StartLineCap = PenLineCap.Round,
+                EndLineCap = PenLineCap.Round,
+                LineJoin = PenLineJoin.Round,
+            };
+            pen.Freeze();
+            var geo = new StreamGeometry();
+            using (var gc = geo.Open())
+            {
+                gc.BeginFigure(new Point(sx + u * 0.02, vincY + u * 0.24), false, false);
+                gc.LineTo(new Point(sx + u * 0.10, vincY + u * 0.38), true, true);
+                gc.LineTo(new Point(sx + u * 0.24, vincY - u * 0.01), true, true);
+            }
+            geo.Freeze();
+            dc.DrawGeometry(null, pen, geo);
+
+            // vinculum over the radicand, starting at the top of the up-stroke
+            var barPen = new Pen(ctx.Ink, penW * 1.15) { StartLineCap = PenLineCap.Flat, EndLineCap = PenLineCap.Flat };
+            barPen.Freeze();
+            dc.DrawLine(barPen,
+                new Point(sx + u * 0.20, vincY),
+                new Point(rx + rs.Width + u * 0.06, vincY));
+
             Radicand.Render(dc, ctx, rx, radTop);
-            var barY = radTop - ctx.FontSize * 0.05;
-            var barH = System.Math.Max(0.9, ctx.FontSize * 0.05);
-            dc.DrawRectangle(ctx.Ink, null, new Rect(rx - ctx.FontSize * 0.04, barY, rs.Width + ctx.FontSize * 0.1, barH));
+
+            // degree index (∛) — small, top-left of the sign
             if (Degree is { } deg)
             {
-                deg.Render(dc, ctx.Scripted(), x + ctx.FontSize * 0.04, signTop - deg.Measure(ctx.Scripted()).Height * 0.5);
+                var dctx = ctx.Scripted();
+                deg.Render(dc, dctx, x + u * 0.02, y + u * 0.02);
             }
         }
     }

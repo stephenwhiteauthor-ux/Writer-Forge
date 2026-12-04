@@ -1,8 +1,8 @@
 using System.Windows;
 using System.Windows.Media;
-using WriterForge.Math.Rendering;
+using WFMath.Rendering;
 
-namespace WriterForge.Math.Model
+namespace WFMath.Model
 {
     public enum MathTextKind { Italic, Upright, Bold }
 

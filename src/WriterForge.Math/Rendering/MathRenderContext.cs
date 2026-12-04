@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace WriterForge.Math.Rendering
+namespace WFMath.Rendering
 {
     /// <summary>
     /// Rendering context passed down the layout tree. Carries font metrics and

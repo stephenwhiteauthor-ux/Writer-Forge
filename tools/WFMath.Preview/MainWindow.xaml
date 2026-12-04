@@ -1,8 +1,8 @@
 <Window x:Class="WFMath.Preview.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:m="clr-namespace:WriterForge.Math.Controls;assembly=WriterForge.Math"
-        Title="WriterForge.Math preview" Width="900" Height="700"
+        xmlns:m="clr-namespace:WFMath.Controls;assembly=WFMath"
+        Title="WFMath preview" Width="900" Height="700"
         WindowStartupLocation="CenterScreen" Background="White">
     <DockPanel Margin="20">
         <Border DockPanel.Dock="Top" BorderBrush="#DDDDDD" BorderThickness="1"
@@ -23,6 +23,7 @@
                     <Button Content="2×2" Padding="8,2" Margin="0,0,4,4" Click="InsMatrix"/>
                     <Button Content="Clear" Padding="8,2" Margin="0,0,4,4" Click="ClearEditor"/>
                     <Button Content="Debug" Padding="8,2" Margin="0,0,4,4" Click="DebugDump"/>
+                    <Button Content="RadTest" Padding="8,2" Margin="0,0,4,4" Click="RadTest_Click"/>
                 </WrapPanel>
             </StackPanel>
         </Border>
