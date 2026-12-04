@@ -24,6 +24,9 @@ namespace WriterForge.Editor.Windows
 
         private void UpdatePreview()
         {
+            // TextChanged can fire while InitializeComponent is still wiring
+            // fields (ExprBox precedes Preview in the XAML) — bail until both exist
+            if (Preview is null || ExprBox is null) return;
             var expr = ExprBox.Text.Trim();
             Preview.Root = expr.Length == 0
                 ? null

@@ -289,7 +289,7 @@ namespace WFMath.Controls
             if (_caretIndex == 0)
             {
                 // at row start — step out to the parent if possible
-                if (!ExitCaret(-1)) ExitRequested?.Invoke(this, EventArgs.Empty);
+                if (!ClimbCaret(-1)) ExitRequested?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
@@ -336,7 +336,7 @@ namespace WFMath.Controls
 
             if (_caretIndex >= row.Items.Count)
             {
-                if (!ExitCaret(+1)) ExitRequested?.Invoke(this, EventArgs.Empty);
+                if (!ClimbCaret(+1)) ExitRequested?.Invoke(this, EventArgs.Empty);
                 return;
             }
 
@@ -346,58 +346,122 @@ namespace WFMath.Controls
             Mutated();
         }
 
+        /// <summary>Step the caret one position left/right through the whole
+        /// tree in reading order: text chars are units, containers are entered
+        /// (descending to their first/last inner row) and exited (climbing to
+        /// the parent row), leaf nodes (placeholders, gates, circuits) count
+        /// as one unit each.</summary>
         private void MoveHorizontal(int dir)
         {
-            var row = _caretRow;
-            if (row is null || !CaretAlive()) return;
-            var ctx = _caretCtx ?? Ctx();
-
-            if (_caretChar >= 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
-                && row.Items[_caretIndex] is MathText t)
+            var guard = 0;
+            while (_caretRow is not null && CaretAlive() && guard++ < 4096)
             {
-                var len = t.Text.Length;
-                var nc = _caretChar + dir;
-                if (nc >= 0 && nc <= len) { _caretChar = nc; InvalidateVisual(); return; }
-                _caretChar = -1;
-                _caretIndex += dir > 0 ? 1 : 0;   // leaving text: right → after it, left → before it
-                if (dir < 0) _caretIndex = System.Math.Max(0, _caretIndex);
-                InvalidateVisual();
-                return;
-            }
+                var row = _caretRow;
 
-            var ni = _caretIndex + dir;
-            if (ni >= 0 && ni <= row.Items.Count)
-            {
-                // entering a MathText from the left puts caret at char 0;
-                // entering from the right puts it at end of text
-                if (dir > 0 && ni < row.Items.Count && row.Items[ni] is MathText nt)
+                // stale in-text state (item mutated under the caret) → boundary
+                if (_caretChar >= 0 && !(_caretIndex >= 0 && _caretIndex < row.Items.Count
+                        && row.Items[_caretIndex] is MathText))
+                    _caretChar = -1;
+
+                // inside a text run → step a character
+                if (_caretChar >= 0 && _caretIndex < row.Items.Count
+                    && row.Items[_caretIndex] is MathText t)
                 {
-                    SetCaret(row, ni, 0, ctx);
+                    var nc = _caretChar + dir;
+                    if (nc >= 0 && nc <= t.Text.Length)
+                    {
+                        _caretChar = nc;
+                        InvalidateVisual();
+                        return;
+                    }
+                    // leaving the run: right → boundary after it, left → before it
+                    _caretChar = -1;
+                    if (dir > 0) _caretIndex++;
+                    SetCaret(row, _caretIndex, -1, CtxFor(row));
                     return;
                 }
-                if (dir < 0 && ni >= 0 && ni < row.Items.Count && row.Items[ni] is MathText pt)
+
+                if (dir > 0)
                 {
-                    SetCaret(row, ni, pt.Text.Length, ctx);
+                    if (_caretIndex < row.Items.Count)
+                    {
+                        var item = row.Items[_caretIndex];
+                        var ctx = CtxFor(row);
+                        if (item is MathText nt) { SetCaret(row, _caretIndex, 0, ctx); return; }
+                        var first = FirstRow(item, ctx);
+                        if (first is { } f) { SetCaret(f.Row, 0, -1, f.Ctx); return; }
+                        SetCaret(row, _caretIndex + 1, -1, ctx);   // leaf: step over it
+                        return;
+                    }
+                    // end of row → climb to the parent row, land after the ancestor
+                    if (!ClimbCaret(+1)) { ExitRequested?.Invoke(this, EventArgs.Empty); return; }
                     return;
                 }
-                SetCaret(row, ni, -1, ctx);
-                return;
+                else
+                {
+                    if (_caretIndex > 0)
+                    {
+                        var item = row.Items[_caretIndex - 1];
+                        var ctx = CtxFor(row);
+                        if (item is MathText pt) { SetCaret(row, _caretIndex - 1, pt.Text.Length, ctx); return; }
+                        var last = LastRow(item, ctx);
+                        if (last is { } l) { SetCaret(l.Row, l.Row.Items.Count, -1, l.Ctx); return; }
+                        SetCaret(row, _caretIndex - 1, -1, ctx);   // leaf: step over it
+                        return;
+                    }
+                    // start of row → climb to the parent row, land before the ancestor
+                    if (!ClimbCaret(-1)) { ExitRequested?.Invoke(this, EventArgs.Empty); return; }
+                    return;
+                }
             }
-            // fell off the row edge — climb to the parent row
-            if (!ExitCaret(dir)) ExitRequested?.Invoke(this, EventArgs.Empty);
+            InvalidateVisual();
         }
 
         /// <summary>Climb out of the caret row into the nearest ancestor row.
+        /// dir>0 lands after the ancestor node, dir<0 before it.
         /// Returns false at the root.</summary>
-        private bool ExitCaret(int dir)
+        private bool ClimbCaret(int dir)
         {
             var node = _caretRow as MathNode;
             while (node?.Parent is not null && node.Parent is not MathRow) node = node.Parent;
             if (node?.Parent is not MathRow parentRow) return false;
             var idx = parentRow.Items.IndexOf(node);
             if (idx < 0) return false;
-            SetCaret(parentRow, dir > 0 ? idx + 1 : idx, -1, _caretCtx ?? Ctx());
+            SetCaret(parentRow, dir > 0 ? idx + 1 : idx, -1, CtxFor(parentRow));
             return true;
+        }
+
+        /// <summary>The render context in effect at a row (scripted sizes etc.).</summary>
+        private MathRenderContext CtxFor(MathRow row)
+        {
+            if (TryFindRow(EffectiveRoot(), row, 0, 0, Ctx(), out _, out _, out var c))
+                return c;
+            return _caretCtx ?? Ctx();
+        }
+
+        /// <summary>First MathRow in DFS order under a node (the node itself if a row).</summary>
+        private static (MathRow Row, MathRenderContext Ctx)? FirstRow(MathNode node, MathRenderContext ctx)
+        {
+            if (node is MathRow r) return (r, ctx);
+            foreach (var (child, _, _, _, _, cctx) in ChildRegions(node, ctx))
+            {
+                var f = FirstRow(child, cctx);
+                if (f is not null) return f;
+            }
+            return null;
+        }
+
+        /// <summary>Last MathRow in DFS order under a node.</summary>
+        private static (MathRow Row, MathRenderContext Ctx)? LastRow(MathNode node, MathRenderContext ctx)
+        {
+            if (node is MathRow r) return (r, ctx);
+            (MathRow Row, MathRenderContext Ctx)? best = null;
+            foreach (var (child, _, _, _, _, cctx) in ChildRegions(node, ctx))
+            {
+                var l = LastRow(child, cctx);
+                if (l is not null) best = l;
+            }
+            return best;
         }
 
         // ---------------- palette / structure insertion ----------------
@@ -600,12 +664,12 @@ namespace WFMath.Controls
             var size = root.Measure(ctx);
             var hit = HitContainer(root, px, py, ctx);
             if (hit is not null) return hit;
-            // clicks beside/below the items still place the caret — snap to the
-            // end of the root row so empty formulas and past-the-end clicks work
-            var band = System.Math.Max(size.Height, ctx.FontSize) + 8;
-            if (py >= -4 && py <= band)
-                return new HitResult(root, root.Items.Count, -1, ctx);
-            return null;
+            // clicks beside/above/below the items still place the caret —
+            // snap into the root row at the nearest horizontal position
+            var band = System.Math.Max(size.Height, ctx.FontSize) + ctx.FontSize;
+            if (py >= -band && py <= band)
+                return HitRow(root, px, py, ctx);
+            return new HitResult(root, root.Items.Count, -1, ctx);
         }
 
         private HitResult? HitRow(MathRow row, double lx, double ly, MathRenderContext ctx)
@@ -638,19 +702,35 @@ namespace WFMath.Controls
             return new HitResult(row, idx, -1, ctx);
         }
 
-        /// <summary>Hit-test inside a container item using row-local offsets.</summary>
+        /// <summary>Hit-test inside a container item using row-local offsets.
+        /// Clicks that land inside the node's bounds but miss every child
+        /// region (fraction bars, radical strokes, delimiter glyphs, accent
+        /// marks, script gaps) descend into the nearest region so every point
+        /// of a formula is editable.</summary>
         private HitResult? HitContainer(MathNode node, double lx, double ly, MathRenderContext ctx)
         {
             var size = node.Measure(ctx);
             if (lx < -1 || ly < -1 || lx > size.Width + 1 || ly > size.Height + 1) return null;
             if (node is MathRow row) return HitRow(row, lx, ly, ctx);
-            foreach (var (child, cx, cy, cw, ch, cctx) in ChildRegions(node, ctx))
+            Region? nearest = null;
+            var nearestD = double.MaxValue;
+            foreach (var r in ChildRegions(node, ctx))
             {
-                if (lx >= cx - 1 && lx <= cx + cw + 1 && ly >= cy - 1 && ly <= cy + ch + 1)
+                if (lx >= r.X - 1 && lx <= r.X + r.W + 1 && ly >= r.Y - 1 && ly <= r.Y + r.H + 1)
                 {
-                    var r = HitContainer(child, lx - cx, ly - cy, cctx);
-                    if (r is not null) return r;
+                    var hit = HitContainer(r.Child, lx - r.X, ly - r.Y, r.Ctx);
+                    if (hit is not null) return hit;
                 }
+                var dx = System.Math.Max(System.Math.Max(r.X - lx, lx - (r.X + r.W)), 0);
+                var dy = System.Math.Max(System.Math.Max(r.Y - ly, ly - (r.Y + r.H)), 0);
+                var d = dx * dx + dy * dy;
+                if (d < nearestD) { nearestD = d; nearest = r; }
+            }
+            if (nearest is { } n)
+            {
+                var cx = System.Math.Clamp(lx - n.X, 0, n.W);
+                var cy = System.Math.Clamp(ly - n.Y, 0, n.H);
+                return HitContainer(n.Child, cx, cy, n.Ctx);
             }
             return null;
         }
