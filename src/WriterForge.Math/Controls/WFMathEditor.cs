@@ -782,7 +782,7 @@ namespace WFMath.Controls
                     // Base top = Baseline - Base.Baseline
                     var bTop = s.Baseline - s.Base.Baseline;
                     yield return new Region(s.Base, 0, bTop, bs.Width, bs.Height, ctx);
-                    var sx = bs.Width - ctx.FontSize * 0.08;
+                    var sx = bs.Width - ctx.FontSize * 0.02;
                     if (s.Sup is { } sup)
                     {
                         var ss = sup.Measure(sctx);

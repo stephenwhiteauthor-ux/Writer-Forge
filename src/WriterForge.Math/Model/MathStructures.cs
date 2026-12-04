@@ -116,12 +116,12 @@ namespace WFMath.Model
             {
                 nodeTop = System.Math.Min(nodeTop, supBaseY - s.Baseline);
                 nodeBottom = System.Math.Max(nodeBottom, supBaseY - s.Baseline + ssz.Height);
-                right = System.Math.Max(right, bs.Width - ctx.FontSize * 0.08 + ssz.Width);
+                right = System.Math.Max(right, bs.Width - ctx.FontSize * 0.02 + ssz.Width);
             }
             if (Sub is { } d && sb is { } sbs)
             {
                 nodeBottom = System.Math.Max(nodeBottom, subBaseY - d.Baseline + sbs.Height);
-                right = System.Math.Max(right, bs.Width - ctx.FontSize * 0.08 + sbs.Width);
+                right = System.Math.Max(right, bs.Width - ctx.FontSize * 0.02 + sbs.Width);
             }
             Baseline = baseBaseline - nodeTop;
             return new Size(right, nodeBottom - nodeTop);
@@ -134,7 +134,7 @@ namespace WFMath.Model
             var baseBaseline = Base.Baseline;
             var baseTop = y + Baseline - baseBaseline;
             Base.Render(dc, ctx, x, baseTop);
-            var sx = x + bs.Width - ctx.FontSize * 0.08;
+            var sx = x + bs.Width - ctx.FontSize * 0.02;
             if (Sup is { } s)
             {
                 var supBaseY = baseTop + baseBaseline - ctx.FontSize * 0.34;
