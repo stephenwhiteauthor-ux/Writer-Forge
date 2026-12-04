@@ -44,6 +44,9 @@ namespace WFMath.Controls
         {
             Root?.InvalidateLayout();
             Changed?.Invoke(this, EventArgs.Empty);
+            // content size changes with every edit — without this the element
+            // keeps its stale arranged slot and ClipToBounds hides new ink
+            InvalidateMeasure();
             InvalidateVisual();
         }
         /// <summary>Raised on Escape / caret leaving the formula (arrow off the edge).</summary>
@@ -449,6 +452,53 @@ namespace WFMath.Controls
             var row = new MathRow();
             row.Add(new MathText(text, kind));
             return InsertNode(row);
+        }
+
+        /// <summary>Insert a palette symbol/string as one MathText node.
+        /// Unlike <see cref="InputText"/> this keeps multi-char strings (and
+        /// surrogate pairs like mathematical alphanumeric glyphs) intact and
+        /// merges into an adjacent run of the same kind.</summary>
+        public bool InsertSymbolText(string text, MathTextKind kind = MathTextKind.Upright)
+        {
+            if (IsReadOnly || string.IsNullOrEmpty(text)) return false;
+            EnsureCaret();
+            var row = _caretRow!;
+            var ctx = _caretCtx ?? Ctx();
+
+            // fill an adjacent placeholder slot rather than going past it
+            if (_caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathPlaceholder)
+                row.Items.RemoveAt(_caretIndex);
+            else if (_caretIndex > 0 && row.Items[_caretIndex - 1] is MathPlaceholder)
+            {
+                row.Items.RemoveAt(_caretIndex - 1);
+                _caretIndex--;
+            }
+
+            // extend a matching run immediately before the caret
+            if (_caretIndex > 0 && row.Items[_caretIndex - 1] is MathText prev
+                && prev.Kind == kind)
+            {
+                prev.Text += text;
+                SetCaret(row, _caretIndex - 1, prev.Text.Length, ctx);
+                Mutated();
+                return true;
+            }
+            // prepend to a matching run immediately after the caret
+            if (_caretIndex < row.Items.Count && row.Items[_caretIndex] is MathText next
+                && next.Kind == kind)
+            {
+                next.Text = text + next.Text;
+                SetCaret(row, _caretIndex, text.Length, ctx);
+                Mutated();
+                return true;
+            }
+
+            var node = new MathText(text, kind) { Parent = row };
+            row.Items.Insert(_caretIndex, node);
+            SetCaret(row, _caretIndex, text.Length, ctx);
+            Mutated();
+            return true;
         }
 
         /// <summary>Re-assign Parent pointers after direct Items mutations.</summary>

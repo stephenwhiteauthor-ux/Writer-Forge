@@ -212,6 +212,13 @@ namespace WriterForge.Editor.Controls
                 ("∃!","exists unique"),("⊢","proves"),("⊬","not proves"),("⊨","models"),("⊭","not models"),
                 ("⊤","top"),("⊥","bot"),("∴","therefore"),("∵","because"),("■","qed black"),("□","qed white"),
             }),
+            ("Engineering", new (string, string)[]
+            {
+                ("Ω","ohm"),("µ","micro"),("℧","mho/siemens"),("⎓","DC"),("⎋","AC"),
+                ("⏚","earth ground"),("⏛","electric arrow"),("⎎","phone"),
+                ("℡","telephone"),("№","numero"),("℅","care of"),
+                ("℠","service mark"),("™","trade mark"),("©","copyright"),("®","registered"),
+            }),
             ("Negated", new (string, string)[]
             {
                 ("≮","not less"),("≯","not greater"),("≰","not leq"),("≱","not geq"),("≢","not equiv"),
@@ -307,6 +314,18 @@ namespace WriterForge.Editor.Controls
                 ("align L", "Array align left", "cmd", "ArrayAlignLeft"),
                 ("align C", "Array align centre", "cmd", "ArrayAlignCenter"),
                 ("align R", "Array align right", "cmd", "ArrayAlignRight"),
+            }),
+            ("Logic Gates", new (string, string, string, string)[]
+            {
+                ("AND", "AND gate", "cmd", "GateAnd"),
+                ("OR", "OR gate", "cmd", "GateOr"),
+                ("XOR", "XOR gate", "cmd", "GateXor"),
+                ("NAND", "NAND gate", "cmd", "GateNand"),
+                ("NOR", "NOR gate", "cmd", "GateNor"),
+                ("XNOR", "XNOR gate", "cmd", "GateXnor"),
+                ("NOT", "NOT gate", "cmd", "GateNot"),
+                ("BUF", "Buffer gate", "cmd", "GateBuffer"),
+                ("Diagram…", "Build a gate schematic from a Boolean expression", "dialog", "logicdiagram"),
             }),
             ("Boxed", new (string, string, string, string)[]
             {

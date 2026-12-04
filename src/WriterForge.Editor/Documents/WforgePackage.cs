@@ -284,8 +284,10 @@ namespace WriterForge.Editor.Documents
     {
         public int ParagraphIndex { get; set; }
         public int Offset { get; set; }
-        /// <summary>LaTeX source of the formula.</summary>
+        /// <summary>LaTeX source of the formula (legacy engine equations).</summary>
         public string Latex { get; set; } = "";
+        /// <summary>WFMath layout-tree serialization (new engine equations).</summary>
+        public string Tree { get; set; } = "";
         /// <summary>display | inline.</summary>
         public string Mode { get; set; } = "inline";
         /// <summary>Equation number for numbered display equations (0 = unnumbered).</summary>

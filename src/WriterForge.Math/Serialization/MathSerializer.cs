@@ -89,6 +89,13 @@ namespace WFMath.Serialization
                     sb.Append("boxed(").Append((int)b.Kind).Append(',');
                     WriteNode(sb, b.Body); sb.Append(')');
                     break;
+                case MathLogicGate g:
+                    sb.Append("gate(").Append((int)g.Kind).Append(')');
+                    break;
+                case MathCircuit c:
+                    sb.Append("circuit(").Append(Quote(c.Expression)).Append(',')
+                        .Append(Quote(c.Style)).Append(')');
+                    break;
                 case MathMatrix m:
                     sb.Append("matrix(").Append(m.Rows).Append(',').Append(m.Cols)
                         .Append(',').Append(m.HasFences ? '1' : '0')
@@ -196,6 +203,8 @@ namespace WFMath.Serialization
                     "accent" => ParseAccent(),
                     "underover" => ParseUnderOver(),
                     "boxed" => ParseBoxed(),
+                    "gate" => ParseGate(),
+                    "circuit" => ParseCircuit(),
                     "matrix" => ParseMatrix(),
                     "null" => null,
                     _ => new MathRow(),
@@ -345,6 +354,24 @@ namespace WFMath.Serialization
                 var body = ParseNode() ?? new MathRow();
                 Expect(')');
                 return new MathBoxed { Kind = kind, Body = body };
+            }
+
+            private MathLogicGate ParseGate()
+            {
+                Expect('(');
+                var kind = (LogicGateKind)Int();
+                Expect(')');
+                return new MathLogicGate { Kind = kind };
+            }
+
+            private MathCircuit ParseCircuit()
+            {
+                Expect('(');
+                var expr = Quoted();
+                Expect(',');
+                var style = Quoted();
+                Expect(')');
+                return new MathCircuit { Expression = expr, Style = style };
             }
 
             private MathMatrix ParseMatrix()

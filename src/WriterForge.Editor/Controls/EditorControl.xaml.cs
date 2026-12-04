@@ -15,6 +15,8 @@ using WriterForge.Editor.Documents;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
 using NativeMath.Editor.Controls;
+using WFMath.Controls;
+using WFMath.Model;
 
 namespace WriterForge.Editor.Controls
 {
@@ -4355,14 +4357,120 @@ namespace WriterForge.Editor.Controls
             ActiveMathChanged?.Invoke(this, m);
         }
 
+        // ---------- active-WFMath-equation keyboard routing ----------
+        // WFMathEditor equations edit in paper space: the document forwards
+        // clicks and keystrokes to whichever one the user last activated.
+
+        private WFMathEditor? _activeWfMath;
+
+        /// <summary>The WFMath equation the user last clicked, if any.</summary>
+        public WFMathEditor? ActiveWfMath => _activeWfMath;
+
+        /// <summary>Raised when the active WFMath equation changes.</summary>
+        public event EventHandler<WFMathEditor?>? ActiveWfMathChanged;
+
+        private void SetActiveWfMath(WFMathEditor? m)
+        {
+            if (ReferenceEquals(_activeWfMath, m)) return;
+            if (_activeWfMath is not null)
+            {
+                _activeWfMath.ExitRequested -= OnWfMathExit;
+                _activeWfMath.Changed -= OnWfMathChanged;
+            }
+            _activeWfMath = m;
+            if (m is not null)
+            {
+                m.ExitRequested += OnWfMathExit;
+                m.Changed += OnWfMathChanged;
+            }
+            ActiveWfMathChanged?.Invoke(this, m);
+        }
+
+        private void OnWfMathExit(object? sender, EventArgs e)
+        {
+            if (sender is WFMathEditor m)
+            {
+                m.ExitRequested -= OnWfMathExit;
+                m.Changed -= OnWfMathChanged;
+                if (_activeWfMath == m) SetActiveWfMath(null);
+            }
+        }
+
+        private void OnWfMathChanged(object? sender, EventArgs e) => NoteStructureChanged();
+
+        private static WFMathEditor? WfMathControlAt(object? source)
+        {
+            for (var d = source as DependencyObject; d is not null;)
+            {
+                if (d is WFMathEditor w) return w;
+                var next = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
+                next ??= LogicalTreeHelper.GetParent(d);
+                d = next;
+            }
+            return null;
+        }
+
+        /// <summary>The WFMath equation in the caret's paragraph, if any.</summary>
+        public WFMathEditor? ActiveWfMathControl()
+        {
+            if (Document.CaretPosition.Paragraph is not Paragraph para) return null;
+            foreach (var inline in para.Inlines)
+                if (inline is InlineUIContainer c && c.Child is WFMathEditor w) return w;
+            return null;
+        }
+
+        /// <summary>Insert a new-engine equation at the caret and activate it
+        /// for in-place paper-space editing.</summary>
+        public WFMathEditor InsertWfMathEquation()
+        {
+            var w = new WFMathEditor
+            {
+                Root = new MathRow(),
+                FontSize = DefaultMathFontSize,
+                IsActive = true,
+            };
+            InsertInlineAtCaret(new InlineUIContainer(w));
+            NoteStructureChanged();
+            SetActiveWfMath(w);
+            w.Activate();
+            return w;
+        }
+
+        /// <summary>Equation target for palette/ribbon commands on the new
+        /// engine: the active equation, the one at the caret, or a fresh insert.</summary>
+        public WFMathEditor WfMathTarget()
+        {
+            if (_activeWfMath is { IsReadOnly: false } a) return a;
+            var near = ActiveWfMathControl();
+            if (near is not null)
+            {
+                SetActiveWfMath(near);
+                near.Activate();
+                return near;
+            }
+            return InsertWfMathEquation();
+        }
+
+        private DateTime _lastWfMathKeyForward = DateTime.MinValue;
+
         private void EditorControl_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            var wm = WfMathControlAt(e.OriginalSource);
+            if (wm is not null)
+            {
+                SetActiveMath(null);
+                SetActiveWfMath(wm);
+                wm.Activate();
+                return;
+            }
             var m = MathControlAt(e.OriginalSource);
             if (m is null)
             {
                 SetActiveMath(null);
+                SetActiveWfMath(null);
                 return;
             }
+            SetActiveWfMath(null);
             if (ReferenceEquals(m, _mathSkipTarget)) _mathSkipTarget = null;
             if (e.ClickCount == 2)
             {
@@ -4399,6 +4507,13 @@ namespace WriterForge.Editor.Controls
 
         private void EditorControl_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
+            if (_activeWfMath is { IsReadOnly: false } wf && !wf.IsKeyboardFocused)
+            {
+                if ((DateTime.UtcNow - _lastWfMathKeyForward).TotalMilliseconds < 150) return;
+                wf.InputText(e.Text);
+                e.Handled = true;
+                return;
+            }
             if (_activeMath is not { IsReadOnly: false }) return;
             // control has real focus (editor window) → it handles its own input
             if (_activeMath.IsKeyboardFocused) return;
@@ -4495,6 +4610,19 @@ namespace WriterForge.Editor.Controls
                     Dispatcher.BeginInvoke(new Action(ApplyPendingFollowingStyle),
                         DispatcherPriority.Input);
                 }
+            }
+            if (_activeWfMath is { IsReadOnly: false } wf && !wf.IsKeyboardFocused)
+            {
+                var wch = KeyToMathChar(e.Key, e.KeyboardDevice.Modifiers);
+                if (wch is { } wc)
+                {
+                    wf.InputText(wc.ToString());
+                    _lastWfMathKeyForward = DateTime.UtcNow;
+                    e.Handled = true;
+                    return;
+                }
+                if (wf.HandleKey(e.Key)) { e.Handled = true; return; }
+                return;
             }
             if (_activeMath is null) return;
             if (_activeMath.IsKeyboardFocused) return;

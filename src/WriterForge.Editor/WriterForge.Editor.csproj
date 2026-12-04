@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\NativeMath.Editor\NativeMath.Editor.csproj" />
+    <ProjectReference Include="..\WriterForge.Math\WriterForge.Math.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -60,6 +60,11 @@ public partial class MainWindow : RibbonWindow
         };
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
         Editor.ActiveMathChanged += OnFormulaBarActiveMathChanged;
+        MathPalette.Configure(WfInsertSymbol, WfInsertStructure);
+        Editor.ActiveWfMathChanged += (_, m) =>
+        {
+            if (m is not null) MathTaskPane.Visibility = Visibility.Visible;
+        };
         EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
         _syncScrolling = _settings.SyncScrolling;
@@ -2644,9 +2649,34 @@ public partial class MainWindow : RibbonWindow
 
     private void MathSymbolPicker_Click(object sender, RoutedEventArgs e)
     {
-        // Opens the equation editor, which now hosts the symbol/structure
-        // palette docked at the bottom — one workspace for building formulas.
-        Editor.MathTarget();
+        // New engine: insert an equation at the caret and edit it in place;
+        // the math keyboard pane opens alongside for mouse/structure entry.
+        Editor.InsertWfMathEquation();
+        MathTaskPane.Visibility = Visibility.Visible;
+    }
+
+    private void MathPaneClose_Click(object sender, RoutedEventArgs e) =>
+        MathTaskPane.Visibility = Visibility.Collapsed;
+
+    /// <summary>Palette symbol → math text in the active WFMath equation.</summary>
+    private void WfInsertSymbol(string glyph)
+    {
+        var kind = glyph.Length == 1 && char.IsLetter(glyph[0])
+            ? WFMath.Model.MathTextKind.Italic
+            : WFMath.Model.MathTextKind.Upright;
+        Editor.WfMathTarget().InsertSymbolText(glyph, kind);
+    }
+
+    /// <summary>Palette structure → WFMath node inserted at the caret.</summary>
+    private void WfInsertStructure(string kind, string payload)
+    {
+        if (kind == "dialog")
+        {
+            if (payload == "logicdiagram") LogicGateDialog_Click(this, new RoutedEventArgs());
+            return;
+        }
+        var node = WriterForge.Editor.Services.WfMathPalette.Build(kind, payload);
+        if (node is not null) Editor.WfMathTarget().InsertNode(node);
     }
 
     private void MathMatrixGrid_Click(object sender, RoutedEventArgs e)
@@ -2669,9 +2699,13 @@ public partial class MainWindow : RibbonWindow
 
     private void LogicGateDialog_Click(object sender, RoutedEventArgs e)
     {
-        var win = new WriterForge.Editor.Windows.LogicGateWindow { Owner = this };
+        var win = new WriterForge.Editor.Windows.LogicDiagramWindow { Owner = this };
         if (win.ShowDialog() == true && win.ResultExpression is not null)
-            Editor.MathTarget().InsertLogicDiagram(win.ResultExpression, win.ResultStyle);
+            Editor.WfMathTarget().InsertNode(new WFMath.Model.MathCircuit
+            {
+                Expression = win.ResultExpression,
+                Style = win.ResultStyle,
+            });
     }
 
     private void MathNewTemplate_Click(object sender, RoutedEventArgs e)
