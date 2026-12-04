@@ -1,5 +1,4 @@
 using System.Windows.Documents;
-using NativeMath.Editor.Controls;
 using WFMath.Controls;
 using WFMath.Serialization;
 using WriterForge.Editor.Documents;
@@ -7,11 +6,10 @@ using WriterForge.Editor.Documents;
 namespace WriterForge.Editor.Services
 {
     /// <summary>
-    /// Persists math equations: collects each equation control hosted in an
-    /// InlineUIContainer as (paragraph, offset, payload, mode) and rebuilds
-    /// them on load. Two engines coexist during migration — WFMathEditor
-    /// equations serialize their layout tree via <see cref="MathSerializer"/>
-    /// (no LaTeX); legacy MathEditorControl equations keep their LaTeX.
+    /// Persists math equations: collects each WFMathEditor equation hosted in an
+    /// InlineUIContainer as (paragraph, offset, tree) and rebuilds them on
+    /// load. The layout tree serializes via <see cref="MathSerializer"/>
+    /// — no LaTeX, no atoms.
     /// </summary>
     internal static class MathEquationService
     {
@@ -27,29 +25,15 @@ namespace WriterForge.Editor.Services
                     if (inline is not InlineUIContainer c) continue;
                     var offset = p.ContentStart.GetOffsetToPosition(inline.ContentStart);
                     if (offset < 0) continue;
-                    switch (c.Child)
+                    if (c.Child is WFMathEditor w)
                     {
-                        case WFMathEditor w:
-                            records.Add(new MathEquationRecord
-                            {
-                                ParagraphIndex = i,
-                                Offset = offset,
-                                Tree = MathSerializer.Write(w.Root ?? new WFMath.Model.MathRow()),
-                                Mode = "inline",
-                            });
-                            break;
-                        case MathEditorControl m:
-                            records.Add(new MathEquationRecord
-                            {
-                                ParagraphIndex = i,
-                                Offset = offset,
-                                Latex = m.ToLatex(),
-                                Mode = m.DisplayMode == MathDisplayMode.Display ? "display" : "inline",
-                                Number = m.EquationNumber,
-                                Framed = m.FrameEnabled,
-                                Linear = m.LinearMode,
-                            });
-                            break;
+                        records.Add(new MathEquationRecord
+                        {
+                            ParagraphIndex = i,
+                            Offset = offset,
+                            Tree = MathSerializer.Write(w.Root ?? new WFMath.Model.MathRow()),
+                            Mode = "inline",
+                        });
                     }
                 }
             }
@@ -67,26 +51,10 @@ namespace WriterForge.Editor.Services
             foreach (var rec in valid)
             {
                 var p = paragraphs[rec.ParagraphIndex];
-                Inline container;
-                if (!string.IsNullOrEmpty(rec.Tree))
-                {
-                    WFMath.Model.MathNode root;
-                    try { root = MathSerializer.Parse(rec.Tree); }
-                    catch { root = new WFMath.Model.MathRow(); }
-                    container = new InlineUIContainer(new WFMathEditor { Root = root });
-                }
-                else
-                {
-                    var m = new MathEditorControl
-                    {
-                        Latex = rec.Latex,
-                        DisplayMode = rec.Mode == "display" ? MathDisplayMode.Display : MathDisplayMode.Inline,
-                        EquationNumber = rec.Number,
-                        FrameEnabled = rec.Framed,
-                        LinearMode = rec.Linear,
-                    };
-                    container = new InlineUIContainer(m);
-                }
+                WFMath.Model.MathNode root;
+                try { root = string.IsNullOrEmpty(rec.Tree) ? new WFMath.Model.MathRow() : MathSerializer.Parse(rec.Tree); }
+                catch { root = new WFMath.Model.MathRow(); }
+                var container = new InlineUIContainer(new WFMathEditor { Root = root });
 
                 Inline? before = null;
                 foreach (Inline inline in p.Inlines)

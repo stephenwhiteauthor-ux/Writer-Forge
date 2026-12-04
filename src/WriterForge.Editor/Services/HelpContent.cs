@@ -16,11 +16,11 @@ namespace WriterForge.Editor.Services
                 "WriterForge scans the document for missing alt text, heading-order gaps, and low-contrast issues.",
                 "Fix each finding listed, then re-run the check.",
             ]),
-            new("Autocorrect and math input", "Mathematics",
+            new("Math keyboard", "Mathematics",
             [
-                "In an equation, type linear input such as x^2 or a/b — it converts automatically.",
-                "Change input syntax under Mathematics → Input Syntax (UnicodeMath, AsciiMath, LaTeX, Visual).",
-                "Tune autocorrect and default syntax under Mathematics → Preferences.",
+                "Mathematics → Type Equation inserts an equation you edit in place — click it, then type or use the math keyboard pane.",
+                "The Structures tab builds fractions, scripts, radicals, matrices, and logic-gate symbols with clickable slots.",
+                "The Logic Gates → Diagram… button builds a full gate schematic from a Boolean expression.",
             ]),
             new("Charts and tables", "Insert",
             [
@@ -59,9 +59,9 @@ namespace WriterForge.Editor.Services
             ]),
             new("Equations and formulas", "Mathematics",
             [
-                "Mathematics → New Equation inserts an inline or display formula.",
-                "Use the fx bar to view and edit the LaTeX source of the active equation.",
-                "Groups 2–10 insert symbols, structures, templates, and conversions.",
+                "Mathematics → Type Equation inserts an inline equation you edit directly in the page.",
+                "Click inside the equation to place the caret; type letters, digits, and operators, or click the math keyboard pane.",
+                "Structures on the keyboard build multi-part formulas — click each highlighted slot and type to fill it.",
             ]),
             new("Find and replace", "Home",
             [

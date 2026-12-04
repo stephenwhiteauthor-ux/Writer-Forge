@@ -4,10 +4,10 @@ namespace WriterForge.Editor.Services
 {
     /// <summary>
     /// Builds WFMath layout-tree nodes for the math palette. The palette emits
-    /// (kind, payload) pairs — "cmd" names and legacy "tpl" LaTeX templates —
+    /// (kind, payload) pairs — "cmd" command names and "key" structure tokens —
     /// and this factory translates them into the new engine's node types.
     /// Returns null for entries with no equivalent yet (contextual matrix
-    /// ops, exotic templates); the palette button simply no-ops.
+    /// ops); the palette button simply no-ops.
     /// </summary>
     public static class WfMathPalette
     {
@@ -142,58 +142,58 @@ namespace WriterForge.Editor.Services
             return m;
         }
 
-        // ---------------- "tpl" legacy templates ----------------
-        // The palette still emits LaTeX template strings; each known payload
-        // gets a hand-built WFMath equivalent. Unknown payloads return null.
+        // ---------------- "key" composite structures ----------------
+        // Hand-built WFMath equivalents for palette entries that combine
+        // several node types. Unknown keys return null.
 
-        private static MathNode? Template(string payload) => payload switch
+        private static MathNode? Template(string key) => key switch
         {
-            @"\left(\frac{\placeholder{a}}{\placeholder{p}}\right)" =>
+            "legendre" =>
                 Delim("(", ")", Frac(ER("a"), ER("p"))),
 
-            @"a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2}}" =>
+            "continuedfrac" =>
                 R(Script(T("a"), null, U("0"), ScriptLayout.Sub), U(" + "),
                     Frac(U("1"), R(Script(T("a"), null, U("1"), ScriptLayout.Sub), U(" + "),
                         Frac(U("1"), ER("a₂"))))),
 
-            @"{}{}_\placeholder{a}^\placeholder{b}X" =>
+            "prescripts" =>
                 Script(ER("X"), ER("b"), ER("a")),
 
-            @"T_{\placeholder{\rho\sigma}}^{\placeholder{\mu\nu}}" =>
+            "tensor" =>
                 Script(T("T"), ER("μν"), ER("ρσ")),
 
-            @"\sqrt[3]{\placeholder{x}}" =>
+            "cbrtstruct" =>
                 new MathRadical { Radicand = ER("x"), Degree = U("3") },
 
-            @"\sqrt{\placeholder{x}+\sqrt{\placeholder{y}}}" =>
+            "nestedrad" =>
                 new MathRadical
                 {
                     Radicand = R(ER("x"), U(" + "), new MathRadical { Radicand = ER("y") }),
                 },
 
-            @"\braket{\placeholder{\psi}|\placeholder{\phi}}" =>
+            "braket" =>
                 Delim("⟨", "⟩", R(ER("ψ"), U("|"), ER("φ"))),
 
-            @"\left[\placeholder{a},\placeholder{b}\right)" =>
+            "halfopen" =>
                 Delim("[", ")", R(ER("a"), U(","), ER("b"))),
 
-            @"\left.\placeholder{F(x)}\right|_{\placeholder{a}}^{\placeholder{b}}" =>
+            "evalbar" =>
                 Script(
                     new MathDelimiter { Left = "", Right = "|", LeftVisible = false, Body = ER("F(x)"), },
                     ER("b"), ER("a")),
 
-            @"\widehat{\placeholder{ABC}}" => Acc("^", ER("ABC")),
-            @"\overrightarrow{\placeholder{AB}}" => Acc("→", ER("AB")),
-            @"\widetilde{\placeholder{ABC}}" => Acc("~", ER("ABC")),
-            @"\ddot{\placeholder{x}}" => Acc("¨", ER("x")),
+            "widehat" => Acc("^", ER("ABC")),
+            "widearrow" => Acc("→", ER("AB")),
+            "widetilde" => Acc("~", ER("ABC")),
+            "ddot" => Acc("¨", ER("x")),
 
-            @"\overbracket{\placeholder{AB}} + \underbracket{\placeholder{CD}}" =>
+            "overunderbracket" =>
                 R(new MathUnderOver { Base = ER("AB"), Over = U("⎡"), Under = U("⎣") },
                     U(" + "),
                     new MathUnderOver { Base = ER("CD"), Over = U("⎤"), Under = U("⎦") }),
 
-            @"\xcancel{\placeholder{x}}" => Acc("╳", ER("x")),
-            @"\not\in" => R(U("∉")),
+            "xcancel" => Acc("╳", ER("x")),
+            "notin" => R(U("∉")),
 
             _ => null,
         };

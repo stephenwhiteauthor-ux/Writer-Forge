@@ -14,7 +14,6 @@ using System.Windows.Threading;
 using WriterForge.Editor.Documents;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
-using NativeMath.Editor.Controls;
 using WFMath.Controls;
 using WFMath.Model;
 
@@ -174,6 +173,10 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Access to the underlying document for services (spell check, stats, export).</summary>
         public RichTextBox DocumentSurface => Document;
+
+        /// <summary>Return keyboard focus to the document so keystrokes tunnel
+        /// through PreviewKeyDown/PreviewTextInput to the active equation.</summary>
+        public void FocusDocument() => Document.Focus();
 
         // ---------- Active selection (draft vs page view) ----------
 
@@ -3698,79 +3701,17 @@ namespace WriterForge.Editor.Controls
         /// <summary>Flag the document as modified (metadata-only changes).</summary>
         public void MarkDirty() => SetDirty(true);
 
-        // ---------- Mathematics tab (NativeMath engine) ----------
+        // ---------- Mathematics tab (WFMath engine) ----------
 
-        /// <summary>The math editor at the caret's paragraph, if any.</summary>
-        public MathEditorControl? ActiveMathControl()
-        {
-            if (Document.CaretPosition.Paragraph is not Paragraph para) return null;
-            foreach (var inline in para.Inlines)
-                if (inline is InlineUIContainer c && c.Child is MathEditorControl m) return m;
-            return null;
-        }
-
-        /// <summary>Create a document equation control (preview rendering).</summary>
         /// <summary>Equation defaults applied to newly inserted math controls.</summary>
-        public static NativeMath.Editor.Controls.MathSyntaxMode DefaultMathSyntax { get; set; }
-            = NativeMath.Editor.Controls.MathSyntaxMode.UnicodeMath;
-        public static bool DefaultMathAutoConvert { get; set; } = true;
         public static double DefaultMathFontSize { get; set; } = 18;
         public static string DefaultMathFontFamily { get; set; } = "Cambria Math";
-        public static string DefaultMathNumberStyle { get; set; } = "(n)";
 
         /// <summary>Push persisted AppSettings math prefs into the static defaults.</summary>
         public static void ApplyMathPreferences(AppSettings s)
         {
-            DefaultMathSyntax = s.DefaultMathSyntax switch
-            {
-                "ascii" => NativeMath.Editor.Controls.MathSyntaxMode.AsciiMath,
-                "latex" => NativeMath.Editor.Controls.MathSyntaxMode.Latex,
-                "visual" => NativeMath.Editor.Controls.MathSyntaxMode.VisualOnly,
-                _ => NativeMath.Editor.Controls.MathSyntaxMode.UnicodeMath,
-            };
-            DefaultMathAutoConvert = s.MathAutoConvert;
             DefaultMathFontSize = s.MathFontSize > 0 ? s.MathFontSize : 18;
             DefaultMathFontFamily = string.IsNullOrWhiteSpace(s.MathFontFamily) ? "Cambria Math" : s.MathFontFamily;
-            DefaultMathNumberStyle = string.IsNullOrWhiteSpace(s.MathNumberStyle) ? "(n)" : s.MathNumberStyle;
-        }
-
-        private static MathEditorControl CreateMathControl(bool display, bool numbered, int nextNumber = 0)
-        {
-            var m = new MathEditorControl
-            {
-                DisplayMode = display ? NativeMath.Editor.Controls.MathDisplayMode.Display : NativeMath.Editor.Controls.MathDisplayMode.Inline,
-                MathFontSize = DefaultMathFontSize,
-                MathFontFamily = DefaultMathFontFamily,
-                SyntaxMode = DefaultMathSyntax,
-                AutoConvert = DefaultMathAutoConvert,
-                NumberStyle = DefaultMathNumberStyle,
-            };
-            if (numbered && display)
-            {
-                m.EquationNumber = nextNumber > 0 ? nextNumber : 1;
-                m.NextEquationNumberHint = m.EquationNumber + 1;
-            }
-            return m;
-        }
-
-        /// <summary>Insert a native math equation at the caret and open the editor window.</summary>
-        public MathEditorControl InsertMathEquation(bool display = false, bool numbered = false)
-        {
-            var m = CreateMathControl(display, numbered, NextMathEquationNumber());
-            InsertInlineAtCaret(new InlineUIContainer(m));
-            if (numbered && display) RenumberMathEquations();
-            NoteStructureChanged();
-            return OpenMathEditorFor(m, true);
-        }
-
-        /// <summary>Insert an equation from LaTeX directly (no editor window).</summary>
-        public MathEditorControl InsertMathLatex(string latex, bool display = false)
-        {
-            var m = CreateMathControl(display, false);
-            m.Latex = latex;
-            InsertInlineAtCaret(new InlineUIContainer(m));
-            NoteStructureChanged();
-            return m;
         }
 
         // ---------------- code blocks (Coding tab) ----------------
@@ -4157,148 +4098,6 @@ namespace WriterForge.Editor.Controls
             }
         }
 
-        /// <summary>The equation editor window's control, if the window is open.</summary>
-        public MathEditorControl? MathWindowEditor =>
-            _mathWindow is { IsLoaded: true } ? _mathWindow.Editor : null;
-
-        /// <summary>Open the equation editor window for an existing document equation.</summary>
-        public void EditMathEquation(MathEditorControl m) => OpenMathEditorFor(m, false);
-
-        private MathEditWindow? _mathWindow;
-        private MathEditorControl? _mathWindowTarget;
-        private bool _mathWindowTargetIsNew;
-        private MathEditorControl? _mathSkipTarget;
-
-        private MathEditorControl OpenMathEditorFor(MathEditorControl target, bool isNew)
-        {
-            // switching targets while the window is open: drop an untouched
-            // auto-created equation so empty placeholder boxes don't accumulate
-            if (_mathWindowTargetIsNew && _mathWindowTarget is not null
-                && !ReferenceEquals(_mathWindowTarget, target)
-                && IsEmptyEquation(_mathWindowTarget))
-            {
-                RemoveMathControl(_mathWindowTarget);
-                NoteStructureChanged();
-            }
-            _mathWindowTarget = target;
-            _mathWindowTargetIsNew = isNew;
-            var w = EnsureMathWindow();
-            w.LoadFrom(target);
-            return w.Editor;
-        }
-
-        private MathEditWindow EnsureMathWindow()
-        {
-            if (_mathWindow is not null) return _mathWindow;
-            var w = new MathEditWindow();
-            w.Closed += MathWindow_Closed;
-            var owner = Window.GetWindow(this);
-            if (owner is not null) w.Owner = owner;
-            _mathWindow = w;
-            w.Show();
-            return w;
-        }
-
-        private void MathWindow_Closed(object? sender, EventArgs e)
-        {
-            var w = (MathEditWindow)sender!;
-            var accepted = w.Accepted;
-            var src = w.Editor;
-            var target = _mathWindowTarget;
-            var wasNew = _mathWindowTargetIsNew;
-            _mathWindow = null;
-            _mathWindowTarget = null;
-            _mathWindowTargetIsNew = false;
-            if (target is null) return;
-            if (accepted)
-            {
-                target.Latex = src.ToLatex();
-                target.DisplayMode = src.DisplayMode;
-                target.EquationNumber = src.EquationNumber;
-                target.NextEquationNumberHint = src.NextEquationNumberHint;
-                target.FrameEnabled = src.FrameEnabled;
-                target.LinearMode = src.LinearMode;
-                NoteStructureChanged();
-            }
-            else if (wasNew && IsEmptyEquation(target))
-            {
-                RemoveMathControl(target);
-                NoteStructureChanged();
-            }
-            // the just-closed equation is no longer the implicit target —
-            // the next ribbon command starts a fresh formula unless the user
-            // clicks an equation first
-            _mathSkipTarget = target;
-            if (ReferenceEquals(_activeMath, target)) _activeMath = null;
-        }
-
-        private static bool IsEmptyEquation(MathEditorControl m)
-        {
-            var l = m.ToLatex().Trim();
-            return l.Length == 0 || l == @"\placeholder{}";
-        }
-
-        private void RemoveMathControl(MathEditorControl m)
-        {
-            foreach (var p in BlockTree.AllParagraphs(Document.Document))
-                for (var i = p.Inlines.Count - 1; i >= 0; i--)
-                    if (p.Inlines.ElementAt(i) is InlineUIContainer c && c.Child == m)
-                    {
-                        ((System.Collections.IList)p.Inlines).Remove(c);
-                        return;
-                    }
-        }
-
-        /// <summary>Next available equation number across the document.</summary>
-        public int NextMathEquationNumber()
-        {
-            var max = 0;
-            foreach (var m in AllMathControls())
-                if (m.DisplayMode == NativeMath.Editor.Controls.MathDisplayMode.Display && m.EquationNumber > max)
-                    max = m.EquationNumber;
-            return max + 1;
-        }
-
-        /// <summary>Renumber all numbered display equations sequentially.
-        /// Equations after each Heading 1 get a chapter number and a per-chapter
-        /// index for (1.1)/(A.1)-style formats; EquationNumber stays a global sequence.</summary>
-        public void RenumberMathEquations()
-        {
-            var chapter = 0;
-            var global = 0;
-            var inChapter = new Dictionary<int, int>();
-            foreach (var p in BlockTree.AllParagraphs(Document.Document))
-            {
-                if (StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p)) == 1)
-                {
-                    chapter++;
-                    inChapter[chapter] = 0;
-                }
-                foreach (var inline in p.Inlines)
-                {
-                    if (inline is InlineUIContainer c && c.Child is MathEditorControl m
-                        && m.DisplayMode == NativeMath.Editor.Controls.MathDisplayMode.Display && m.EquationNumber > 0)
-                    {
-                        global++;
-                        var eq = (inChapter.TryGetValue(chapter, out var v) ? v : 0) + 1;
-                        inChapter[chapter] = eq;
-                        m.EquationNumber = global;
-                        m.ChapterNumber = chapter;
-                        m.EquationInChapter = eq;
-                    }
-                }
-            }
-        }
-
-        /// <summary>Every math editor in the document, in order.</summary>
-        public IEnumerable<MathEditorControl> AllMathControls()
-        {
-            foreach (var p in BlockTree.AllParagraphs(Document.Document))
-                foreach (var inline in p.Inlines)
-                    if (inline is InlineUIContainer c && c.Child is MathEditorControl m)
-                        yield return m;
-        }
-
         /// <summary>Insert a bordered table from row data (truth tables etc.).</summary>
         public void InsertTableData(IReadOnlyList<IReadOnlyList<string>> rows)
         {
@@ -4336,26 +4135,9 @@ namespace WriterForge.Editor.Controls
         }
 
         // ---------- active-equation keyboard routing ----------
-        // A MathEditorControl inside an InlineUIContainer can't reliably take
+        // A WFMathEditor inside an InlineUIContainer can't reliably take
         // keyboard focus inside a RichTextBox, so the editor intercepts input
-        // and forwards it to whichever equation the user last clicked.
-
-        private MathEditorControl? _activeMath;
-
-        /// <summary>The inline equation the user last clicked, if any.</summary>
-        public MathEditorControl? ActiveMath => _activeMath;
-
-        /// <summary>Raised when the active inline equation changes (null when focus leaves math).</summary>
-        public event EventHandler<MathEditorControl?>? ActiveMathChanged;
-
-        private void SetActiveMath(MathEditorControl? m)
-        {
-            if (ReferenceEquals(_activeMath, m)) return;
-            if (_activeMath is not null) _activeMath.ExitEquationRequested -= OnMathExitRequested;
-            _activeMath = m;
-            if (m is not null) m.ExitEquationRequested += OnMathExitRequested;
-            ActiveMathChanged?.Invoke(this, m);
-        }
+        // and forwards it to whichever equation the user last activated.
 
         // ---------- active-WFMath-equation keyboard routing ----------
         // WFMathEditor equations edit in paper space: the document forwards
@@ -4427,6 +4209,7 @@ namespace WriterForge.Editor.Controls
             {
                 Root = new MathRow(),
                 FontSize = DefaultMathFontSize,
+                FontFamily = DefaultMathFontFamily,
                 IsActive = true,
             };
             InsertInlineAtCaret(new InlineUIContainer(w));
@@ -4456,54 +4239,14 @@ namespace WriterForge.Editor.Controls
         private void EditorControl_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             var wm = WfMathControlAt(e.OriginalSource);
-            if (wm is not null)
+            if (wm is null)
             {
-                SetActiveMath(null);
-                SetActiveWfMath(wm);
-                wm.Activate();
-                return;
-            }
-            var m = MathControlAt(e.OriginalSource);
-            if (m is null)
-            {
-                SetActiveMath(null);
                 SetActiveWfMath(null);
                 return;
             }
-            SetActiveWfMath(null);
-            if (ReferenceEquals(m, _mathSkipTarget)) _mathSkipTarget = null;
-            if (e.ClickCount == 2)
-            {
-                EditMathEquation(m);
-                return;
-            }
-            SetActiveMath(m);
-            m.Activate();
+            SetActiveWfMath(wm);
+            wm.Activate();
         }
-
-        private void OnMathExitRequested(object? sender, EventArgs e)
-        {
-            if (sender is MathEditorControl m)
-            {
-                m.ExitEquationRequested -= OnMathExitRequested;
-                if (_activeMath == m) SetActiveMath(null);
-            }
-        }
-
-        private static MathEditorControl? MathControlAt(object? source)
-        {
-            for (var d = source as DependencyObject; d is not null;)
-            {
-                if (d is MathEditorControl m) return m;
-                // VisualTreeHelper throws on non-visuals (Paragraph, Run, etc.)
-                var next = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
-                next ??= LogicalTreeHelper.GetParent(d);
-                d = next;
-            }
-            return null;
-        }
-
-        private DateTime _lastMathKeyForward = DateTime.MinValue;
 
         private void EditorControl_PreviewTextInput(object sender, TextCompositionEventArgs e)
         {
@@ -4512,15 +4255,7 @@ namespace WriterForge.Editor.Controls
                 if ((DateTime.UtcNow - _lastWfMathKeyForward).TotalMilliseconds < 150) return;
                 wf.InputText(e.Text);
                 e.Handled = true;
-                return;
             }
-            if (_activeMath is not { IsReadOnly: false }) return;
-            // control has real focus (editor window) → it handles its own input
-            if (_activeMath.IsKeyboardFocused) return;
-            // skip if the same keystroke was already forwarded via PreviewKeyDown
-            if ((DateTime.UtcNow - _lastMathKeyForward).TotalMilliseconds < 150) return;
-            foreach (var ch in e.Text) _activeMath.InputChar(ch);
-            e.Handled = true;
         }
 
         /// <summary>
@@ -4622,21 +4357,7 @@ namespace WriterForge.Editor.Controls
                     return;
                 }
                 if (wf.HandleKey(e.Key)) { e.Handled = true; return; }
-                return;
             }
-            if (_activeMath is null) return;
-            if (_activeMath.IsKeyboardFocused) return;
-            // printable keys → feed the equation's linear parser directly;
-            // PreviewTextInput is unreliable inside RichTextBox text services
-            var ch = KeyToMathChar(e.Key, e.KeyboardDevice.Modifiers);
-            if (ch is { } c)
-            {
-                _activeMath.InputChar(c);
-                _lastMathKeyForward = DateTime.UtcNow;
-                e.Handled = true;
-                return;
-            }
-            if (_activeMath.HandleKey(e.Key)) e.Handled = true;
         }
 
         /// <summary>Map a Key to the character it produces (US-layout best effort).</summary>
@@ -4667,29 +4388,6 @@ namespace WriterForge.Editor.Controls
                 Key.OemClear => shift ? '}' : ']',
                 _ => null,
             };
-        }
-
-        /// <summary>
-        /// Math editor for ribbon commands: the open editor window's control if any;
-        /// otherwise the equation at the caret (or a new one) loaded into the window.
-        /// </summary>
-        public MathEditorControl MathTarget()
-        {
-            if (MathWindowEditor is { } we) return we;
-            var existing = _activeMath;
-            if (existing is null)
-            {
-                var near = ActiveMathControl();
-                // skip the equation we just finished editing — the caret usually
-                // sits right next to it, but the user expects a fresh formula
-                if (near is not null && !ReferenceEquals(near, _mathSkipTarget))
-                    existing = near;
-            }
-            if (existing is not null) return OpenMathEditorFor(existing, false);
-            var m = CreateMathControl(false, false);
-            InsertInlineAtCaret(new InlineUIContainer(m));
-            NoteStructureChanged();
-            return OpenMathEditorFor(m, true);
         }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)

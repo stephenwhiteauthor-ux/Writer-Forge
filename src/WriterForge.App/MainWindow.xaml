@@ -87,7 +87,6 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -1646,11 +1645,9 @@
 
             <!-- ================= MATHEMATICS ================= -->
             <!-- ================= MATHEMATICS TAB =================
-                 Single entry point: "Type Equation" opens the equation editor
-                 workspace (palette + click editing + LaTeX source/diagnostics).
-                 All other ribbon buttons removed pending the standalone math
-                 engine (NativeMath.Editor NuGet): structural validator +
-                 operation checker + calculator. Buttons return once that ships. -->
+                 Single entry point: "Type Equation" opens in-place editing on
+                 the WFMath engine — paper-space caret, clickable keyboard
+                 palette, live validator and calculator. -->
             <RibbonTab Header="Mathematics">
                 <RibbonGroup Header="Equation">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>
@@ -1927,19 +1924,7 @@
             </RibbonTab>
         </Ribbon>
 
-        <!-- Excel-style synchronized formula bar (Ctrl+\) -->
-        <Border x:Name="FormulaBarPanel" Grid.Row="1" Visibility="Collapsed"
-                Background="#FFF3F3F3" BorderBrush="#FFD0D0D0" BorderThickness="0,0,0,1" Padding="10,4">
-            <DockPanel>
-                <TextBlock Text="fx" FontStyle="Italic" FontSize="15" VerticalAlignment="Center"
-                           Margin="0,0,10,0" Foreground="#FF555555"/>
-                <TextBox x:Name="FormulaBarBox" VerticalContentAlignment="Center"
-                         FontFamily="Consolas" FontSize="13" MinHeight="24"
-                         TextChanged="FormulaBarBox_TextChanged"/>
-            </DockPanel>
-        </Border>
-
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="Auto"/>
@@ -1978,7 +1963,7 @@
         </Grid>
 
         <!-- Word-style backstage: covers ribbon + editor when File tab is chosen -->
-        <Border x:Name="BackstagePanel" Grid.Row="0" Grid.RowSpan="3"
+        <Border x:Name="BackstagePanel" Grid.Row="0" Grid.RowSpan="2"
                 Visibility="Collapsed" Background="#FFF3F3F3">
             <Grid>
                 <Grid.ColumnDefinitions>

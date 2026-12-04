@@ -156,7 +156,7 @@ namespace WriterForge.Editor.Documents
         public bool UpdateStylesOnOpen { get; set; }
 
         // ---------- Mathematics tab ----------
-        /// <summary>NativeMath equations anchored in the document (LaTeX source).</summary>
+        /// <summary>Math equations anchored in the document (WFMath tree).</summary>
         public List<MathEquationRecord>? MathEquations { get; set; }
 
         // ---------- Coding tab ----------
@@ -279,23 +279,15 @@ namespace WriterForge.Editor.Documents
         public bool GuideWarn { get; set; }
     }
 
-    /// <summary>A NativeMath equation anchored to a paragraph + offset.</summary>
+    /// <summary>A math equation anchored to a paragraph + offset.</summary>
     public sealed class MathEquationRecord
     {
         public int ParagraphIndex { get; set; }
         public int Offset { get; set; }
-        /// <summary>LaTeX source of the formula (legacy engine equations).</summary>
-        public string Latex { get; set; } = "";
-        /// <summary>WFMath layout-tree serialization (new engine equations).</summary>
+        /// <summary>WFMath layout-tree serialization (our format — no LaTeX).</summary>
         public string Tree { get; set; } = "";
         /// <summary>display | inline.</summary>
         public string Mode { get; set; } = "inline";
-        /// <summary>Equation number for numbered display equations (0 = unnumbered).</summary>
-        public int Number { get; set; }
-        /// <summary>Draw border/shading frame around the formula.</summary>
-        public bool Framed { get; set; }
-        /// <summary>Render as flat linear text.</summary>
-        public bool Linear { get; set; }
     }
 
     /// <summary>A content control (form field) anchored to a paragraph + offset.</summary>

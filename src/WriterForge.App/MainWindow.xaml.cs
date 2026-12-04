@@ -14,8 +14,7 @@ using Microsoft.Win32;
 using WriterForge.Editor.Controls;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
-using NativeMath.Editor.Controls;
-using NativeMath.Editor.Model;
+using WFMath.Controls;
 
 namespace WriterForge.App;
 
@@ -59,7 +58,6 @@ public partial class MainWindow : RibbonWindow
             ExpandedGalleryHost.SetActiveKeys(Editor.GetActiveStyleKeys());
         };
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
-        Editor.ActiveMathChanged += OnFormulaBarActiveMathChanged;
         MathPalette.Configure(WfInsertSymbol, WfInsertStructure);
         Editor.ActiveWfMathChanged += (_, m) =>
         {
@@ -1548,61 +1546,7 @@ public partial class MainWindow : RibbonWindow
             SetFocusMode(false);
             e.Handled = true;
         }
-        else if (e.Key == Key.Oem5 && Keyboard.Modifiers == ModifierKeys.Control)
-        {
-            ToggleFormulaBar();
-            e.Handled = true;
-        }
-    }
-
-    // ---------- synchronized formula bar (Ctrl+\) ----------
-
-    private bool _formulaBarSync;
-    private MathEditorControl? _formulaBarSubscribed;
-
-    private void FormulaBarToggle_Click(object sender, RoutedEventArgs e) => ToggleFormulaBar();
-
-    private void ToggleFormulaBar()
-    {
-        var show = FormulaBarPanel.Visibility != Visibility.Visible;
-        FormulaBarPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        if (show) SyncFormulaBar();
-    }
-
-    private void SyncFormulaBar()
-    {
-        var m = Editor.ActiveMath;
-        _formulaBarSync = true;
-        try { FormulaBarBox.Text = m?.ToLatex() ?? ""; }
-        finally { _formulaBarSync = false; }
-    }
-
-    private void OnFormulaBarActiveMathChanged(object? sender, MathEditorControl? m)
-    {
-        if (_formulaBarSubscribed is not null)
-            _formulaBarSubscribed.FormulaChanged -= FormulaBarMath_FormulaChanged;
-        _formulaBarSubscribed = m;
-        if (m is not null)
-            m.FormulaChanged += FormulaBarMath_FormulaChanged;
-        if (FormulaBarPanel.Visibility == Visibility.Visible) SyncFormulaBar();
-    }
-
-    private void FormulaBarMath_FormulaChanged(object? sender, EventArgs e)
-    {
-        // edits made inside the equation itself refresh the bar; skip while
-        // the user is typing in the bar so the caret isn't yanked
-        if (FormulaBarPanel.Visibility == Visibility.Visible && !FormulaBarBox.IsKeyboardFocused)
-            SyncFormulaBar();
-    }
-
-    private void FormulaBarBox_TextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (_formulaBarSync) return;
-        var m = Editor.ActiveMath;
-        if (m is null || m.IsReadOnly) return;
-        _formulaBarSync = true;
-        try { m.Latex = FormulaBarBox.Text; }
-        finally { _formulaBarSync = false; }
+        // Ctrl+\ (formula-bar toggle) was retired with the old math engine.
     }
 
     private void Window_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -2052,140 +1996,10 @@ public partial class MainWindow : RibbonWindow
         new AddinsWindow(Editor) { Owner = this }.ShowDialog();
     }
 
-    // ---------- Mathematics tab (NativeMath engine) ----------
+    // ---------- Mathematics tab ----------
 
-    private void MathNewInline_Click(object sender, RoutedEventArgs e)
-    {
-        Editor.InsertMathEquation(false);
-    }
-
-    private void MathNewDisplay_Click(object sender, RoutedEventArgs e)
-    {
-        Editor.InsertMathEquation(true);
-    }
-
-    private void MathSyntax_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string tag }) return;
-        var mode = tag switch
-        {
-            "latex" => MathSyntaxMode.Latex,
-            "ascii" => MathSyntaxMode.AsciiMath,
-            "visual" => MathSyntaxMode.VisualOnly,
-            _ => MathSyntaxMode.UnicodeMath,
-        };
-        Editor.MathTarget().SyntaxMode = mode;
-    }
-
-    private void MathSym_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string sym }) return;
-        Editor.MathTarget().InsertSymbolText(sym);
-    }
-
-    private void MathCmd_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string name }) return;
-        if (!Enum.TryParse<MathCommand>(name, out var cmd)) return;
-        Editor.MathTarget().ExecuteCommand(cmd);
-    }
-
-    private void MathFunction_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string name }) return;
-        Editor.MathTarget().ExecuteCommand(MathCommand.Function, name);
-    }
-
-    private void MathTemplate_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string latex }) return;
-        Editor.MathTarget().InsertLatexTemplate(latex);
-    }
-
-    private void MathVariant_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string tag }) return;
-        var variant = tag switch
-        {
-            "upright" => MathVariant.Upright,
-            "bold" => MathVariant.Bold,
-            "blackboard" => MathVariant.Blackboard,
-            "caligraphic" => MathVariant.Caligraphic,
-            "fraktur" => MathVariant.Fraktur,
-            "sans" => MathVariant.Sans,
-            "mono" => MathVariant.Mono,
-            "italic" => MathVariant.Normal,
-            _ => MathVariant.Normal,
-        };
-        Editor.MathTarget().SetVariantAll(variant);
-    }
-
-    private MathEditorControl MathActive()
-    {
-        var m = Editor.MathWindowEditor ?? Editor.ActiveMathControl() ?? Editor.MathTarget();
-        m.Focus();
-        return m;
-    }
-
-    private void MathCopyLatex_Click(object sender, RoutedEventArgs e)
-    {
-        Clipboard.SetText(MathActive().ToLatex());
-    }
-
-    private void MathCopyMathML_Click(object sender, RoutedEventArgs e)
-    {
-        Clipboard.SetText(MathActive().ToMathML());
-    }
-
-    private void MathCopyPlain_Click(object sender, RoutedEventArgs e)
-    {
-        Clipboard.SetText(MathActive().Root.ToPlainText());
-    }
-
-    private void MathCopyPng_Click(object sender, RoutedEventArgs e)
-    {
-        var dpi = int.TryParse((sender as MenuItem)?.Tag as string, out var d) ? d : 300;
-        var bytes = MathActive().RenderToPng(dpi);
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.StreamSource = new MemoryStream(bytes);
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.EndInit();
-        Clipboard.SetImage(bmp);
-    }
-
-    private void MathPasteLatex_Click(object sender, RoutedEventArgs e)
-    {
-        var text = Clipboard.GetText();
-        if (string.IsNullOrWhiteSpace(text)) return;
-        if (text.Contains("<m:oMath", StringComparison.OrdinalIgnoreCase))
-        {
-            MessageBox.Show("Word OMML equations can't be imported yet. " +
-                "Copy the equation as LaTeX or MathML instead, or use Paste Formula to type it.",
-                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        var m = Editor.MathTarget();
-        if (text.Contains("<math", StringComparison.OrdinalIgnoreCase))
-            m.LoadMathML(text);
-        else
-            m.Latex = text.Trim();
-        m.Focus();
-    }
-
-    private void MathPrefs_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.MathPreferencesWindow(_settings) { Owner = this };
-        if (win.ShowDialog() == true)
-        {
-            _settings.DefaultMathSyntax = win.ResultSyntax;
-            _settings.MathAutoConvert = win.ResultAutoConvert;
-            _settings.MathFontFamily = win.ResultFontFamily;
-            _settings.MathFontSize = win.ResultFontSize;
-            _settings.Save();
-            EditorControl.ApplyMathPreferences(_settings);
-        }
-    }
+    // Old-engine math handlers (LaTeX/atom model) were removed with the
+    // NativeMath engine; equations now live on WFMathEditor.
 
     // ---------- research / effects / TOA / hyphenation ----------
 
@@ -2231,17 +2045,6 @@ public partial class MainWindow : RibbonWindow
             MessageBox.Show("Could not open the browser: " + ex.Message, "WriterForge",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
-    }
-
-    private void InkToMath_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.InkMathWindow(
-            (latex, display) => { Editor.InsertMathLatex(latex, display); return true; })
-        {
-            Owner = this,
-        };
-        win.ShowDialog();
-        Editor.Focus();
     }
 
     private void Thesaurus_Click(object sender, RoutedEventArgs e)
@@ -2526,123 +2329,9 @@ public partial class MainWindow : RibbonWindow
         WindowState = WindowState.Normal;
     }
 
-    private void MathNumberToggle_Click(object sender, RoutedEventArgs e)
-    {
-        var m = Editor.MathTarget();
-        m.NextEquationNumberHint = Editor.NextMathEquationNumber();
-        m.ExecuteCommand(MathCommand.NumberToggle);
-        Editor.RenumberMathEquations();
-    }
-
-    /// <summary>Numbered display equations the numbering commands apply to:
-    /// the active equation when it is one, otherwise every numbered display equation.</summary>
-    private IEnumerable<MathEditorControl> MathNumberTargets()
-    {
-        var active = Editor.ActiveMath;
-        if (active is { DisplayMode: MathDisplayMode.Display, EquationNumber: > 0 })
-        {
-            yield return active;
-            yield break;
-        }
-        foreach (var m in Editor.AllMathControls())
-            if (m.DisplayMode == MathDisplayMode.Display && m.EquationNumber > 0)
-                yield return m;
-    }
-
-    private void MathNumberStyle_Click(object sender, RoutedEventArgs e)
-    {
-        var style = (sender as MenuItem)?.Tag as string ?? "(n)";
-        var any = false;
-        foreach (var m in MathNumberTargets()) { m.NumberStyle = style; any = true; }
-        if (any) Editor.NoteMathStructureChanged();
-        _settings.MathNumberStyle = style;
-        _settings.Save();
-        EditorControl.ApplyMathPreferences(_settings);
-    }
-
-    private void MathSubEquation_Click(object sender, RoutedEventArgs e)
-    {
-        var idx = int.TryParse((sender as MenuItem)?.Tag as string, out var i) ? i : 0;
-        foreach (var m in MathNumberTargets()) m.SubEquationIndex = idx;
-        Editor.NoteMathStructureChanged();
-    }
-
-    private void MathCustomLabel_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new TextInputWindow("Custom equation label",
-            "Enter a label such as (*) or (H1). Leave empty to clear.",
-            MathNumberTargets().FirstOrDefault()?.CustomNumberLabel ?? "") { Owner = this };
-        if (dlg.ShowDialog() != true) return;
-        var label = dlg.Value;
-        foreach (var m in MathNumberTargets()) m.CustomNumberLabel = label;
-        Editor.NoteMathStructureChanged();
-    }
-
-    private void MathClearCustomLabel_Click(object sender, RoutedEventArgs e)
-    {
-        foreach (var m in MathNumberTargets()) m.CustomNumberLabel = "";
-        Editor.NoteMathStructureChanged();
-    }
-
-    private void MathColor_Click(object sender, RoutedEventArgs e)
-    {
-        var tag = (sender as MenuItem)?.Tag as string;
-        var m = Editor.MathTarget();
-        m.TintColor = tag == "reset" ? "" : (tag ?? "");
-        m.Focus();
-    }
-
-    private void MathCrossRef_Click(object sender, RoutedEventArgs e)
-    {
-        var items = Editor.AllMathControls()
-            .Where(m => m.DisplayMode == MathDisplayMode.Display && m.EquationNumber > 0)
-            .Select(m => $"Equation ({m.EquationNumber})")
-            .ToList();
-        if (items.Count == 0)
-        {
-            MessageBox.Show("No numbered display equations. Use Numbering > Toggle number on a display equation first.",
-                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-        var dlg = new CrossReferenceWindow(items) { Owner = this };
-        if (dlg.ShowDialog() == true && dlg.Selected is { } text)
-        {
-            // insert the parenthesised number, e.g. "Equation (3)" → "(3)"
-            var num = text.Substring(text.LastIndexOf('(') + 1).TrimEnd(')');
-            Editor.InsertTextAtCaret($"({num})");
-        }
-    }
-
-    private void MathRenumber_Click(object sender, RoutedEventArgs e)
-    {
-        Editor.RenumberMathEquations();
-    }
-
     private void TruthTable_Click(object sender, RoutedEventArgs e)
     {
         new TruthTableWindow(Editor) { Owner = this }.ShowDialog();
-    }
-
-    private void NumberLineDialog_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.NumberLineWindow { Owner = this };
-        if (win.ShowDialog() == true && !string.IsNullOrEmpty(win.ResultLatex))
-        {
-            var m = Editor.MathTarget();
-            m.Latex = win.ResultLatex;
-            m.Focus();
-        }
-    }
-
-    private void KMapDialog_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.KMapWindow { Owner = this };
-        if (win.ShowDialog() == true && !string.IsNullOrEmpty(win.ResultLatex))
-        {
-            var m = Editor.MathTarget();
-            m.Latex = win.ResultLatex;
-            m.Focus();
-        }
     }
 
     // ---------- spec ribbon additions ----------
@@ -2665,6 +2354,7 @@ public partial class MainWindow : RibbonWindow
             ? WFMath.Model.MathTextKind.Italic
             : WFMath.Model.MathTextKind.Upright;
         Editor.WfMathTarget().InsertSymbolText(glyph, kind);
+        Editor.FocusDocument();
     }
 
     /// <summary>Palette structure → WFMath node inserted at the caret.</summary>
@@ -2673,28 +2363,12 @@ public partial class MainWindow : RibbonWindow
         if (kind == "dialog")
         {
             if (payload == "logicdiagram") LogicGateDialog_Click(this, new RoutedEventArgs());
+            Editor.FocusDocument();
             return;
         }
         var node = WriterForge.Editor.Services.WfMathPalette.Build(kind, payload);
         if (node is not null) Editor.WfMathTarget().InsertNode(node);
-    }
-
-    private void MathMatrixGrid_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.MathMatrixWindow(
-            (r, c, lf, rf, kind) => MathActive().InsertMatrixGrid(r, c, lf, rf, kind))
-        { Owner = this };
-        win.ShowDialog();
-    }
-
-    private void MathPasteFormula_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.MathPasteWindow { Owner = this };
-        if (win.ShowDialog() != true || win.ResultLatex is null) return;
-        var m = Editor.MathTarget();
-        m.Latex = win.ResultLatex;
-        if (win.DisplayMode) m.ExecuteCommand(MathCommand.DisplayToggle);
-        m.Focus();
+        Editor.FocusDocument();
     }
 
     private void LogicGateDialog_Click(object sender, RoutedEventArgs e)
@@ -2710,9 +2384,8 @@ public partial class MainWindow : RibbonWindow
 
     private void MathNewTemplate_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem { Tag: string latex }) return;
-        Editor.InsertMathEquation(true);
-        Editor.MathTarget().InsertLatexTemplate(latex);
+        if (sender is not MenuItem) return;
+        Editor.InsertWfMathEquation();
     }
 
     // ---------------- Coding tab ----------------

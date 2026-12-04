@@ -228,8 +228,8 @@ namespace WriterForge.Editor.Controls
             }),
         };
 
-        /// <summary>kind "cmd" = MathCommand name; kind "tpl" = LaTeX template
-        /// with \placeholder{} slots the user clicks and types into.</summary>
+        /// <summary>kind "cmd" = palette command name; kind "key" = a
+        /// structure token resolved by WfMathPalette.Build.</summary>
         private static readonly (string Section, (string Label, string Tip, string Kind, string Payload)[] Items)[] StructureCategories =
         {
             ("Fractions", new (string, string, string, string)[]
@@ -238,8 +238,8 @@ namespace WriterForge.Editor.Controls
                 ("a∕b skewed", "Skewed fraction", "cmd", "FractionSkewed"),
                 ("a/b linear", "Linear fraction", "cmd", "FractionLinear"),
                 ("C(n,k)", "Binomial coefficient", "cmd", "Binomial"),
-                ("Legendre (a/p)", "Legendre symbol", "tpl", @"\left(\frac{\placeholder{a}}{\placeholder{p}}\right)"),
-                ("Continued fraction", "Continued fraction", "tpl", @"a_0 + \cfrac{1}{a_1 + \cfrac{1}{a_2}}"),
+                ("Legendre (a/p)", "Legendre symbol", "key", "legendre"),
+                ("Continued fraction", "Continued fraction", "key", "continuedfrac"),
             }),
             ("Scripts", new (string, string, string, string)[]
             {
@@ -247,15 +247,15 @@ namespace WriterForge.Editor.Controls
                 ("x_y", "Subscript", "cmd", "Subscript"),
                 ("x_y^z", "Sub + superscript", "cmd", "SubSuperscript"),
                 ("∑ limits", "Under/over scripts", "cmd", "UnderOverScript"),
-                ("Pre-scripts", "Pre-sub/superscript", "tpl", @"{}{}_\placeholder{a}^\placeholder{b}X"),
-                ("Tensor T", "Tensor indices", "tpl", @"T_{\placeholder{\rho\sigma}}^{\placeholder{\mu\nu}}"),
+                ("Pre-scripts", "Pre-sub/superscript", "key", "prescripts"),
+                ("Tensor T", "Tensor indices", "key", "tensor"),
             }),
             ("Radicals", new (string, string, string, string)[]
             {
                 ("√x", "Square root", "cmd", "Radical"),
                 ("√[n]x", "nth root", "cmd", "RadicalDegree"),
-                ("∛x", "Cube root", "tpl", @"\sqrt[3]{\placeholder{x}}"),
-                ("Nested √", "Nested radical", "tpl", @"\sqrt{\placeholder{x}+\sqrt{\placeholder{y}}}"),
+                ("∛x", "Cube root", "key", "cbrtstruct"),
+                ("Nested √", "Nested radical", "key", "nestedrad"),
             }),
             ("Delimiters", new (string, string, string, string)[]
             {
@@ -267,9 +267,9 @@ namespace WriterForge.Editor.Controls
                 ("⌊x⌋", "Floor", "cmd", "DelimiterFloor"),
                 ("⌈x⌉", "Ceiling", "cmd", "DelimiterCeil"),
                 ("⟨x⟩", "Angle brackets", "cmd", "DelimiterAngle"),
-                ("⟨ψ|φ⟩", "Bra-ket", "tpl", @"\braket{\placeholder{\psi}|\placeholder{\phi}}"),
-                ("[a,b)", "Half-open interval", "tpl", @"\left[\placeholder{a},\placeholder{b}\right)"),
-                ("|ₐᵇ", "Evaluation bar", "tpl", @"\left.\placeholder{F(x)}\right|_{\placeholder{a}}^{\placeholder{b}}"),
+                ("⟨ψ|φ⟩", "Bra-ket", "key", "braket"),
+                ("[a,b)", "Half-open interval", "key", "halfopen"),
+                ("|ₐᵇ", "Evaluation bar", "key", "evalbar"),
             }),
             ("Accents", new (string, string, string, string)[]
             {
@@ -283,14 +283,14 @@ namespace WriterForge.Editor.Controls
                 ("overbrace", "Overbrace", "cmd", "BraceOver"),
                 ("x̸", "Cancel", "cmd", "Cancel"),
                 ("back-cancel", "Back-cancel", "cmd", "BCancel"),
-                ("wide hat", "Wide hat", "tpl", @"\widehat{\placeholder{ABC}}"),
-                ("wide arrow", "Wide arrow", "tpl", @"\overrightarrow{\placeholder{AB}}"),
-                ("wide tilde", "Wide tilde", "tpl", @"\widetilde{\placeholder{ABC}}"),
-                ("ẍ", "Double dot", "tpl", @"\ddot{\placeholder{x}}"),
-                ("brackets", "Over/under bracket", "tpl", @"\overbracket{\placeholder{AB}} + \underbracket{\placeholder{CD}}"),
-                ("xcancel", "Cross cancel", "tpl", @"\xcancel{\placeholder{x}}"),
-                ("cancelto", "Cancel to", "tpl", @"\cancelto{\placeholder{0}}{\placeholder{x}}"),
-                ("∉", "Not element of", "tpl", @"\not\in"),
+                ("wide hat", "Wide hat", "key", "widehat"),
+                ("wide arrow", "Wide arrow", "key", "widearrow"),
+                ("wide tilde", "Wide tilde", "key", "widetilde"),
+                ("ẍ", "Double dot", "key", "ddot"),
+                ("brackets", "Over/under bracket", "key", "overunderbracket"),
+                ("xcancel", "Cross cancel", "key", "xcancel"),
+                ("cancelto", "Cancel to", "key", "cancelto"),
+                ("∉", "Not element of", "key", "notin"),
             }),
             ("Arrays & Matrices", new (string, string, string, string)[]
             {

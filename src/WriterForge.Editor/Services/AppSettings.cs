@@ -30,18 +30,12 @@ namespace WriterForge.Editor.Services
         /// <summary>Macro Security: allow running/recording macros (Developer tab).</summary>
         public bool MacrosEnabled { get; set; } = true;
 
-        /// <summary>Saved equation gallery (LaTeX snippets), app-wide.</summary>
+        /// <summary>Saved equation gallery (WFMath tree strings), app-wide.</summary>
         public List<string> SavedEquations { get; set; } = new();
 
-        // Equation preferences (Mathematics > Preferences).
-        /// <summary>unicode | ascii | latex | visual</summary>
-        public string DefaultMathSyntax { get; set; } = "unicode";
-        public bool MathAutoConvert { get; set; } = true;
+        // Equation preferences.
         public double MathFontSize { get; set; } = 18;
         public string MathFontFamily { get; set; } = "Cambria Math";
-
-        /// <summary>Default equation number format: "(n)", "[n]", "(n.n)", "(A.n)".</summary>
-        public string MathNumberStyle { get; set; } = "(n)";
 
         /// <summary>Insert soft hyphens at Liang-algorithm break points throughout the document.</summary>
         public bool AutoHyphenation { get; set; }
