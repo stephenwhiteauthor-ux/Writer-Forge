@@ -14,8 +14,6 @@ using System.Windows.Threading;
 using WriterForge.Editor.Documents;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
-using WFMath.Controls;
-using WFMath.Model;
 
 namespace WriterForge.Editor.Controls
 {
@@ -104,8 +102,6 @@ namespace WriterForge.Editor.Controls
             Document.TextChanged += Document_TextChanged;
             Document.SelectionChanged += Document_SelectionChanged;
             Document.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
-            PreviewMouseLeftButtonDown += EditorControl_PreviewMouseLeftButtonDown;
-            PreviewTextInput += EditorControl_PreviewTextInput;
             PreviewKeyDown += EditorControl_PreviewKeyDown;
             // Attach at control level (not just Document) so Copy/Cut executed
             // inside page-view slices also reach the Office Clipboard recorder.
@@ -174,8 +170,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Access to the underlying document for services (spell check, stats, export).</summary>
         public RichTextBox DocumentSurface => Document;
 
-        /// <summary>Return keyboard focus to the document so keystrokes tunnel
-        /// through PreviewKeyDown/PreviewTextInput to the active equation.</summary>
+        /// <summary>Return keyboard focus to the document.</summary>
         public void FocusDocument() => Document.Focus();
 
         // ---------- Active selection (draft vs page view) ----------
@@ -3701,19 +3696,6 @@ namespace WriterForge.Editor.Controls
         /// <summary>Flag the document as modified (metadata-only changes).</summary>
         public void MarkDirty() => SetDirty(true);
 
-        // ---------- Mathematics tab (WFMath engine) ----------
-
-        /// <summary>Equation defaults applied to newly inserted math controls.</summary>
-        public static double DefaultMathFontSize { get; set; } = 18;
-        public static string DefaultMathFontFamily { get; set; } = "Cambria Math";
-
-        /// <summary>Push persisted AppSettings math prefs into the static defaults.</summary>
-        public static void ApplyMathPreferences(AppSettings s)
-        {
-            DefaultMathFontSize = s.MathFontSize > 0 ? s.MathFontSize : 18;
-            DefaultMathFontFamily = string.IsNullOrWhiteSpace(s.MathFontFamily) ? "Cambria Math" : s.MathFontFamily;
-        }
-
         // ---------------- code blocks (Coding tab) ----------------
 
         /// <summary>The code block the user last clicked into, if any.</summary>
@@ -4134,129 +4116,6 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
         }
 
-        // ---------- active-equation keyboard routing ----------
-        // A WFMathEditor inside an InlineUIContainer can't reliably take
-        // keyboard focus inside a RichTextBox, so the editor intercepts input
-        // and forwards it to whichever equation the user last activated.
-
-        // ---------- active-WFMath-equation keyboard routing ----------
-        // WFMathEditor equations edit in paper space: the document forwards
-        // clicks and keystrokes to whichever one the user last activated.
-
-        private WFMathEditor? _activeWfMath;
-
-        /// <summary>The WFMath equation the user last clicked, if any.</summary>
-        public WFMathEditor? ActiveWfMath => _activeWfMath;
-
-        /// <summary>Raised when the active WFMath equation changes.</summary>
-        public event EventHandler<WFMathEditor?>? ActiveWfMathChanged;
-
-        private void SetActiveWfMath(WFMathEditor? m)
-        {
-            if (ReferenceEquals(_activeWfMath, m)) return;
-            if (_activeWfMath is not null)
-            {
-                _activeWfMath.ExitRequested -= OnWfMathExit;
-                _activeWfMath.Changed -= OnWfMathChanged;
-            }
-            _activeWfMath = m;
-            if (m is not null)
-            {
-                m.ExitRequested += OnWfMathExit;
-                m.Changed += OnWfMathChanged;
-            }
-            ActiveWfMathChanged?.Invoke(this, m);
-        }
-
-        private void OnWfMathExit(object? sender, EventArgs e)
-        {
-            if (sender is WFMathEditor m)
-            {
-                m.ExitRequested -= OnWfMathExit;
-                m.Changed -= OnWfMathChanged;
-                if (_activeWfMath == m) SetActiveWfMath(null);
-            }
-        }
-
-        private void OnWfMathChanged(object? sender, EventArgs e) => NoteStructureChanged();
-
-        private static WFMathEditor? WfMathControlAt(object? source)
-        {
-            for (var d = source as DependencyObject; d is not null;)
-            {
-                if (d is WFMathEditor w) return w;
-                var next = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : null;
-                next ??= LogicalTreeHelper.GetParent(d);
-                d = next;
-            }
-            return null;
-        }
-
-        /// <summary>The WFMath equation in the caret's paragraph, if any.</summary>
-        public WFMathEditor? ActiveWfMathControl()
-        {
-            if (Document.CaretPosition.Paragraph is not Paragraph para) return null;
-            foreach (var inline in para.Inlines)
-                if (inline is InlineUIContainer c && c.Child is WFMathEditor w) return w;
-            return null;
-        }
-
-        /// <summary>Insert a new-engine equation at the caret and activate it
-        /// for in-place paper-space editing.</summary>
-        public WFMathEditor InsertWfMathEquation()
-        {
-            var w = new WFMathEditor
-            {
-                Root = new MathRow(),
-                FontSize = DefaultMathFontSize,
-                FontFamily = DefaultMathFontFamily,
-                IsActive = true,
-            };
-            InsertInlineAtCaret(new InlineUIContainer(w));
-            NoteStructureChanged();
-            SetActiveWfMath(w);
-            w.Activate();
-            return w;
-        }
-
-        /// <summary>Equation target for palette/ribbon commands on the new
-        /// engine: the active equation, the one at the caret, or a fresh insert.</summary>
-        public WFMathEditor WfMathTarget()
-        {
-            if (_activeWfMath is { IsReadOnly: false } a) return a;
-            var near = ActiveWfMathControl();
-            if (near is not null)
-            {
-                SetActiveWfMath(near);
-                near.Activate();
-                return near;
-            }
-            return InsertWfMathEquation();
-        }
-
-        private DateTime _lastWfMathKeyForward = DateTime.MinValue;
-
-        private void EditorControl_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            var wm = WfMathControlAt(e.OriginalSource);
-            if (wm is null)
-            {
-                SetActiveWfMath(null);
-                return;
-            }
-            SetActiveWfMath(wm);
-            wm.Activate();
-        }
-
-        private void EditorControl_PreviewTextInput(object sender, TextCompositionEventArgs e)
-        {
-            if (_activeWfMath is { IsReadOnly: false } wf && !wf.IsKeyboardFocused)
-            {
-                if ((DateTime.UtcNow - _lastWfMathKeyForward).TotalMilliseconds < 150) return;
-                wf.InputText(e.Text);
-                e.Handled = true;
-            }
-        }
 
         /// <summary>
         /// Canonical chord string for a key+modifiers pair ("Ctrl+Alt+1"),
@@ -4346,48 +4205,6 @@ namespace WriterForge.Editor.Controls
                         DispatcherPriority.Input);
                 }
             }
-            if (_activeWfMath is { IsReadOnly: false } wf && !wf.IsKeyboardFocused)
-            {
-                var wch = KeyToMathChar(e.Key, e.KeyboardDevice.Modifiers);
-                if (wch is { } wc)
-                {
-                    wf.InputText(wc.ToString());
-                    _lastWfMathKeyForward = DateTime.UtcNow;
-                    e.Handled = true;
-                    return;
-                }
-                if (wf.HandleKey(e.Key)) { e.Handled = true; return; }
-            }
-        }
-
-        /// <summary>Map a Key to the character it produces (US-layout best effort).</summary>
-        private static char? KeyToMathChar(Key key, ModifierKeys mods)
-        {
-            if (mods.HasFlag(ModifierKeys.Control) || mods.HasFlag(ModifierKeys.Alt)
-                || mods.HasFlag(ModifierKeys.Windows)) return null;
-            var shift = mods.HasFlag(ModifierKeys.Shift);
-            char Shifted(char lo, char hi) => shift ? hi : lo;
-            return key switch
-            {
-                >= Key.D0 and <= Key.D9 => (char)('0' + (key - Key.D0)),
-                >= Key.A and <= Key.Z => (char)(shift ? 'A' + (key - Key.A) : 'a' + (key - Key.A)),
-                Key.Space => ' ',
-                Key.OemPlus or Key.Add => Shifted('=', '+'),
-                Key.OemMinus or Key.Subtract => Shifted('-', '_'),
-                Key.Multiply => '×',
-                Key.Divide => '÷',
-                Key.OemPeriod or Key.Decimal => Shifted('.', '>'),
-                Key.OemComma => Shifted(',', '<'),
-                Key.OemQuestion => Shifted('/', '?'),
-                Key.OemQuotes => Shifted('\'', '"'),
-                Key.OemOpenBrackets => Shifted('[', '{'),
-                Key.OemCloseBrackets => Shifted(']', '}'),
-                Key.OemBackslash or Key.OemPipe or Key.Oem102 => Shifted('\\', '|'),
-                Key.Oem1 or Key.OemSemicolon => Shifted(';', ':'),
-                Key.OemTilde => shift ? '~' : '`',
-                Key.OemClear => shift ? '}' : ']',
-                _ => null,
-            };
         }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)
@@ -6848,9 +6665,6 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Mark dirty and schedule repagination after a structural (non-text) edit.</summary>
-        /// <summary>Notify the host that equation numbering/labels changed (dirty + renumber hooks).</summary>
-        public void NoteMathStructureChanged() => NoteStructureChanged();
-
         private void NoteStructureChanged()
         {
             SetDirty(true);

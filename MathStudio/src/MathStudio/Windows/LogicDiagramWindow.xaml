@@ -1,4 +1,4 @@
-<Window x:Class="WriterForge.Editor.Windows.LogicDiagramWindow"
+<Window x:Class="MathStudio.Windows.LogicDiagramWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:wf="clr-namespace:WFMath.Controls;assembly=WFMath"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"

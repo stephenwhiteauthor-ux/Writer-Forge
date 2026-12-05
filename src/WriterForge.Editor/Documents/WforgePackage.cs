@@ -155,10 +155,6 @@ namespace WriterForge.Editor.Documents
         /// <summary>Re-apply template styles when the document opens.</summary>
         public bool UpdateStylesOnOpen { get; set; }
 
-        // ---------- Mathematics tab ----------
-        /// <summary>Math equations anchored in the document (WFMath tree).</summary>
-        public List<MathEquationRecord>? MathEquations { get; set; }
-
         // ---------- Coding tab ----------
         /// <summary>Block-level code listings (RTF can't carry the editor control).</summary>
         public List<CodeBlockRecord>? CodeBlocks { get; set; }
@@ -277,17 +273,6 @@ namespace WriterForge.Editor.Documents
         public int GuideColumn { get; set; }
         /// <summary>Tint text beyond GuideColumn.</summary>
         public bool GuideWarn { get; set; }
-    }
-
-    /// <summary>A math equation anchored to a paragraph + offset.</summary>
-    public sealed class MathEquationRecord
-    {
-        public int ParagraphIndex { get; set; }
-        public int Offset { get; set; }
-        /// <summary>WFMath layout-tree serialization (our format — no LaTeX).</summary>
-        public string Tree { get; set; } = "";
-        /// <summary>display | inline.</summary>
-        public string Mode { get; set; } = "inline";
     }
 
     /// <summary>A content control (form field) anchored to a paragraph + offset.</summary>

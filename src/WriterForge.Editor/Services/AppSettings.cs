@@ -30,13 +30,6 @@ namespace WriterForge.Editor.Services
         /// <summary>Macro Security: allow running/recording macros (Developer tab).</summary>
         public bool MacrosEnabled { get; set; } = true;
 
-        /// <summary>Saved equation gallery (WFMath tree strings), app-wide.</summary>
-        public List<string> SavedEquations { get; set; } = new();
-
-        // Equation preferences.
-        public double MathFontSize { get; set; } = 18;
-        public string MathFontFamily { get; set; } = "Cambria Math";
-
         /// <summary>Insert soft hyphens at Liang-algorithm break points throughout the document.</summary>
         public bool AutoHyphenation { get; set; }
 

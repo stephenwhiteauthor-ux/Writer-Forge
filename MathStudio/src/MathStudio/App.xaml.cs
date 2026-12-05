@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace WFMath.Preview
+namespace MathStudio
 {
     public partial class App : Application { }
 }

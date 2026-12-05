@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace WriterForge.Editor.Controls
+namespace MathStudio.Controls
 {
     /// <summary>
     /// Tabbed math symbol + structure palette. Modeless-friendly: callbacks

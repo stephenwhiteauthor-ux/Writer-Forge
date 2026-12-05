@@ -1,6 +1,6 @@
 using WFMath.Model;
 
-namespace WriterForge.Editor.Services
+namespace WFMath.Palette
 {
     /// <summary>
     /// Builds WFMath layout-tree nodes for the math palette. The palette emits

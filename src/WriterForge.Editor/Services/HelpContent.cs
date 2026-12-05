@@ -16,12 +16,6 @@ namespace WriterForge.Editor.Services
                 "WriterForge scans the document for missing alt text, heading-order gaps, and low-contrast issues.",
                 "Fix each finding listed, then re-run the check.",
             ]),
-            new("Math keyboard", "Mathematics",
-            [
-                "Mathematics → Type Equation inserts an equation you edit in place — click it, then type or use the math keyboard pane.",
-                "The Structures tab builds fractions, scripts, radicals, matrices, and logic-gate symbols with clickable slots.",
-                "The Logic Gates → Diagram… button builds a full gate schematic from a Boolean expression.",
-            ]),
             new("Charts and tables", "Insert",
             [
                 "Place the caret where the table goes, then Insert → Table and pick a grid size.",
@@ -57,12 +51,6 @@ namespace WriterForge.Editor.Services
                 "Review → Word Count shows words, characters, paragraphs, and pages.",
                 "The status bar updates live as you type.",
             ]),
-            new("Equations and formulas", "Mathematics",
-            [
-                "Mathematics → Type Equation inserts an inline equation you edit directly in the page.",
-                "Click inside the equation to place the caret; type letters, digits, and operators, or click the math keyboard pane.",
-                "Structures on the keyboard build multi-part formulas — click each highlighted slot and type to fill it.",
-            ]),
             new("Find and replace", "Home",
             [
                 "Press Ctrl+F or Home → Find to search the document.",
@@ -86,12 +74,6 @@ namespace WriterForge.Editor.Services
                 "Insert → Picture places an image at the caret.",
                 "Picture Tools → Arrange controls position, wrap, and alignment.",
                 "Effects adds shadows, glows, and soft edges to pictures and WordArt.",
-            ]),
-            new("Ink to Math", "Mathematics",
-            [
-                "Mathematics → Ink to Math opens a drawing pad.",
-                "Draw the equation with the mouse, then click Recognize.",
-                "Insert Inline or Display places the converted formula in the document.",
             ]),
             new("Keyboard shortcuts", "Help",
             [

@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MathStudio/MathStudio.csproj" />
+    <Project Path="src/WriterForge.Math/WriterForge.Math.csproj" />
+  </Folder>
+</Solution>

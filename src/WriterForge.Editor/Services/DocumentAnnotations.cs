@@ -89,8 +89,6 @@ namespace WriterForge.Editor.Services
             var controls = ContentControlService.Collect(document);
             metadata.ContentControls = controls.Count > 0 ? controls : null;
 
-            metadata.MathEquations = MathEquationService.Collect(document) is { Count: > 0 } eqs ? eqs : null;
-
             metadata.CodeBlocks = CodeBlockService.Collect(document) is { Count: > 0 } cbs ? cbs : null;
 
             metadata.DirectoryTrees = TreeBlockService.Collect(document) is { Count: > 0 } trees ? trees : null;
@@ -171,9 +169,6 @@ namespace WriterForge.Editor.Services
 
             if (metadata.ContentControls is { Count: > 0 } controls)
                 ContentControlService.Apply(document, controls);
-
-            if (metadata.MathEquations is { Count: > 0 } equations)
-                MathEquationService.Apply(document, equations);
 
             if (metadata.CodeBlocks is { Count: > 0 } codeBlocks)
                 CodeBlockService.Apply(document, codeBlocks);

@@ -14,7 +14,6 @@ using Microsoft.Win32;
 using WriterForge.Editor.Controls;
 using WriterForge.Editor.Services;
 using WriterForge.Editor.Windows;
-using WFMath.Controls;
 
 namespace WriterForge.App;
 
@@ -58,12 +57,6 @@ public partial class MainWindow : RibbonWindow
             ExpandedGalleryHost.SetActiveKeys(Editor.GetActiveStyleKeys());
         };
         Editor.OutlineViewChanged += on => { if (!on) OutlineToggle.IsChecked = false; };
-        MathPalette.Configure(WfInsertSymbol, WfInsertStructure);
-        Editor.ActiveWfMathChanged += (_, m) =>
-        {
-            if (m is not null) MathTaskPane.Visibility = Visibility.Visible;
-        };
-        EditorControl.ApplyMathPreferences(_settings);
         ContentControlService.FormFieldShading = _settings.FormFieldShading;
         _syncScrolling = _settings.SyncScrolling;
         WireSyncScroll();
@@ -1783,7 +1776,6 @@ public partial class MainWindow : RibbonWindow
         // Map Options values onto existing consumers.
         _settings.MacrosEnabled = _settings.MacroSecurityLevel != "disable-all";
         if (!string.IsNullOrWhiteSpace(_settings.UserName)) _settings.DefaultAuthor = _settings.UserName;
-        EditorControl.ApplyMathPreferences(_settings);
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => OpenOptions();
@@ -1995,11 +1987,6 @@ public partial class MainWindow : RibbonWindow
     {
         new AddinsWindow(Editor) { Owner = this }.ShowDialog();
     }
-
-    // ---------- Mathematics tab ----------
-
-    // Old-engine math handlers (LaTeX/atom model) were removed with the
-    // NativeMath engine; equations now live on WFMathEditor.
 
     // ---------- research / effects / TOA / hyphenation ----------
 
@@ -2239,7 +2226,6 @@ public partial class MainWindow : RibbonWindow
     private void MacroSettings_Click(object sender, RoutedEventArgs e)
     {
         OpenOptions();
-        EditorControl.ApplyMathPreferences(_settings);
     }
 
     // ---------- Arrange: images ----------
@@ -2335,59 +2321,6 @@ public partial class MainWindow : RibbonWindow
     }
 
     // ---------- spec ribbon additions ----------
-
-    private void MathSymbolPicker_Click(object sender, RoutedEventArgs e)
-    {
-        // New engine: insert an equation at the caret and edit it in place;
-        // the math keyboard pane opens alongside for mouse/structure entry.
-        Editor.InsertWfMathEquation();
-        MathTaskPane.Visibility = Visibility.Visible;
-    }
-
-    private void MathPaneClose_Click(object sender, RoutedEventArgs e) =>
-        MathTaskPane.Visibility = Visibility.Collapsed;
-
-    /// <summary>Palette symbol → math text in the active WFMath equation.</summary>
-    private void WfInsertSymbol(string glyph)
-    {
-        var kind = glyph.Length == 1 && char.IsLetter(glyph[0])
-            ? WFMath.Model.MathTextKind.Italic
-            : WFMath.Model.MathTextKind.Upright;
-        Editor.WfMathTarget().InsertSymbolText(glyph, kind);
-        Editor.FocusDocument();
-    }
-
-    /// <summary>Palette structure → WFMath node inserted at the caret.</summary>
-    private void WfInsertStructure(string kind, string payload)
-    {
-        if (kind == "dialog")
-        {
-            if (payload == "logicdiagram") LogicGateDialog_Click(this, new RoutedEventArgs());
-            Editor.FocusDocument();
-            return;
-        }
-        var node = WriterForge.Editor.Services.WfMathPalette.Build(kind, payload);
-        if (node is not null) Editor.WfMathTarget().InsertNode(node);
-        Editor.FocusDocument();
-    }
-
-    private void LogicGateDialog_Click(object sender, RoutedEventArgs e)
-    {
-        var win = new WriterForge.Editor.Windows.LogicDiagramWindow { Owner = this };
-        if (win.ShowDialog() == true && win.ResultExpression is not null)
-            Editor.WfMathTarget().InsertNode(new WFMath.Model.MathCircuit
-            {
-                Expression = win.ResultExpression,
-                Style = win.ResultStyle,
-                InputValues = win.ResultInputValues,
-            });
-    }
-
-    private void MathNewTemplate_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem) return;
-        Editor.InsertWfMathEquation();
-    }
 
     // ---------------- Coding tab ----------------
 

@@ -1643,33 +1643,6 @@
                 </RibbonGroup>
             </RibbonTab>
 
-            <!-- ================= MATHEMATICS ================= -->
-            <!-- ================= MATHEMATICS TAB =================
-                 Single entry point: "Type Equation" opens in-place editing on
-                 the WFMath engine — paper-space caret, clickable keyboard
-                 palette, live validator and calculator. -->
-            <RibbonTab Header="Mathematics">
-                <RibbonGroup Header="Equation">    <RibbonGroup.GroupSizeDefinitions>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Large" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="True"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition>
-        <RibbonControlSizeDefinition ImageSize="Small" IsLabelVisible="False"/>
-        </RibbonGroupSizeDefinition>
-        <RibbonGroupSizeDefinition IsCollapsed="True"/>
-    </RibbonGroup.GroupSizeDefinitions>
-
-                    <StackPanel>
-                        <RibbonButton Label="Type Equation" ToolTip="Opens the equation editor — type or click symbols and structures to build the formula"
-                                      Click="MathSymbolPicker_Click" SmallImageSource="pack://application:,,,/assets/icons/new-equation.png" LargeImageSource="pack://application:,,,/assets/icons/new-equation.png"/>
-                    </StackPanel>
-                </RibbonGroup>
-
-            </RibbonTab>
-
             <!-- ================= CODING TAB ================= -->
             <RibbonTab Header="Coding">
                 <!-- ============ GROUP 1: CODE BLOCKS ============ -->
@@ -1944,22 +1917,6 @@
                 </DockPanel>
             </Border>
 
-            <!-- Math keyboard task pane: symbol + structure palette that types
-                 and builds directly into the active paper-space equation -->
-            <Border x:Name="MathTaskPane" Grid.Column="1" Width="360"
-                    Background="#FFF7F7F7" BorderBrush="#FFD0D0D0" BorderThickness="1,0,0,0"
-                    Visibility="Collapsed">
-                <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="8,8,8,0">
-                        <Button Content="✕  Close" DockPanel.Dock="Right" Padding="8,3"
-                                Background="Transparent" BorderThickness="0"
-                                Click="MathPaneClose_Click"/>
-                        <TextBlock Text="Math Keyboard" FontWeight="SemiBold" FontSize="14"
-                                   VerticalAlignment="Center"/>
-                    </DockPanel>
-                    <editor:MathPaletteControl x:Name="MathPalette"/>
-                </DockPanel>
-            </Border>
         </Grid>
 
         <!-- Word-style backstage: covers ribbon + editor when File tab is chosen -->
