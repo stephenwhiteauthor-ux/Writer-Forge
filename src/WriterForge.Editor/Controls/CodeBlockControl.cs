@@ -178,6 +178,18 @@ namespace WriterForge.Editor.Controls
         public int LineCount => _editor.LineCount;
         public int CaretLine => _editor.TextArea.Caret.Line;
 
+        /// <summary>Scroll to a 1-based line and place the caret at its start; focus the editor.</summary>
+        public void RevealLine(int line)
+        {
+            var doc = _editor.Document;
+            if (doc is null) return;
+            var ln = Math.Clamp(line, 1, doc.LineCount);
+            var pos = doc.GetPosition(ln, 0);
+            _editor.CaretOffset = doc.GetOffset(pos);
+            _editor.ScrollTo(ln - 1, 0);
+            _editor.Focus();
+        }
+
         /// <summary>0-based line range covered by the current selection (caret line when empty).</summary>
         public (int First, int Last) SelectedLineRange()
         {

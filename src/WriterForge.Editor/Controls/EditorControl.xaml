@@ -191,6 +191,7 @@
                                         <ComboBoxItem Content="Comments" Tag="comments"/>
                                         <ComboBoxItem Content="Track Changes" Tag="track"/>
                                         <ComboBoxItem Content="Accessibility" Tag="access"/>
+                                        <ComboBoxItem Content="Code" Tag="code"/>
                                     </ComboBox>
                                     <Button Content="Refresh" Padding="10,2" Margin="0,0,6,0"
                                             Click="ReviewRefresh_Click"/>

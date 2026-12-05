@@ -1,20 +1,20 @@
-<Window x:Class="MathStudio.MainWindow"
+<Window x:Class="MathForge.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:m="clr-namespace:WFMath.Controls;assembly=WFMath"
-        xmlns:ms="clr-namespace:MathStudio.Controls"
-        Title="MathStudio" Width="1250" Height="800"
+        xmlns:ms="clr-namespace:MathForge.Controls"
+        Title="MathForge" Width="1250" Height="800"
         WindowStartupLocation="CenterScreen" Background="White">
     <DockPanel>
         <Border DockPanel.Dock="Top" BorderBrush="#DDDDDD" BorderThickness="0,0,0,1"
                 Padding="10,8" Background="#FAFAFA">
             <DockPanel>
-                <TextBlock Text="MathStudio" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                <TextBlock Text="MathForge" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
                 <WrapPanel HorizontalAlignment="Right" VerticalAlignment="Center">
                     <Button Content="New" Padding="12,4" Margin="0,0,6,0" Click="NewEquation_Click" ToolTip="Start a new equation"/>
                     <Button Content="Copy PNG" Padding="12,4" Margin="0,0,6,0" Click="CopyPng_Click" ToolTip="Copy the equation as an image — paste into any word processor"/>
                     <Button Content="Save PNG…" Padding="12,4" Margin="0,0,6,0" Click="SavePng_Click"/>
-                    <Button Content="Copy Formula" Padding="12,4" Click="CopyFormula_Click" ToolTip="Copy the equation's MathStudio serialization"/>
+                    <Button Content="Copy Formula" Padding="12,4" Click="CopyFormula_Click" ToolTip="Copy the equation's MathForge serialization"/>
                 </WrapPanel>
             </DockPanel>
         </Border>

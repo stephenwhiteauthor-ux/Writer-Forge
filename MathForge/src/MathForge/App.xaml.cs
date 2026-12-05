@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace MathStudio
+namespace MathForge
 {
     public partial class App : Application { }
 }

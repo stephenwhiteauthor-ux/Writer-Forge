@@ -1696,6 +1696,8 @@
                             </local:MenuButton>
                             <RibbonButton Label="Smart Guard" ToolTip="Straight quotes, tabs→spaces, no spellcheck squiggles"
                                           Click="CodeSmartGuard_Click" SmallImageSource="pack://application:,,,/assets/icons/smart-guard.png" LargeImageSource="pack://application:,,,/assets/icons/smart-guard.png"/>
+                            <RibbonButton Label="Check Code" ToolTip="Check all code blocks for errors — results in the review pane"
+                                          Click="CodeCheck_Click" SmallImageSource="pack://application:,,,/assets/icons/language.png" LargeImageSource="pack://application:,,,/assets/icons/language.png"/>
                         </StackPanel>
                     </StackPanel>
                 </RibbonGroup>

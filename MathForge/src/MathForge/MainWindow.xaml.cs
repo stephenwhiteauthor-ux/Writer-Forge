@@ -7,9 +7,9 @@ using WFMath.Controls;
 using WFMath.Model;
 using WFMath.Palette;
 using WFMath.Serialization;
-using MathStudio.Windows;
+using MathForge.Windows;
 
-namespace MathStudio
+namespace MathForge
 {
     public partial class MainWindow : Window
     {

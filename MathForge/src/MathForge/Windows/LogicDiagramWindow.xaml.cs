@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using WFMath.Model;
 
-namespace MathStudio.Windows
+namespace MathForge.Windows
 {
     /// <summary>Type a Boolean expression, set input values, preview the live
     /// WFMath gate schematic with 0/1 badges, insert it as a MathCircuit node

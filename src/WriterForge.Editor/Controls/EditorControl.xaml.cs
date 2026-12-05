@@ -1226,7 +1226,7 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Review pane (spelling, grammar, comments, track changes, accessibility) ----------
 
-        private enum ReviewMode { Spelling, Grammar, Comments, Track, Accessibility }
+        private enum ReviewMode { Spelling, Grammar, Comments, Track, Accessibility, Code }
 
         private sealed class ReviewItem
         {
@@ -1238,6 +1238,9 @@ namespace WriterForge.Editor.Controls
             public List<string> Suggestions { get; init; } = new();
             public int CommentIndex { get; init; } = -1;
             public int GlobalOffset { get; init; } = -1;
+            /// <summary>Set for code-check findings: the block and 1-based line to jump to.</summary>
+            public CodeBlockControl? CodeBlock { get; init; }
+            public int CodeLine { get; init; }
             public override string ToString() => Text;
         }
 
@@ -1258,6 +1261,7 @@ namespace WriterForge.Editor.Controls
                 "comments" => ReviewMode.Comments,
                 "track" => ReviewMode.Track,
                 "access" => ReviewMode.Accessibility,
+                "code" => ReviewMode.Code,
                 _ => ReviewMode.Spelling,
             };
             ReviewModeBox.SelectedIndex = _reviewMode switch
@@ -1266,6 +1270,7 @@ namespace WriterForge.Editor.Controls
                 ReviewMode.Comments => 2,
                 ReviewMode.Track => 3,
                 ReviewMode.Accessibility => 4,
+                ReviewMode.Code => 5,
                 _ => 0,
             };
             OutlinePane.Visibility = Visibility.Collapsed;
@@ -1291,6 +1296,7 @@ namespace WriterForge.Editor.Controls
                 "comments" => ReviewMode.Comments,
                 "track" => ReviewMode.Track,
                 "access" => ReviewMode.Accessibility,
+                "code" => ReviewMode.Code,
                 _ => ReviewMode.Spelling,
             };
             RefreshReviewPane();
@@ -1309,6 +1315,7 @@ namespace WriterForge.Editor.Controls
                 ReviewMode.Comments => CollectCommentItems(),
                 ReviewMode.Track => CollectTrackItems(),
                 ReviewMode.Accessibility => CollectAccessibilityItems(),
+                ReviewMode.Code => CollectCodeItems(),
                 _ => CollectSpellingItems(),
             };
             ReviewList.ItemsSource = _reviewItems;
@@ -1334,6 +1341,12 @@ namespace WriterForge.Editor.Controls
         {
             try
             {
+                if (item.CodeBlock is { } cb)
+                {
+                    cb.BringIntoView();
+                    cb.RevealLine(item.CodeLine);
+                    return;
+                }
                 if (item.Start is { } s) Document.CaretPosition = s;
                 else if (item.Paragraph is { } p) Document.CaretPosition = p.ContentStart;
                 (item.Paragraph ?? item.Start?.Paragraph)?.BringIntoView();
@@ -1363,6 +1376,7 @@ namespace WriterForge.Editor.Controls
                     Show(ReviewBtnB, "Reject All", ReviewRejectAll_Click);
                     break;
                 case ReviewMode.Accessibility:
+                case ReviewMode.Code:
                     Show(ReviewBtnA, "Go To", (_, _) => { if (SelectedReviewItem is { } i) GoToReviewItem(i); });
                     break;
             }
@@ -1383,6 +1397,50 @@ namespace WriterForge.Editor.Controls
             _grammarIssues?.Any(g => g.Offset == i.GlobalOffset && g.Replacements.Count > 0) == true;
 
         // ---------- pane data collectors ----------
+
+        /// <summary>Every CodeBlockControl in the document (same walk as HookCodeBlockEvents).</summary>
+        private IEnumerable<CodeBlockControl> EnumerateCodeBlocks()
+        {
+            IEnumerable<CodeBlockControl> Walk(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    if (b is BlockUIContainer { Child: CodeBlockControl c })
+                        yield return c;
+                    else if (b is Section s)
+                        foreach (var x in Walk(s.Blocks)) yield return x;
+                    else if (b is List l)
+                        foreach (var i in l.ListItems)
+                            foreach (var x in Walk(i.Blocks)) yield return x;
+                }
+            }
+            return Walk(Document.Document.Blocks);
+        }
+
+        private List<ReviewItem> CollectCodeItems()
+        {
+            var items = new List<ReviewItem>();
+            var blockNo = 0;
+            foreach (var block in EnumerateCodeBlocks())
+            {
+                blockNo++;
+                var lang = block.LanguageId;
+                var caption = $"Block {blockNo} ({lang})";
+                foreach (var d in CodeCheckService.Check(lang, block.Text))
+                {
+                    var sev = d.Severity == "error" ? "✕" : "⚠";
+                    items.Add(new ReviewItem
+                    {
+                        Text = $"{sev} {caption} — line {d.Line}:{d.Column}  {d.Message}",
+                        CodeBlock = block,
+                        CodeLine = d.Line,
+                    });
+                }
+            }
+            if (items.Count == 0 && blockNo > 0)
+                items.Add(new ReviewItem { Text = $"No issues found in {blockNo} code block{(blockNo == 1 ? "" : "s")}." });
+            return items;
+        }
 
         private List<ReviewItem> CollectSpellingItems()
         {

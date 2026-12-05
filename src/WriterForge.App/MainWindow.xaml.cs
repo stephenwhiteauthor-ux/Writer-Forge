@@ -2410,6 +2410,9 @@ public partial class MainWindow : RibbonWindow
     private void CodeSmartGuard_Click(object sender, RoutedEventArgs e)
         => Editor.SetActiveCodeIndent(4);
 
+    private void CodeCheck_Click(object sender, RoutedEventArgs e)
+        => Editor.OpenReviewPane("code");
+
     private void InlineCode_Click(object sender, RoutedEventArgs e) => Editor.ToggleInlineCode();
     private void Keycap_Click(object sender, RoutedEventArgs e) => Editor.InsertKeycaps();
 
