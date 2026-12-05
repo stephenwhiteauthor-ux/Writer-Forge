@@ -33,7 +33,7 @@
                         <Button Margin="0,0,6,0" MinWidth="44" Padding="6,2" FontFamily="Consolas"
                                 Click="InputToggle_Click" Tag="{Binding}">
                             <Button.Content>
-                                <TextBlock><Run Text="{Binding Name}"/><Run Text=" = "/><Run Text="{Binding StateText}"/></TextBlock>
+                                <TextBlock><Run Text="{Binding Name, Mode=OneWay}"/><Run Text=" = "/><Run Text="{Binding StateText, Mode=OneWay}"/></TextBlock>
                             </Button.Content>
                         </Button>
                     </DataTemplate>

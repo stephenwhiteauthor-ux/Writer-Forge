@@ -48,14 +48,18 @@ namespace WriterForge.Editor.Controls
             if (_onStructure is not null)
             {
                 var structures = new TabItem { Header = "Structures" };
-                var root = new StackPanel { Margin = new Thickness(6) };
+                var logic = new TabItem { Header = "Logic" };
+                var structRoot = new StackPanel { Margin = new Thickness(6) };
+                var logicRoot = new StackPanel { Margin = new Thickness(6) };
                 foreach (var (section, items) in StructureCategories)
                 {
-                    root.Children.Add(new TextBlock
-                    {
-                        Text = section, FontWeight = FontWeights.SemiBold,
-                        Margin = new Thickness(2, 10, 2, 4), Foreground = Brushes.DimGray,
-                    });
+                    var root = section == "Logic Gates" ? logicRoot : structRoot;
+                    if (section != "Logic Gates")
+                        root.Children.Add(new TextBlock
+                        {
+                            Text = section, FontWeight = FontWeights.SemiBold,
+                            Margin = new Thickness(2, 10, 2, 4), Foreground = Brushes.DimGray,
+                        });
                     var wrap = new WrapPanel();
                     foreach (var (label, tip, kind, payload) in items)
                     {
@@ -68,9 +72,14 @@ namespace WriterForge.Editor.Controls
                 }
                 structures.Content = new ScrollViewer
                 {
-                    Content = root, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    Content = structRoot, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                };
+                logic.Content = new ScrollViewer
+                {
+                    Content = logicRoot, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 };
                 SymbolTabs.Items.Add(structures);
+                SymbolTabs.Items.Add(logic);
             }
         }
 
