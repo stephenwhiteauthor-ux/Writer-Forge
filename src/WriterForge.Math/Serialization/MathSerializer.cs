@@ -94,7 +94,7 @@ namespace WFMath.Serialization
                     break;
                 case MathCircuit c:
                     sb.Append("circuit(").Append(Quote(c.Expression)).Append(',')
-                        .Append(Quote(c.Style)).Append(')');
+                        .Append(Quote(c.Style)).Append(',').Append(Quote(c.InputValues)).Append(')');
                     break;
                 case MathMatrix m:
                     sb.Append("matrix(").Append(m.Rows).Append(',').Append(m.Cols)
@@ -370,8 +370,11 @@ namespace WFMath.Serialization
                 var expr = Quoted();
                 Expect(',');
                 var style = Quoted();
+                string inputs = "";
+                SkipWs();
+                if (Eat(',')) inputs = Quoted();
                 Expect(')');
-                return new MathCircuit { Expression = expr, Style = style };
+                return new MathCircuit { Expression = expr, Style = style, InputValues = inputs };
             }
 
             private MathMatrix ParseMatrix()

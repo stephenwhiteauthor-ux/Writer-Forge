@@ -2379,6 +2379,7 @@ public partial class MainWindow : RibbonWindow
             {
                 Expression = win.ResultExpression,
                 Style = win.ResultStyle,
+                InputValues = win.ResultInputValues,
             });
     }
 

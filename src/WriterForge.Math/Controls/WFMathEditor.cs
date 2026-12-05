@@ -529,6 +529,18 @@ namespace WFMath.Controls
             var row = _caretRow!;
             var ctx = _caretCtx ?? Ctx();
 
+            // caret inside a text run → splice at the char offset
+            if (_caretChar >= 0 && _caretIndex >= 0 && _caretIndex < row.Items.Count
+                && row.Items[_caretIndex] is MathText inner)
+            {
+                var at = System.Math.Min(_caretChar, inner.Text.Length);
+                inner.Text = inner.Text.Insert(at, text);
+                _caretChar = at + text.Length;
+                Mutated();
+                InvalidateVisual();
+                return true;
+            }
+
             // fill an adjacent placeholder slot rather than going past it
             if (_caretIndex >= 0 && _caretIndex < row.Items.Count
                 && row.Items[_caretIndex] is MathPlaceholder)

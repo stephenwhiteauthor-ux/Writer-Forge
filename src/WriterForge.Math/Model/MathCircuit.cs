@@ -17,6 +17,9 @@ namespace WFMath.Model
         public string Expression { get; set; } = "";
         /// <summary>"distinctive" (ANSI shapes) or "iec" (rectangles).</summary>
         public string Style { get; set; } = "distinctive";
+        /// <summary>Simulation inputs, e.g. "A=0,B=1" — names absent here are
+        /// unknown (shown as unset). Persisted with the document.</summary>
+        public string InputValues { get; set; } = "";
 
         public override IEnumerable<MathNode> Children() => Enumerable.Empty<MathNode>();
 
@@ -257,6 +260,110 @@ namespace WFMath.Model
             return null;
         }
 
+        // ---------------- simulation ----------------
+
+        /// <summary>Distinct input names used by the expression, in order of
+        /// first appearance (constants 0/1 excluded).</summary>
+        public static IReadOnlyList<string> InputNames(string expr)
+        {
+            var root = ParseExpr(expr);
+            if (root is null) return Array.Empty<string>();
+            var names = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Walk(Node n)
+            {
+                if (n is Input i && i.Name is not ("0" or "1") && seen.Add(i.Name))
+                    names.Add(i.Name);
+                foreach (var c in n.Inputs) Walk(c);
+            }
+            Walk(root);
+            return names;
+        }
+
+        /// <summary>Parse <see cref="InputValues"/> ("A=0,B=1") into a lookup.</summary>
+        public Dictionary<string, bool> ParseInputValues()
+        {
+            var d = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (var part in InputValues.Split(',', StringSplitOptions.TrimEntries))
+            {
+                var kv = part.Split('=', StringSplitOptions.TrimEntries);
+                if (kv.Length == 2 && kv[0].Length > 0 && kv[1] is "0" or "1")
+                    d[kv[0]] = kv[1] == "1";
+            }
+            return d;
+        }
+
+        /// <summary>Evaluate the circuit with the current input values.
+        /// Returns null when the result depends on an unset input.</summary>
+        public bool? Evaluate() => Evaluate(ParseInputValues());
+
+        public bool? Evaluate(IReadOnlyDictionary<string, bool> vals)
+        {
+            var root = ParseExpr(Expression);
+            if (root is null) return null;
+            return EvalNode(root, vals, new Dictionary<Node, bool?>());
+        }
+
+        /// <summary>Per-node values for badge rendering. Keys are the canonical
+        /// AST nodes produced by <see cref="Layout"/>.</summary>
+        private Dictionary<Node, bool?> EvalAll(Node root, IReadOnlyDictionary<string, bool> vals)
+        {
+            var memo = new Dictionary<Node, bool?>();
+            EvalNode(root, vals, memo);
+            return memo;
+        }
+
+        private static bool? EvalNode(Node n, IReadOnlyDictionary<string, bool> vals, Dictionary<Node, bool?> memo)
+        {
+            if (memo.TryGetValue(n, out var cached)) return cached;
+            bool? r = n switch
+            {
+                Input i => i.Name switch
+                {
+                    "1" => true,
+                    "0" => false,
+                    _ => vals.TryGetValue(i.Name, out var b) ? (i.Negated ? !b : b) : (bool?)null,
+                },
+                Gate g => EvalGate(g, vals, memo),
+                _ => null,
+            };
+            memo[n] = r;
+            return r;
+        }
+
+        private static bool? EvalGate(Gate g, IReadOnlyDictionary<string, bool> vals, Dictionary<Node, bool?> memo)
+        {
+            var ins = g.Inputs.Select(i => EvalNode(i, vals, memo)).ToList();
+            bool? And()
+            {
+                if (ins.Any(v => v == false)) return false;
+                return ins.All(v => v == true) ? true : (bool?)null;
+            }
+            bool? Or()
+            {
+                if (ins.Any(v => v == true)) return true;
+                return ins.All(v => v == false) ? false : (bool?)null;
+            }
+            bool? Xor()
+            {
+                if (ins.Any(v => v is null)) return null;
+                return ins.Count(v => v == true) % 2 == 1;
+            }
+            bool? Res(bool? v) => v is null ? null : !v;
+            return g.Type switch
+            {
+                "and" => And(),
+                "or" => Or(),
+                "xor" => Xor(),
+                "nand" => Res(And()),
+                "nor" => Res(Or()),
+                "xnor" => Res(Xor()),
+                "not" => ins.Count > 0 && EvalNode(g.Inputs[0], vals, memo) is { } v ? !v : null,
+                "buf" => ins.Count > 0 ? ins[0] : null,
+                _ => null,
+            };
+        }
+
         private static (List<Placed> nodes, Size size) Layout(Node root, MathRenderContext ctx)
         {
             var canon = new Dictionary<string, Input>(StringComparer.OrdinalIgnoreCase);
@@ -411,6 +518,14 @@ namespace WFMath.Model
             pen.Freeze();
             var iec = Style == "iec";
 
+            // simulation values — root is canonicalised by Layout, so memo
+            // keys match the node objects in `nodes`
+            var values = EvalAll(root, ParseInputValues());
+            var pen1 = new Pen(new SolidColorBrush(Color.FromRgb(0x1E, 0x7A, 0x46)), 1.4); pen1.Freeze();
+            var pen0 = new Pen(new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x26)), 1.1); pen0.Freeze();
+            var penU = new Pen(new SolidColorBrush(Color.FromRgb(0xBB, 0xBB, 0xBB)), 1.0) { DashStyle = DashStyles.Dash }; penU.Freeze();
+            Pen WirePen(Node n) => values.TryGetValue(n, out var v) ? v == true ? pen1 : v == false ? pen0 : penU : pen0;
+
             var fanout = new Dictionary<Node, int>();
             foreach (var p in nodes.Where(p => !p.IsInput))
                 foreach (var inp in ((Gate)p.Node).Inputs)
@@ -431,9 +546,10 @@ namespace WFMath.Model
                     var ty = p.InY0 + i * p.InDy;
                     var sy = childPlaced.CY;
                     var jog = sx + Math.Min(18, Math.Max(6, (tx - sx) * 0.35));
-                    dc.DrawLine(pen, new Point(sx, sy), new Point(jog, sy));
-                    dc.DrawLine(pen, new Point(jog, sy), new Point(jog, ty));
-                    dc.DrawLine(pen, new Point(jog, ty), new Point(tx, ty));
+                    var wpen = WirePen(child);
+                    dc.DrawLine(wpen, new Point(sx, sy), new Point(jog, sy));
+                    dc.DrawLine(wpen, new Point(jog, sy), new Point(jog, ty));
+                    dc.DrawLine(wpen, new Point(jog, ty), new Point(tx, ty));
                     if (fanout.TryGetValue(child, out var uses) && uses > 1)
                         dc.DrawEllipse(ink, null, new Point(sx, sy), 2, 2);
                 }
@@ -450,6 +566,8 @@ namespace WFMath.Model
                         : rootPlaced.BoxX + GateW + (root is Gate rg && Negated(rg) ? BubbleR * 2 + 10 : 12);
                     var ft = Ft(ctx, lbl, 14 * 0.7, ink);
                     dc.DrawText(ft, new Point(lx, rootPlaced.CY - ft.Height / 2));
+                    if (values.TryGetValue(root, out var rv))
+                        DrawBadge(dc, ctx, lx + ft.Width + 11, rootPlaced.CY, rv);
                 }
             }
 
@@ -460,8 +578,44 @@ namespace WFMath.Model
                     var ft = Ft(ctx, p.Label!, 14 * 0.55, ink);
                     dc.DrawText(ft, new Point(p.LabelX, p.CY - ft.Height / 2));
                     dc.DrawEllipse(ink, null, new Point(p.PinX, p.CY), 2, 2);
+                    if (values.TryGetValue(p.Node, out var iv))
+                        DrawBadge(dc, ctx, p.PinX + 10, p.CY, iv);
                 }
-                else DrawGate(dc, (Gate)p.Node, p.BoxX, p.CY - GateH / 2, pen, ink, iec, ctx);
+                else
+                {
+                    DrawGate(dc, (Gate)p.Node, p.BoxX, p.CY - GateH / 2, pen, ink, iec, ctx);
+                    var g = (Gate)p.Node;
+                    if (values.TryGetValue(g, out var gv))
+                    {
+                        var tipX = p.BoxX + GateW + (Negated(g) ? BubbleR * 2 + 4 : 6);
+                        DrawBadge(dc, ctx, tipX + 10, p.CY, gv);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Small 0/1/? value badge drawn on the schematic (px units).</summary>
+        private static void DrawBadge(DrawingContext dc, MathRenderContext ctx, double cx, double cy, bool? v)
+        {
+            var r = 5.0;
+            var pen = new Pen(new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)), 0.8);
+            pen.Freeze();
+            if (v == true)
+            {
+                var fill = new SolidColorBrush(Color.FromRgb(0x2E, 0x7D, 0x46));
+                fill.Freeze();
+                dc.DrawEllipse(fill, null, new Point(cx, cy), r, r);
+                var ft = Ft(ctx, "1", 8, Brushes.White);
+                dc.DrawText(ft, new Point(cx - ft.Width / 2, cy - ft.Height / 2));
+            }
+            else
+            {
+                dc.DrawEllipse(Brushes.White, pen, new Point(cx, cy), r, r);
+                var ft = Ft(ctx, v == false ? "0" : "?", 8,
+                    new SolidColorBrush(v == false
+                        ? Color.FromRgb(0x26, 0x26, 0x26)
+                        : Color.FromRgb(0x99, 0x99, 0x99)));
+                dc.DrawText(ft, new Point(cx - ft.Width / 2, cy - ft.Height / 2));
             }
         }
 
