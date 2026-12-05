@@ -1,4 +1,5 @@
 using System.Text;
+using System.IO;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.VisualBasic;
@@ -23,8 +24,8 @@ namespace WriterForge.Editor.Services
             if (string.IsNullOrEmpty(text)) return Array.Empty<CodeDiagnostic>();
             return languageId.ToLowerInvariant() switch
             {
-                "csharp" or "c#" or "cs" => CheckRoslyn(text, Microsoft.CodeAnalysis.CSharp.LanguageNames.CSharp),
-                "vb" or "vbnet" or "visualbasic" => CheckRoslyn(text, Microsoft.CodeAnalysis.VisualBasic.LanguageNames.VisualBasic),
+                "csharp" or "c#" or "cs" => CheckRoslyn(text, LanguageNames.CSharp),
+                "vb" or "vbnet" or "visualbasic" => CheckRoslyn(text, LanguageNames.VisualBasic),
                 "text" or "plaintext" or "diff" or "terminal" or "tree" => Array.Empty<CodeDiagnostic>(),
                 _ => CheckLexical(languageId, text),
             };
@@ -45,7 +46,7 @@ namespace WriterForge.Editor.Services
         {
             try
             {
-                var tree = language == Microsoft.CodeAnalysis.CSharp.LanguageNames.CSharp
+                var tree = language == LanguageNames.CSharp
                     ? (SyntaxTree)CSharpSyntaxTree.ParseText(text, path: "snippet.cs")
                     : VisualBasicSyntaxTree.ParseText(text, path: "snippet.vb");
 
@@ -55,9 +56,9 @@ namespace WriterForge.Editor.Services
                     .Select(p => (MetadataReference)MetadataReference.CreateFromFile(p))
                     .ToList() ?? new List<MetadataReference>();
 
-                var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
-                var comp = language == Microsoft.CodeAnalysis.CSharp.LanguageNames.CSharp
-                    ? CSharpCompilation.Create("Snippet", new[] { tree }, refs, options)
+                Compilation comp = language == LanguageNames.CSharp
+                    ? CSharpCompilation.Create("Snippet", new[] { tree }, refs,
+                        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary))
                     : VisualBasicCompilation.Create("Snippet", new[] { tree }, refs,
                         new VisualBasicCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
@@ -91,12 +92,9 @@ namespace WriterForge.Editor.Services
             public bool HashComment;      // python/bash/yaml/powershell use #
             public bool BlockComment;     // /* */
             public bool HtmlComment;      // <!-- -->
-            public char? VerbatimString;  // @"…" in C#-like handled separately; unused
             public bool SingleQuotes;
             public bool DoubleQuotes;
             public bool BacktickStrings;  // js/ts template literals (approximation)
-            public bool RawStrings;       // rust r#"…"#, go backtick — approximate with backtick
-            public bool FStrings;         // python f-strings still use normal quotes — no-op
         }
 
         private static LangProfile ProfileFor(string lang) => lang.ToLowerInvariant() switch

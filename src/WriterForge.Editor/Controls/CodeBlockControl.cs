@@ -184,9 +184,8 @@ namespace WriterForge.Editor.Controls
             var doc = _editor.Document;
             if (doc is null) return;
             var ln = Math.Clamp(line, 1, doc.LineCount);
-            var pos = doc.GetPosition(ln, 0);
-            _editor.CaretOffset = doc.GetOffset(pos);
-            _editor.ScrollTo(ln - 1, 0);
+            _editor.CaretOffset = doc.GetLineByNumber(ln).Offset;
+            _editor.ScrollTo(ln, 1);
             _editor.Focus();
         }
 
