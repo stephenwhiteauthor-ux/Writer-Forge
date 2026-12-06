@@ -751,6 +751,69 @@ public partial class MainWindow : RibbonWindow
         }
     }
 
+    private void VersionHistory_Click(object sender, RoutedEventArgs e)
+    {
+        if (_filePath is null ||
+            !_filePath.EndsWith(".wforge", StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show("Version history is available for saved .wforge documents.",
+                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new VersionHistoryWindow(_filePath) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.SelectedEntry is null) return;
+
+        var bytes = WriterForge.Editor.Documents.WforgePackage.GetVersion(_filePath, dialog.SelectedEntry);
+        if (bytes is null)
+        {
+            MessageBox.Show("That version could not be read.", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        if (dialog.SelectedAction == VersionHistoryWindow.ActionRestore)
+        {
+            if (MessageBox.Show(
+                    "Restore this version over the current file? The current file is backed up first.",
+                    "Version History", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+            try
+            {
+                BackupExisting(_filePath);
+                File.WriteAllBytes(_filePath, bytes);
+                Editor.LoadDocument(_filePath);
+                CloseBackstage();
+                UpdateTitle();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not restore the version:\n{ex.Message}", "WriterForge",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            return;
+        }
+
+        // Open copy: write the snapshot beside the document and load it.
+        try
+        {
+            var stamp = Path.GetFileNameWithoutExtension(dialog.SelectedEntry);
+            var dir = Path.GetDirectoryName(_filePath)!;
+            var baseName = Path.GetFileNameWithoutExtension(_filePath);
+            var copyPath = Path.Combine(dir, $"{baseName} (version {stamp}).wforge");
+            File.WriteAllBytes(copyPath, bytes);
+            Editor.LoadDocument(copyPath);
+            _filePath = copyPath;
+            CloseBackstage();
+            UpdateTitle();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not open the version copy:\n{ex.Message}", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void OpenDocument_Executed(object sender, ExecutedRoutedEventArgs e)
     {
         if (!ConfirmDiscard()) return;

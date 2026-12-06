@@ -164,6 +164,12 @@ namespace WriterForge.Editor.Services
                 "Track Changes records insertions and deletions for later accept/reject.",
                 "The markup pane lists every change in order.",
             ]),
+            new("Version history", "File",
+            [
+                "Every save of a .wforge document embeds a snapshot inside the file (newest 25 kept).",
+                "File → Version History lists them with time and size.",
+                "Open Copy loads a version as a new document; Restore overwrites the current file (a .bak is kept).",
+            ]),
             new("Views and zoom", "View",
             [
                 "View switches between Print Layout, Web Layout, Read Mode, and Draft.",

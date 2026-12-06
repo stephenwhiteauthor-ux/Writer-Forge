@@ -366,12 +366,42 @@ namespace WriterForge.Editor.Documents
     {
         private const string DocumentEntry = "document.rtf";
         private const string MetadataEntry = "metadata.json";
+        private const string VersionsDir = "versions/";
+
+        /// <summary>Maximum embedded version snapshots kept per document.</summary>
+        public const int MaxVersions = 25;
+
+        /// <summary>A saved version snapshot inside the package.</summary>
+        public sealed record VersionEntry(string Name, DateTimeOffset Timestamp, long Size);
 
         private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
         public static void Save(string path, FlowDocument document, DocumentMetadata metadata)
         {
             metadata.ModifiedUtc = DateTimeOffset.UtcNow;
+
+            // Snapshot the outgoing file and carry its version entries forward
+            // before the archive is truncated.
+            byte[]? previous = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            var carried = new List<(string Name, byte[] Bytes)>();
+            if (previous is not null)
+            {
+                try
+                {
+                    using var oldStream = new MemoryStream(previous);
+                    using var oldArchive = new ZipArchive(oldStream, ZipArchiveMode.Read);
+                    foreach (var e in oldArchive.Entries.Where(e =>
+                                 e.FullName.StartsWith(VersionsDir, StringComparison.Ordinal) &&
+                                 e.Name.EndsWith(".wforge", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        using var es = e.Open();
+                        using var buf = new MemoryStream();
+                        es.CopyTo(buf);
+                        carried.Add((e.FullName, buf.ToArray()));
+                    }
+                }
+                catch { /* unreadable previous package — versions just start fresh */ }
+            }
 
             using var stream = File.Create(path);
             using var archive = new ZipArchive(stream, ZipArchiveMode.Create);
@@ -388,6 +418,70 @@ namespace WriterForge.Editor.Documents
             {
                 writer.Write(JsonSerializer.Serialize(metadata, JsonOptions));
             }
+
+            if (previous is not null)
+            {
+                var stamp = DateTimeOffset.Now.ToString("yyyyMMdd-HHmmss");
+                var used = new HashSet<string>(carried.Select(c => c.Name), StringComparer.Ordinal);
+                var name = VersionsDir + stamp + ".wforge";
+                for (var n = 2; used.Contains(name); n++)
+                    name = $"{VersionsDir}{stamp}-{n}.wforge";
+                carried.Add((name, previous));
+            }
+
+            foreach (var (name, bytes) in carried
+                         .OrderByDescending(c => c.Name, StringComparer.Ordinal)
+                         .Take(MaxVersions))
+            {
+                var entry = archive.CreateEntry(name);
+                using var es = entry.Open();
+                es.Write(bytes, 0, bytes.Length);
+            }
+        }
+
+        /// <summary>List embedded version snapshots, newest first.</summary>
+        public static List<VersionEntry> ListVersions(string path)
+        {
+            var list = new List<VersionEntry>();
+            if (!File.Exists(path)) return list;
+            try
+            {
+                using var stream = File.OpenRead(path);
+                using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                foreach (var e in archive.Entries.Where(e =>
+                             e.FullName.StartsWith(VersionsDir, StringComparison.Ordinal) &&
+                             e.Name.EndsWith(".wforge", StringComparison.OrdinalIgnoreCase)))
+                {
+                    // entry name: versions/20261206-093045[-N].wforge
+                    var stamp = e.Name[..^".wforge".Length];
+                    var when = stamp.Length >= 15 &&
+                        DateTimeOffset.TryParseExact(stamp[..15], "yyyyMMdd-HHmmss",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.AssumeUniversal,
+                            out var dto)
+                        ? dto : DateTimeOffset.MinValue;
+                    list.Add(new VersionEntry(e.FullName, when, e.Length));
+                }
+            }
+            catch { /* not a package or unreadable */ }
+            return list.OrderByDescending(v => v.Name, StringComparer.Ordinal).ToList();
+        }
+
+        /// <summary>Read a version snapshot's bytes; null when absent.</summary>
+        public static byte[]? GetVersion(string path, string entryName)
+        {
+            try
+            {
+                using var stream = File.OpenRead(path);
+                using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
+                var entry = archive.GetEntry(entryName);
+                if (entry is null) return null;
+                using var es = entry.Open();
+                using var buf = new MemoryStream();
+                es.CopyTo(buf);
+                return buf.ToArray();
+            }
+            catch { return null; }
         }
 
         public static (FlowDocument Document, DocumentMetadata Metadata) Load(string path)
