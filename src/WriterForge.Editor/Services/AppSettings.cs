@@ -13,6 +13,8 @@ namespace WriterForge.Editor.Services
         public string LanguageToolUrl { get; set; } = "";
 
         public bool SpellCheckEnabled { get; set; } = true;
+        /// <summary>Spell-check dictionary language code, e.g. "en-US" or "en-GB".</summary>
+        public string SpellCheckLanguage { get; set; } = "en-US";
         public bool GrammarCheckEnabled { get; set; } = true;
 
         // Design defaults for new documents (set via Design → Set as Default).

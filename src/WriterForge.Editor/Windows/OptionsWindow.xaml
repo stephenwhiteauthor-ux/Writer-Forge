@@ -132,6 +132,10 @@
                         <StackPanel>
                             <CheckBox x:Name="SpellCheckBox" Content="Check spelling as you type" Margin="0,2"/>
                             <CheckBox x:Name="HideSpellingBox" Content="Hide spelling errors" Margin="0,2"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,6,0,2">
+                                <TextBlock Text="Dictionary:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="SpellLangBox" Width="180"/>
+                            </StackPanel>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Header="Grammar" Padding="10" Margin="0,0,0,12">

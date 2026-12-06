@@ -83,6 +83,7 @@ namespace WriterForge.Editor.Windows
 
             SpellCheckBox.IsChecked = s.SpellCheckEnabled;
             HideSpellingBox.IsChecked = s.HideSpellingErrors;
+            PopulateSpellLanguages(s.SpellCheckLanguage);
             GrammarCheckBox.IsChecked = s.GrammarCheckEnabled;
             ContextualGrammarBox.IsChecked = s.ContextualGrammar;
             SelectByTag(WritingStyleBox, s.WritingStyle);
@@ -206,6 +207,7 @@ namespace WriterForge.Editor.Windows
 
             s.SpellCheckEnabled = SpellCheckBox.IsChecked == true;
             s.HideSpellingErrors = HideSpellingBox.IsChecked == true;
+            s.SpellCheckLanguage = TagOf(SpellLangBox) is { Length: > 0 } lang ? lang : "en-US";
             s.GrammarCheckEnabled = GrammarCheckBox.IsChecked == true;
             s.ContextualGrammar = ContextualGrammarBox.IsChecked == true;
             s.WritingStyle = TagOf(WritingStyleBox);
@@ -337,6 +339,26 @@ namespace WriterForge.Editor.Windows
 
         private static string TagOf(ComboBox box) =>
             (box.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+
+        /// <summary>Fill the dictionary combo with every Hunspell pair on disk.</summary>
+        private void PopulateSpellLanguages(string current)
+        {
+            SpellLangBox.Items.Clear();
+            foreach (var code in SpellCheckService.Instance.AvailableLanguages)
+                SpellLangBox.Items.Add(new ComboBoxItem { Content = LanguageDisplayName(code), Tag = code });
+            SelectByTag(SpellLangBox, current);
+            SpellLangBox.IsEnabled = SpellLangBox.Items.Count > 0;
+        }
+
+        private static string LanguageDisplayName(string code) => code.ToUpperInvariant() switch
+        {
+            "EN-US" => "English (US)",
+            "EN-GB" => "English (UK)",
+            "EN-AU" => "English (Australia)",
+            "EN-CA" => "English (Canada)",
+            "EN-ZA" => "English (South Africa)",
+            _ => code,
+        };
 
         private static void BrowseFolder(TextBox target)
         {

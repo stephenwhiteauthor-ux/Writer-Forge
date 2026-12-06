@@ -4,8 +4,9 @@ using WeCantSpell.Hunspell;
 namespace WriterForge.Editor.Services
 {
     /// <summary>
-    /// Hunspell-based spell checker. Looks for en_US.aff/.dic under
-    /// Dictionaries/ (or Global/Dictionaries/) in the application base directory.
+    /// Hunspell-based spell checker. Loads every xx_YY.aff/.dic pair found
+    /// under Dictionaries/ (or Global/Dictionaries/) in the application base
+    /// directory and lets the user switch between them.
     /// </summary>
     public sealed class SpellCheckService
     {
@@ -23,12 +24,19 @@ namespace WriterForge.Editor.Services
             }
         }
 
-        private readonly WordList? _hunspell;
+        private readonly Dictionary<string, WordList?> _lists = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _sessionIgnored = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _userDictionary = new(StringComparer.OrdinalIgnoreCase);
         private readonly string _userDictionaryPath;
+        private string _language = "";
 
-        public bool IsAvailable => _hunspell is not null;
+        /// <summary>Language codes with a usable dictionary pair on disk ("en-US", "en-GB"…).</summary>
+        public IReadOnlyList<string> AvailableLanguages { get; } = Array.Empty<string>();
+
+        /// <summary>The active dictionary language code.</summary>
+        public string CurrentLanguage => _language;
+
+        public bool IsAvailable => Active is not null;
 
         private SpellCheckService()
         {
@@ -38,18 +46,46 @@ namespace WriterForge.Editor.Services
             var dictDir = FindDictionaryDirectory();
             if (dictDir is null) return;
 
-            var aff = Path.Combine(dictDir, "en_US.aff");
-            var dic = Path.Combine(dictDir, "en_US.dic");
-            if (!File.Exists(aff) || !File.Exists(dic)) return;
+            var langs = Directory.GetFiles(dictDir, "*.aff")
+                .Select(Path.GetFileNameWithoutExtension)
+                .Where(b => File.Exists(Path.Combine(dictDir, b + ".dic")))
+                .Select(b => b.Replace('_', '-'))
+                .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            AvailableLanguages = langs;
+            _language = langs.FirstOrDefault(l => l.Equals("en-US", StringComparison.OrdinalIgnoreCase))
+                        ?? langs.FirstOrDefault() ?? "";
+        }
 
-            try
+        /// <summary>Switch the active dictionary. Returns false for unknown codes.</summary>
+        public bool SetLanguage(string language)
+        {
+            if (!AvailableLanguages.Contains(language, StringComparer.OrdinalIgnoreCase)) return false;
+            _language = language;
+            return true;
+        }
+
+        private WordList? Active
+        {
+            get
             {
-                _hunspell = WordList.CreateFromFiles(dic, aff);
+                if (_language.Length == 0) return null;
+                if (!_lists.TryGetValue(_language, out var list))
+                    _lists[_language] = list = Load(_language);
+                return list;
             }
-            catch
-            {
-                _hunspell = null;
-            }
+        }
+
+        private WordList? Load(string language)
+        {
+            var dictDir = FindDictionaryDirectory();
+            if (dictDir is null) return null;
+            var fileBase = language.Replace('-', '_');
+            var aff = Path.Combine(dictDir, fileBase + ".aff");
+            var dic = Path.Combine(dictDir, fileBase + ".dic");
+            if (!File.Exists(aff) || !File.Exists(dic)) return null;
+            try { return WordList.CreateFromFiles(dic, aff); }
+            catch { return null; }
         }
 
         private static string? FindDictionaryDirectory()
@@ -61,8 +97,10 @@ namespace WriterForge.Editor.Services
                 Path.Combine(baseDir, "Global", "Dictionaries"),
             })
             {
-                if (File.Exists(Path.Combine(candidate, "en_US.aff")) &&
-                    File.Exists(Path.Combine(candidate, "en_US.dic")))
+                if (Directory.Exists(candidate) &&
+                    Directory.GetFiles(candidate, "*.aff")
+                        .Any(a => File.Exists(Path.Combine(candidate,
+                            Path.GetFileNameWithoutExtension(a) + ".dic"))))
                 {
                     return candidate;
                 }
@@ -91,10 +129,11 @@ namespace WriterForge.Editor.Services
         public bool Check(string word)
         {
             if (_sessionIgnored.Contains(word) || _userDictionary.Contains(word)) return true;
-            if (_hunspell is null) return false;
+            var hunspell = Active;
+            if (hunspell is null) return false;
             try
             {
-                return _hunspell.Check(word);
+                return hunspell.Check(word);
             }
             catch
             {
@@ -105,10 +144,11 @@ namespace WriterForge.Editor.Services
         public List<string> Suggest(string word)
         {
             var suggestions = new List<string>();
-            if (_hunspell is null) return suggestions;
+            var hunspell = Active;
+            if (hunspell is null) return suggestions;
             try
             {
-                var results = _hunspell.Suggest(word);
+                var results = hunspell.Suggest(word);
                 if (results is not null) suggestions.AddRange(results);
             }
             catch
