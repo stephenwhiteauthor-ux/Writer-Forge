@@ -3732,6 +3732,19 @@ namespace WriterForge.Editor.Controls
             InsertInlineAtCaret(new InlineUIContainer(el));
         }
 
+        /// <summary>
+        /// Insert a mail-merge field at the caret: a plain-text content control
+        /// whose Tag is the data-source column name it merges from.
+        /// </summary>
+        public void InsertMergeField(string fieldName)
+        {
+            var el = ContentControlService.Build(ControlKind.PlainText, fieldName, fieldName);
+            if (el is System.Windows.Controls.Border { Child: System.Windows.Controls.TextBox tb })
+                tb.Text = fieldName;
+            InsertInlineAtCaret(new InlineUIContainer(el));
+            MarkDirty();
+        }
+
         /// <summary>Assign the caret's content control to a protected group.</summary>
         public bool GroupCaretControl(string groupName)
         {

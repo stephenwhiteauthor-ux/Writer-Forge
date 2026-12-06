@@ -2040,6 +2040,22 @@ public partial class MainWindow : RibbonWindow
     private void CcDropDown_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.DropDown);
     private void CcDatePicker_Click(object sender, RoutedEventArgs e) => Editor.InsertContentControl(ControlKind.DatePicker);
 
+    private void MergeField_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new WriterForge.Editor.Windows.TextInputWindow(
+            "Insert Merge Field",
+            "Data-source column name (must match a CSV header):",
+            "FirstName") { Owner = this };
+        if (dlg.ShowDialog() != true || dlg.Value.Length == 0) return;
+        Editor.InsertMergeField(dlg.Value);
+    }
+
+    private void MailMerge_Click(object sender, RoutedEventArgs e)
+    {
+        new WriterForge.Editor.Windows.MailMergeWindow(
+            Editor.DocumentSurface.Document, Editor.Metadata) { Owner = this }.ShowDialog();
+    }
+
     private void DesignMode_Click(object sender, RoutedEventArgs e)
     {
         Editor.SetDesignMode(DesignModeToggle.IsChecked == true);

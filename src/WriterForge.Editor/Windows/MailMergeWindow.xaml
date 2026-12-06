@@ -1,0 +1,76 @@
+<Window x:Class="WriterForge.Editor.Windows.MailMergeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Mail Merge" Width="640" Height="560"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="Mail Merge" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+
+        <!-- Data source -->
+        <GroupBox Grid.Row="1" Header="Data source (CSV)" Padding="8" Margin="0,0,0,10">
+            <DockPanel>
+                <Button Content="Browse..." DockPanel.Dock="Right" Width="80" Margin="8,0,0,0" Click="Browse_Click"/>
+                <TextBox x:Name="CsvPathBox" IsReadOnly="True" Background="#FFF5F5F5"/>
+            </DockPanel>
+        </GroupBox>
+
+        <!-- Preview -->
+        <GroupBox Grid.Row="2" Header="Preview (first rows)" Padding="4">
+            <DataGrid x:Name="PreviewGrid" AutoGenerateColumns="True" IsReadOnly="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      CanUserAddRows="False" CanUserDeleteRows="False"/>
+        </GroupBox>
+
+        <!-- Fields -->
+        <GroupBox Grid.Row="3" Header="Merge fields in this document" Padding="8" Margin="0,10,0,0">
+            <StackPanel>
+                <TextBlock x:Name="FieldSummary" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                <TextBlock x:Name="FieldList" TextWrapping="Wrap" Foreground="#FF555555" FontSize="11"/>
+            </StackPanel>
+        </GroupBox>
+
+        <!-- Output -->
+        <GroupBox Grid.Row="4" Header="Output" Padding="8" Margin="0,10,0,0">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <RadioButton x:Name="ModeLetters" Content="Single document (page break between records)"
+                                 IsChecked="True" Margin="0,0,16,0" Checked="Mode_Changed"/>
+                    <RadioButton x:Name="ModeFolder" Content="Folder of separate files"
+                                 Checked="Mode_Changed"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Format:" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="FormatBox" Width="120" SelectedIndex="0" Margin="0,0,16,0">
+                        <ComboBoxItem Content="Word (.docx)" Tag="docx"/>
+                        <ComboBoxItem Content="PDF (.pdf)" Tag="pdf"/>
+                        <ComboBoxItem Content="WriterForge (.wforge)" Tag="wforge"/>
+                    </ComboBox>
+                    <TextBlock x:Name="FolderLabel" Text="Folder:" VerticalAlignment="Center" Margin="0,0,6,0" Visibility="Collapsed"/>
+                    <TextBox x:Name="FolderPathBox" Width="220" IsReadOnly="True"
+                             Background="#FFF5F5F5" Visibility="Collapsed"/>
+                    <Button x:Name="FolderBrowseBtn" Content="Browse..." Width="80" Margin="8,0,0,0"
+                            Visibility="Collapsed" Click="FolderBrowse_Click"/>
+                    <TextBlock x:Name="NameColLabel" Text="File name column:" VerticalAlignment="Center"
+                               Margin="16,0,6,0" Visibility="Collapsed"/>
+                    <ComboBox x:Name="NameColBox" Width="120" Visibility="Collapsed"/>
+                </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
+        <StackPanel Grid.Row="5" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Foreground="#FF777777"
+                       TextWrapping="Wrap" MaxWidth="300" Margin="0,0,12,0"/>
+            <Button Content="Merge" Width="90" IsDefault="True" Click="Merge_Click"/>
+            <Button Content="Close" Width="80" Margin="8,0,0,0" IsCancel="True" Click="Close_Click"/>
+        </StackPanel>
+    </Grid>
+</Window>

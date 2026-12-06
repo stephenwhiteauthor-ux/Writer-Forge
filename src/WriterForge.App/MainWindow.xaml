@@ -1575,6 +1575,10 @@
                             <MenuItem Header="Group..." Click="Group_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/group-s2e-s2e-s2e.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                             <MenuItem Header="Ungroup" Click="Ungroup_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/ungroup.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                         </local:MenuButton>
+                        <local:MenuButton Label="Mail Merge" ToolTip="Merge fields and batch output" SmallImageSource="pack://application:,,,/assets/icons/document-template.png" LargeImageSource="pack://application:,,,/assets/icons/document-template.png">
+                            <MenuItem Header="Insert Merge Field..." Click="MergeField_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/plain-text.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
+                            <MenuItem Header="Mail Merge..." Click="MailMerge_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/document-template.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
+                        </local:MenuButton>
                         <local:MenuButton Label="Legacy Tools" ToolTip="Word 97-2003 form fields" SmallImageSource="pack://application:,,,/assets/icons/legacy-tools.png" LargeImageSource="pack://application:,,,/assets/icons/legacy-tools.png">
                             <MenuItem Header="Legacy Text Field" Click="LegacyTextField_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/legacy-text-field.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                             <MenuItem Header="Legacy Check Box" Click="LegacyCheckBox_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/legacy-check-box.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>

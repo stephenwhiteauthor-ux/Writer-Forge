@@ -117,6 +117,13 @@ namespace WriterForge.Editor.Services
                 "File → Export as Markdown writes the document back out (headings, bold/italic, lists, tables, code blocks).",
                 "Save As → .md also exports; it's a one-way snapshot, not the native format.",
             ]),
+            new("Mail merge", "Developer",
+            [
+                "Developer → Mail Merge → Insert Merge Field adds a field named after a CSV column.",
+                "Tag any content control with a column name (Properties → Tag) to use it as a field.",
+                "Mail Merge → Mail Merge picks a .csv source, previews rows, and produces one combined",
+                "document (page break per record) or a folder of .docx/.pdf/.wforge files.",
+            ]),
             new("Macros", "Developer",
             [
                 "Developer → Record Macro captures your editing actions.",
