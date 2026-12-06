@@ -1939,6 +1939,8 @@
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.NewDocumentCommand}"/>
                         <Button Content="New from Template…" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Click="NewFromTemplate_Click"/>
+                        <Button Content="Technical Presets…" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
+                                Background="Transparent" BorderThickness="0" Click="NewPreset_Click"/>
                         <Button Content="Open" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.OpenDocumentCommand}"/>
                         <Button Content="Save" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"

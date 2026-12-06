@@ -166,6 +166,14 @@ namespace WriterForge.Editor.Services
                 "Track Changes records insertions and deletions for later accept/reject.",
                 "The markup pane lists every change in order.",
             ]),
+            new("Technical presets", "File",
+            [
+                "File → Technical Presets offers ready-made document structures.",
+                "API Reference: endpoints list, request example code block, response codes.",
+                "Operations Runbook: prerequisites, numbered procedure, verification, rollback.",
+                "Project README: features, install/usage code blocks, layout, license.",
+                "Presets are starting points — edit freely, then save as a template if you reuse them.",
+            ]),
             new("Version history", "File",
             [
                 "Every save of a .wforge document embeds a snapshot inside the file (newest 25 kept).",

@@ -727,6 +727,17 @@ public partial class MainWindow : RibbonWindow
     }
 
     /// <summary>Backstage Save as Template: capture the document as a .forgedotm.</summary>
+    private void NewPreset_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new PresetPickerWindow { Owner = this };
+        if (picker.ShowDialog() != true || picker.SelectedPreset is null) return;
+        if (!ConfirmDiscard()) return;
+        Editor.NewTechPreset(picker.SelectedPreset);
+        _filePath = null;
+        CloseBackstage();
+        UpdateTitle();
+    }
+
     private void SaveAsTemplate_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new SaveFileDialog

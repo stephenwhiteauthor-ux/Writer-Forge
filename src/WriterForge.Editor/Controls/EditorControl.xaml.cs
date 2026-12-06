@@ -5686,6 +5686,116 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
         }
 
+        // ---------------- technical document presets ----------------
+
+        /// <summary>
+        /// Create a new document pre-filled with a technical preset's
+        /// structure: headings, placeholder text, lists, and code blocks.
+        /// kind: "api" | "runbook" | "readme".
+        /// </summary>
+        public void NewTechPreset(string kind)
+        {
+            NewDocument();
+            var blocks = BuildPresetBlocks(kind);
+            var first = Document.Document.Blocks.FirstOrDefault();
+            var coll = first is Section s ? s.Blocks : Document.Document.Blocks;
+            foreach (var b in blocks) coll.Add(b);
+            NoteStructureChanged();
+            SetDirty(true);
+            SyncToolbar();
+        }
+
+        private Paragraph StyledPara(string text, string styleKey)
+        {
+            var p = new Paragraph(new Run(text));
+            if (FindResource(styleKey) is Style s) p.Style = s;
+            EditorTags.SetStyleKey(p, styleKey);
+            return p;
+        }
+
+        private static Paragraph Body(string text) =>
+            new(new Run(text)) { Margin = new Thickness(0, 0, 0, 8) };
+
+        private static List BulletList(params string[] items)
+        {
+            var list = new List { MarkerStyle = TextMarkerStyle.Disc };
+            foreach (var i in items) list.ListItems.Add(new ListItem(new Paragraph(new Run(i))));
+            return list;
+        }
+
+        private static List NumberList(params string[] items)
+        {
+            var list = new List { MarkerStyle = TextMarkerStyle.Decimal };
+            foreach (var i in items) list.ListItems.Add(new ListItem(new Paragraph(new Run(i))));
+            return list;
+        }
+
+        private static BlockUIContainer Code(string language, string text) =>
+            new(new CodeBlockControl { LanguageId = language, Text = text });
+
+        private List<Block> BuildPresetBlocks(string kind) => kind switch
+        {
+            "api" => new List<Block>
+            {
+                StyledPara("API Reference", "StyleHeading1"),
+                Body("Endpoint summary, authentication, versioning, and examples."),
+                StyledPara("Overview", "StyleHeading2"),
+                Body("Describe what the API does, who it's for, and the base URL."),
+                StyledPara("Endpoints", "StyleHeading2"),
+                BulletList("GET /v1/widgets — list widgets",
+                           "POST /v1/widgets — create a widget",
+                           "GET /v1/widgets/{id} — fetch one widget",
+                           "DELETE /v1/widgets/{id} — remove a widget"),
+                StyledPara("Request example", "StyleHeading2"),
+                Code("json", "{\n  \"name\": \"example\",\n  \"count\": 3\n}"),
+                StyledPara("Response codes", "StyleHeading2"),
+                BulletList("200 OK — success",
+                           "400 Bad Request — invalid parameters",
+                           "401 Unauthorized — missing or bad API key",
+                           "404 Not Found — unknown endpoint or id",
+                           "500 Internal Server Error"),
+                StyledPara("Changelog", "StyleHeading2"),
+                Body("v1.0 — initial release."),
+            },
+            "runbook" => new List<Block>
+            {
+                StyledPara("Operations Runbook", "StyleHeading1"),
+                Body("Purpose, scope, and when to use this procedure."),
+                StyledPara("Prerequisites", "StyleHeading2"),
+                BulletList("Access to the production console",
+                           "Appropriate on-call credentials",
+                           "Change ticket number"),
+                StyledPara("Procedure", "StyleHeading2"),
+                NumberList("Confirm the maintenance window.",
+                           "Run the pre-check script.",
+                           "Apply the change.",
+                           "Verify with the post-check script."),
+                StyledPara("Verification", "StyleHeading2"),
+                Code("powershell", "# post-check\nGet-Service WidgetService | Select-Object Status"),
+                StyledPara("Rollback", "StyleHeading2"),
+                Body("Steps to undo the change if verification fails."),
+                StyledPara("Escalation", "StyleHeading2"),
+                Body("Who to contact and how, if the procedure fails."),
+            },
+            _ => new List<Block>
+            {
+                StyledPara("Project Name", "StyleHeading1"),
+                Body("One-line description of what the project does."),
+                StyledPara("Features", "StyleHeading2"),
+                BulletList("Feature one",
+                           "Feature two",
+                           "Feature three"),
+                StyledPara("Install", "StyleHeading2"),
+                Code("powershell", "git clone <repo-url>\ncd project-name"),
+                StyledPara("Usage", "StyleHeading2"),
+                Code("powershell", "project-name --help"),
+                StyledPara("Directory layout", "StyleHeading2"),
+                Body("Insert → New Directory Tree → Import from Folder to diagram the real structure."),
+                StyledPara("License", "StyleHeading2"),
+                Body("State the license here."),
+            },
+        };
+
         /// <summary>Insert plain text at the caret inheriting paragraph formatting.</summary>
         public void InsertTextAtCaret(string text)
         {

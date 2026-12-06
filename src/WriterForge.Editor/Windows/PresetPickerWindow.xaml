@@ -1,0 +1,38 @@
+<Window x:Class="WriterForge.Editor.Windows.PresetPickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="New Document" Width="440" Height="330"
+        WindowStartupLocation="CenterOwner">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <TextBlock Text="Technical document presets" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10"/>
+        <ListBox x:Name="PresetList" Grid.Row="1" MouseDoubleClick="PresetList_MouseDoubleClick">
+            <ListBoxItem Tag="api">
+                <StackPanel>
+                    <TextBlock Text="API Reference" FontWeight="SemiBold"/>
+                    <TextBlock Text="Endpoints, request/response examples, status codes" Foreground="#FF777777" FontSize="11"/>
+                </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem Tag="runbook">
+                <StackPanel>
+                    <TextBlock Text="Operations Runbook" FontWeight="SemiBold"/>
+                    <TextBlock Text="Prerequisites, procedure, verification, rollback, escalation" Foreground="#FF777777" FontSize="11"/>
+                </StackPanel>
+            </ListBoxItem>
+            <ListBoxItem Tag="readme">
+                <StackPanel>
+                    <TextBlock Text="Project README" FontWeight="SemiBold"/>
+                    <TextBlock Text="Features, install/usage blocks, layout, license" Foreground="#FF777777" FontSize="11"/>
+                </StackPanel>
+            </ListBoxItem>
+        </ListBox>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="OK" Width="90" IsDefault="True" Click="Ok_Click"/>
+            <Button Content="Cancel" Width="90" Margin="8,0,0,0" IsCancel="True"/>
+        </StackPanel>
+    </Grid>
+</Window>
