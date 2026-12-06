@@ -647,9 +647,6 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:MenuButton Label="Equation" ToolTip="Insert an equation" SmallImageSource="pack://application:,,,/assets/icons/equation.png" LargeImageSource="pack://application:,,,/assets/icons/equation.png">
-                        <MenuItem Header="Insert Equation..." ToolTip="Type math linearly: x^2, (a+b)/(c+d), sqrt(x), sum_{i=1}^n" Click="Equation_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/insert-equation-s2e-s2e-s2e.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                    </local:MenuButton>
                     <local:MenuButton Label="Symbol" ToolTip="Insert a special character" SmallImageSource="pack://application:,,,/assets/icons/symbol.png" LargeImageSource="pack://application:,,,/assets/icons/symbol.png">
                         <MenuItem Header="More Symbols..." Click="Symbol_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/more-symbols-s2e-s2e-s2e.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                     </local:MenuButton>

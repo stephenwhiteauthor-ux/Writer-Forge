@@ -359,10 +359,6 @@ public partial class MainWindow : RibbonWindow
         PopulateQuickPartsMenu();
     }
 
-    // Saved-equations gallery removed with the New Equation menu — the
-    // equation editor palette is now the single formula entry point.
-    // _settings.SavedEquations data is preserved for when it returns.
-
     private void DrawTable_Click(object sender, RoutedEventArgs e) => Editor.BeginDrawTable();
 
     private void ContinueNumbering_Click(object sender, RoutedEventArgs e) => Editor.ContinueNumbering();
@@ -943,12 +939,6 @@ public partial class MainWindow : RibbonWindow
         if (dlg.ShowDialog(this) != true) return;
         try { Editor.InsertTextAtCaret(File.ReadAllText(dlg.FileName)); }
         catch { /* unreadable file */ }
-    }
-    private void Equation_Click(object sender, RoutedEventArgs e)
-    {
-        var dlg = new EquationWindow { Owner = this };
-        if (dlg.ShowDialog() == true && dlg.Result is { Count: > 0 } inlines)
-            Editor.InsertInlinesAtCaret(inlines);
     }
     private void Symbol_Click(object sender, RoutedEventArgs e)
     {

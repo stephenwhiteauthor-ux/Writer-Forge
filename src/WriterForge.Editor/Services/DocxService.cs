@@ -296,8 +296,6 @@ namespace WriterForge.Editor.Services
                     wp.AppendChild(ExportRun(r));
                 else if (run is LineBreak)
                     wp.AppendChild(new WpRun(new WpBreak()));
-                else if (run is InlineUIContainer c && EquationService.GetLinearText(c) is { } linear)
-                    wp.AppendChild(new WpRun(new WpText(linear)));
             }
 
             return wp;
