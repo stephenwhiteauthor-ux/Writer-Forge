@@ -1,3 +1,4 @@
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -107,6 +108,24 @@ namespace WriterForge.Editor.Controls
         }
 
         public TreeNode? SelectedNode => _selected?.Row.Node;
+
+        /// <summary>Plain-text rendering (├── └── │) of the whole tree.</summary>
+        public string PlainText
+        {
+            get
+            {
+                var sb = new StringBuilder();
+                foreach (var r in DirectoryTree.Flatten(_root,
+                             _root.Name != "root" || _root.Children.Count == 0))
+                {
+                    var name = r.Node.IsFolder ? r.Node.Name + "/" : r.Node.Name;
+                    sb.Append(r.Prefix).Append(name);
+                    if (r.Node.Comment.Length > 0) sb.Append("   # ").Append(r.Node.Comment);
+                    sb.Append('\n');
+                }
+                return sb.ToString();
+            }
+        }
 
         /// <summary>Estimated display height for pagination.</summary>
         public double EstimatedHeight

@@ -1954,6 +1954,8 @@
                         <Separator Margin="0,10"/>
                         <Button Content="Export as PDF" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Click="ExportPdf_Click"/>
+                        <Button Content="Export as Markdown…" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
+                                Background="Transparent" BorderThickness="0" Click="ExportMarkdown_Click"/>
                         <Button Content="Print" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="Print"/>
                         <Button Content="Print Preview" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"

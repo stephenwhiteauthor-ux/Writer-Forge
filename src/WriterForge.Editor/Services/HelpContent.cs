@@ -111,6 +111,12 @@ namespace WriterForge.Editor.Services
                 "Columns and Section Breaks split the document into independently laid-out parts.",
                 "Line Numbers, Hyphenation, and Watermark live in the same tab.",
             ]),
+            new("Markdown files", "File",
+            [
+                "Open .md files directly — headings, lists, tables, quotes and fenced code import as real document structure.",
+                "File → Export as Markdown writes the document back out (headings, bold/italic, lists, tables, code blocks).",
+                "Save As → .md also exports; it's a one-way snapshot, not the native format.",
+            ]),
             new("Macros", "Developer",
             [
                 "Developer → Record Macro captures your editing actions.",

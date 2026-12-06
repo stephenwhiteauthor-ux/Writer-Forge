@@ -419,7 +419,7 @@ public partial class MainWindow : RibbonWindow
         var dlg = new OpenFileDialog
         {
             Title = "Compare with document",
-            Filter = "Documents (*.wforge;*.docx;*.rtf;*.txt)|*.wforge;*.docx;*.rtf;*.txt|WriterForge (*.wforge)|*.wforge|Word (*.docx)|*.docx",
+            Filter = "Documents (*.wforge;*.docx;*.rtf;*.txt;*.md)|*.wforge;*.docx;*.rtf;*.txt;*.md|WriterForge (*.wforge)|*.wforge|Word (*.docx)|*.docx|Markdown (*.md)|*.md",
         };
         if (dlg.ShowDialog(this) == true) Editor.CompareDocument(dlg.FileName);
     }
@@ -917,12 +917,34 @@ public partial class MainWindow : RibbonWindow
         }
     }
 
+    private void ExportMarkdown_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export as Markdown",
+            Filter = "Markdown (*.md)|*.md",
+            DefaultExt = ".md",
+            AddExtension = true,
+            FileName = _filePath is null ? "Untitled.md" : Path.GetFileNameWithoutExtension(_filePath) + ".md",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, Editor.ExportMarkdown());
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not export the file:\n{ex.Message}", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private bool SaveWithDialog()
     {
         var dialog = new SaveFileDialog
         {
             Title = "Save Document",
-            Filter = "WriterForge document (*.wforge)|*.wforge|Word document (*.docx)|*.docx|Rich Text (*.rtf)|*.rtf|Plain Text (*.txt)|*.txt",
+            Filter = "WriterForge document (*.wforge)|*.wforge|Word document (*.docx)|*.docx|Markdown (*.md)|*.md|Rich Text (*.rtf)|*.rtf|Plain Text (*.txt)|*.txt",
             DefaultExt = ".wforge",
             AddExtension = true,
             FileName = _filePath is null ? "Untitled.wforge" : Path.GetFileName(_filePath),

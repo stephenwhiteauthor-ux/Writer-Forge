@@ -307,6 +307,12 @@ namespace WriterForge.Editor.Controls
                     Document.Document = DocxService.Import(path);
                     ApplyImportedStyles();
                 }
+                else if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
+                         path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase))
+                {
+                    Document.Document = MarkdownService.Import(File.ReadAllText(path));
+                    ApplyImportedStyles();
+                }
                 else
                 {
                     var range = new TextRange(Document.Document.ContentStart, Document.Document.ContentEnd);
@@ -375,6 +381,11 @@ namespace WriterForge.Editor.Controls
             else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
             {
                 DocxService.Export(path, Document.Document);
+            }
+            else if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
+                     path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase))
+            {
+                File.WriteAllText(path, MarkdownService.Export(Document.Document));
             }
             else
             {
@@ -5795,6 +5806,9 @@ namespace WriterForge.Editor.Controls
                 Body("State the license here."),
             },
         };
+
+        /// <summary>Markdown rendering of the whole document.</summary>
+        public string ExportMarkdown() => MarkdownService.Export(Document.Document);
 
         /// <summary>Insert plain text at the caret inheriting paragraph formatting.</summary>
         public void InsertTextAtCaret(string text)
