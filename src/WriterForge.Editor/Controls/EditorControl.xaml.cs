@@ -1761,6 +1761,9 @@ namespace WriterForge.Editor.Controls
                 return WforgePackage.Load(path).Document;
             if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
                 return DocxService.Import(path);
+            if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase))
+                return MarkdownService.Import(File.ReadAllText(path));
             var doc = new FlowDocument();
             var range = new TextRange(doc.ContentStart, doc.ContentEnd);
             var format = path.EndsWith(".txt", StringComparison.OrdinalIgnoreCase)
@@ -1790,28 +1793,96 @@ namespace WriterForge.Editor.Controls
             var i2 = 0; var j2 = 0;
             var otherParas = BlockTree.AllParagraphs(other).ToList();
             var thisParas = BlockTree.AllParagraphs(Document.Document).ToList();
+            var ops = new List<(int Op, Paragraph Para, string Text)>(); // 0=eq 1=del 2=ins
             while (i2 < n && j2 < m)
             {
                 if (a[i2] == b[j2])
                 {
-                    result.Blocks.Add(DocumentCopier.Copy(thisParas[i2]));
+                    ops.Add((0, thisParas[i2], a[i2]));
                     i2++; j2++;
                 }
                 else if (dp[i2 + 1, j2] >= dp[i2, j2 + 1])
                 {
-                    result.Blocks.Add(DeletedParagraph(thisParas[i2]));
+                    ops.Add((1, thisParas[i2], a[i2]));
                     i2++;
                 }
                 else
                 {
-                    result.Blocks.Add(InsertedParagraph(otherParas[j2]));
+                    ops.Add((2, otherParas[j2], b[j2]));
                     j2++;
                 }
             }
-            while (i2 < n) result.Blocks.Add(DeletedParagraph(thisParas[i2++]));
-            while (j2 < m) result.Blocks.Add(InsertedParagraph(otherParas[j2++]));
+            while (i2 < n) ops.Add((1, thisParas[i2++], a[i2]));
+            while (j2 < m) ops.Add((2, otherParas[j2++], b[j2]));
+
+            // Pair adjacent delete+insert runs into word-level "modified" lines.
+            for (var k = 0; k < ops.Count; k++)
+            {
+                var (op, para, text) = ops[k];
+                if (op == 0)
+                {
+                    result.Blocks.Add(DocumentCopier.Copy(para));
+                }
+                else if (op == 1 && k + 1 < ops.Count && ops[k + 1].Op == 2)
+                {
+                    result.Blocks.Add(WordDiffParagraph(text, ops[k + 1].Text));
+                    k++;
+                }
+                else if (op == 1)
+                {
+                    result.Blocks.Add(DeletedParagraph(para));
+                }
+                else
+                {
+                    result.Blocks.Add(InsertedParagraph(para));
+                }
+            }
             return result;
         }
+
+        /// <summary>Word-level diff of two paragraph texts into one marked paragraph.</summary>
+        private static Paragraph WordDiffParagraph(string oldText, string newText)
+        {
+            var a = Tokenize(oldText);
+            var b = Tokenize(newText);
+            var n = a.Count; var m = b.Count;
+            var dp = new int[n + 1, m + 1];
+            for (var i = n - 1; i >= 0; i--)
+            for (var j = m - 1; j >= 0; j--)
+                dp[i, j] = a[i] == b[j] ? dp[i + 1, j + 1] + 1 : Math.Max(dp[i + 1, j], dp[i, j + 1]);
+
+            var p = new Paragraph();
+            var i2 = 0; var j2 = 0;
+            void Emit(string text, bool del, bool ins)
+            {
+                if (text.Length == 0) return;
+                var run = new Run(text);
+                if (del)
+                {
+                    run.Foreground = Brushes.DarkRed;
+                    run.TextDecorations = new TextDecorationCollection
+                    { new TextDecoration { Location = TextDecorationLocation.Strikethrough } };
+                }
+                else if (ins)
+                {
+                    run.Foreground = Brushes.DarkGreen;
+                }
+                p.Inlines.Add(run);
+            }
+
+            while (i2 < n && j2 < m)
+            {
+                if (a[i2] == b[j2]) { Emit(a[i2], false, false); i2++; j2++; }
+                else if (dp[i2 + 1, j2] >= dp[i2, j2 + 1]) { Emit(a[i2], true, false); i2++; }
+                else { Emit(b[j2], false, true); j2++; }
+            }
+            while (i2 < n) Emit(a[i2++], true, false);
+            while (j2 < m) Emit(b[j2++], false, true);
+            return p;
+        }
+
+        private static List<string> Tokenize(string text) =>
+            Regex.Split(text, @"(\s+)").Where(t => t.Length > 0).ToList();
 
         private static Paragraph MarkedParagraph(Paragraph source, Brush fg, TextDecorationCollection? deco)
         {
