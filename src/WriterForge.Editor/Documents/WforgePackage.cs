@@ -243,6 +243,10 @@ namespace WriterForge.Editor.Documents
         public string Style { get; set; } = "box";
         /// <summary>Block must not split across pages.</summary>
         public bool KeepTogether { get; set; } = true;
+        /// <summary>Real folder this tree mirrors; empty = static tree.</summary>
+        public string SourcePath { get; set; } = "";
+        /// <summary>Scan depth used when re-importing SourcePath.</summary>
+        public int SourceDepth { get; set; } = 4;
     }
 
     /// <summary>A code listing anchored before a paragraph (AllParagraphs index).</summary>

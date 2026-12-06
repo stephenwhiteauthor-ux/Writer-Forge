@@ -47,6 +47,8 @@ namespace WriterForge.Editor.Services
                 "Coding → New Code Block inserts a bordered, spellcheck-immune listing.",
                 "Pick a language under Language for syntax highlighting; Smart Guard fixes quotes and indentation.",
                 "Coding → New Directory Tree imports a real folder or parses pasted tree output.",
+                "Imported trees are live: they re-scan the folder each time the document opens.",
+                "Coding → Link Active Tree to Folder attaches an existing tree; Refresh re-scans now.",
                 "Copy As → Plain Unicode Tree produces ASCII-art output for docs and READMEs.",
             ]),
             new("Comments and track changes", "Review",

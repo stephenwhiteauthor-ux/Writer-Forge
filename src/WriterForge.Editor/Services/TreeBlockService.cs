@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using WriterForge.Editor.Controls;
@@ -41,6 +42,7 @@ namespace WriterForge.Editor.Services
                                 Caption = tree.Caption,
                                 Style = tree.ConnectorStyle,
                                 KeepTogether = tree.KeepTogether,
+                                SourcePath = tree.SourcePath,
                             });
                             break;
                     }
@@ -60,9 +62,20 @@ namespace WriterForge.Editor.Services
             foreach (var rec in valid)
             {
                 TreeNode root;
-                try { root = DirectoryTree.FromJson(rec.NodesJson); }
-                catch { root = new TreeNode { Name = "root", IsFolder = true }; }
-                var tree = new DirectoryTreeControl { Root = root, Caption = rec.Caption, ConnectorStyle = rec.Style, KeepTogether = rec.KeepTogether };
+                // Living tree: the folder still exists → re-scan it fresh.
+                if (rec.SourcePath.Length > 0 && Directory.Exists(rec.SourcePath))
+                    root = DirectoryTree.ImportFolder(rec.SourcePath, rec.SourceDepth);
+                else
+                {
+                    try { root = DirectoryTree.FromJson(rec.NodesJson); }
+                    catch { root = new TreeNode { Name = "root", IsFolder = true }; }
+                }
+                var tree = new DirectoryTreeControl
+                {
+                    Root = root, Caption = rec.Caption, ConnectorStyle = rec.Style,
+                    KeepTogether = rec.KeepTogether, SourcePath = rec.SourcePath,
+                    SourceDepth = rec.SourceDepth,
+                };
                 var container = new BlockUIContainer(tree);
                 if (rec.BeforeParagraph < paragraphs.Count)
                 {

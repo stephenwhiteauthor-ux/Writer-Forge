@@ -2481,6 +2481,24 @@ public partial class MainWindow : RibbonWindow
             Editor.InsertImportedTree(path);
     }
 
+    private void TreeLinkFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var win = new WriterForge.Editor.Windows.FolderPickerWindow { Owner = this };
+        if (win.ShowDialog() == true && win.SelectedPath is { } path)
+        {
+            if (!Editor.TreeLinkFolder(path))
+                MessageBox.Show("Click inside a directory tree first.", "WriterForge",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    private void TreeRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Editor.TreeRefresh())
+            MessageBox.Show("The active tree has no linked source folder (or it no longer exists).",
+                "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
     private void TreeParseText_Click(object sender, RoutedEventArgs e)
     {
         var win = new WriterForge.Editor.Windows.TreePasteWindow { Owner = this };

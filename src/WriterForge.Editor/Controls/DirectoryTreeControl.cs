@@ -30,6 +30,16 @@ namespace WriterForge.Editor.Controls
         /// <summary>Block must not split across pages (honored by pagination).</summary>
         public bool KeepTogether { get; set; } = true;
 
+        /// <summary>
+        /// Real folder this tree mirrors. When set, the tree re-scans the
+        /// folder on document load and can be refreshed manually; node edits
+        /// are then overwritten by the live structure.
+        /// </summary>
+        public string SourcePath { get; set; } = "";
+
+        /// <summary>Scan depth used when re-importing SourcePath.</summary>
+        public int SourceDepth { get; set; } = 4;
+
         public DirectoryTreeControl()
         {
             var rowsHost = new Grid();

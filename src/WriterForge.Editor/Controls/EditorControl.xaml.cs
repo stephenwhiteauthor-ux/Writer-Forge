@@ -4118,8 +4118,35 @@ namespace WriterForge.Editor.Controls
             => InsertDirectoryTree(DirectoryTree.ParseTreeText(text));
 
         /// <summary>Import a folder into a new tree block (depth-limited, ignore presets).</summary>
-        public DirectoryTreeControl InsertImportedTree(string folderPath, int maxDepth = 4)
-            => InsertDirectoryTree(DirectoryTree.ImportFolder(folderPath, maxDepth));
+        /// <param name="live">When true the tree re-scans the folder on each open.</param>
+        public DirectoryTreeControl InsertImportedTree(string folderPath, int maxDepth = 4, bool live = true)
+        {
+            var tree = InsertDirectoryTree(DirectoryTree.ImportFolder(folderPath, maxDepth));
+            if (live)
+            {
+                tree.SourcePath = folderPath;
+                tree.SourceDepth = maxDepth;
+            }
+            return tree;
+        }
+
+        /// <summary>Point the active tree at a real folder and re-scan it.</summary>
+        public bool TreeLinkFolder(string folderPath)
+        {
+            if (ActiveTree is null) return false;
+            ActiveTree.SourcePath = folderPath;
+            ActiveTree.SourceDepth = 4;
+            ActiveTree.Root = DirectoryTree.ImportFolder(folderPath, 4);
+            return true;
+        }
+
+        /// <summary>Re-scan the active tree's source folder, if linked.</summary>
+        public bool TreeRefresh()
+        {
+            if (ActiveTree is not { SourcePath.Length: > 0 } t || !Directory.Exists(t.SourcePath)) return false;
+            t.Root = DirectoryTree.ImportFolder(t.SourcePath, t.SourceDepth);
+            return true;
+        }
 
         /// <summary>Plain-text rendering of the active tree (for copy).</summary>
         public string? ActiveTreeText
