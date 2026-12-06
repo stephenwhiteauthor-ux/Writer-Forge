@@ -2,11 +2,12 @@ namespace WriterForge.Editor.Services
 {
     /// <summary>
     /// Built-in help content for the Help tab: topic index (alphabetical),
-    /// chapter cards, and step-by-step tutorials.
+    /// chapter cards, step-by-step tutorials, and the keyboard shortcut sheet.
     /// </summary>
     public static class HelpContent
     {
         public sealed record Topic(string Title, string Chapter, string[] Steps);
+        public sealed record ShortcutGroup(string Title, (string Keys, string Action)[] Shortcuts);
 
         public static readonly Topic[] Topics =
         {
@@ -16,11 +17,24 @@ namespace WriterForge.Editor.Services
                 "WriterForge scans the document for missing alt text, heading-order gaps, and low-contrast issues.",
                 "Fix each finding listed, then re-run the check.",
             ]),
+            new("AutoCorrect", "Review",
+            [
+                "File → Options → Proofing → AutoCorrect Options sets the rules.",
+                "Capitalize first letter, fix two initial capitals, replace quotes, and ordinal numbers (1st → 1ˢᵗ) are built in.",
+                "Add your own replacement pairs to the list — they apply as you type.",
+            ]),
             new("Charts and tables", "Insert",
             [
                 "Place the caret where the table goes, then Insert → Table and pick a grid size.",
                 "Use the Table Layout tools to add/remove rows and columns, merge cells, and sort.",
                 "Right-click the table for borders, shading, and header-row options.",
+            ]),
+            new("Checking code", "Coding",
+            [
+                "Insert a code block with Coding → New Code Block, then pick a language under Language.",
+                "Coding → Check Code scans every code block in the document.",
+                "C# and VB get real compiler diagnostics; other languages get bracket/string checks.",
+                "Select a finding and click Go To to jump to that line in the block.",
             ]),
             new("Citations and bibliography", "References",
             [
@@ -31,8 +45,9 @@ namespace WriterForge.Editor.Services
             new("Code blocks and trees", "Coding",
             [
                 "Coding → New Code Block inserts a bordered, spellcheck-immune listing.",
-                "Pick a language under Language for syntax highlighting.",
+                "Pick a language under Language for syntax highlighting; Smart Guard fixes quotes and indentation.",
                 "Coding → New Directory Tree imports a real folder or parses pasted tree output.",
+                "Copy As → Plain Unicode Tree produces ASCII-art output for docs and READMEs.",
             ]),
             new("Comments and track changes", "Review",
             [
@@ -51,6 +66,13 @@ namespace WriterForge.Editor.Services
                 "Review → Word Count shows words, characters, paragraphs, and pages.",
                 "The status bar updates live as you type.",
             ]),
+            new("Equations from MathForge", "Insert",
+            [
+                "Equations are created in MathForge, the companion math application — not inside WriterForge.",
+                "In MathForge, build the formula with the palette or the logic diagram builder, then Copy PNG.",
+                "Paste the image into WriterForge at the caret — it behaves like any picture.",
+                "Caption it with References → Caption (type Equation) to include it in a Table of Figures.",
+            ]),
             new("Find and replace", "Home",
             [
                 "Press Ctrl+F or Home → Find to search the document.",
@@ -61,7 +83,7 @@ namespace WriterForge.Editor.Services
             [
                 "Select text, then pick a font, size, and color from the Home ribbon.",
                 "The Styles gallery applies paragraph styles (Heading 1–3, Title, Quote…).",
-                "Right-click a style to modify or set it as the document default.",
+                "Right-click a style to modify it, or assign it a keyboard shortcut under Format → Shortcut Key.",
             ]),
             new("Headers, footers, and page numbers", "Insert",
             [
@@ -77,9 +99,9 @@ namespace WriterForge.Editor.Services
             ]),
             new("Keyboard shortcuts", "Help",
             [
-                "Ctrl+N new document, Ctrl+O open, Ctrl+S save, Ctrl+P print.",
-                "Ctrl+B/I/U bold/italic/underline; Ctrl+Z/Y undo/redo.",
-                "Alt+= inserts an inline equation; Ctrl+F/H find/replace.",
+                "Help → Shortcut Sheet lists every built-in shortcut in one place.",
+                "You can assign your own chords to styles under Format → Shortcut Key.",
+                "Ctrl+N new, Ctrl+O open, Ctrl+S save, Ctrl+P print, Ctrl+F find, Ctrl+H replace.",
             ]),
             new("Layout and sections", "Layout",
             [
@@ -90,7 +112,7 @@ namespace WriterForge.Editor.Services
             new("Macros", "Developer",
             [
                 "Developer → Record Macro captures your editing actions.",
-                "Macros… lists saved macros; Visual Basic opens the VB editor (Alt+F11).",
+                "Macros… lists saved macros; Visual Basic opens the VB editor.",
                 "Macro Security controls whether macros may run.",
             ]),
             new("Page setup and printing", "Layout",
@@ -99,22 +121,23 @@ namespace WriterForge.Editor.Services
                 "File → Print previews and prints; Export as PDF writes a PDF copy.",
                 "View → Print Layout shows the paginated result.",
             ]),
+            new("Quick Parts and snippets", "Insert",
+            [
+                "Select text and Insert → Save Selection as Snippet stores it.",
+                "Insert → Snippet inserts a saved snippet at the caret.",
+                "Snippets and Quick Parts persist in your settings across documents.",
+            ]),
             new("Saving and opening", "File",
             [
                 "Ctrl+S saves to .wforge (native) format with full fidelity.",
                 "File → Open reads .wforge and .docx files.",
-                "Autosave runs every 30 seconds to a backup copy.",
-            ]),
-            new("Snippets and quick parts", "Insert",
-            [
-                "Select text and Insert → Save Selection as Snippet stores it.",
-                "Insert → Snippet inserts a saved snippet at the caret.",
-                "Snippets persist in your settings across documents.",
+                "Autosave runs to a recovery copy so a crash doesn't lose work.",
             ]),
             new("Spell check and thesaurus", "Review",
             [
                 "Review → Spelling opens the spell-check pane with suggestions.",
                 "Review → Thesaurus lists synonyms for the word at the caret.",
+                "File → Options → Proofing picks the dictionary — English (US) or English (UK).",
                 "Add words to your personal dictionary from the suggestion menu.",
             ]),
             new("Styles and themes", "Design",
@@ -153,6 +176,50 @@ namespace WriterForge.Editor.Services
                 "Page Color fills the page background; Page Borders adds a frame.",
                 "These settings export correctly to PDF.",
             ]),
+        };
+
+        /// <summary>Built-in keyboard shortcuts, grouped for the cheat sheet.</summary>
+        public static readonly ShortcutGroup[] ShortcutGroups =
+        {
+            new("Files", new (string, string)[]
+            {
+                ("Ctrl+N", "New document"),
+                ("Ctrl+O", "Open document"),
+                ("Ctrl+S", "Save"),
+                ("Ctrl+Shift+S", "Save As"),
+                ("Ctrl+P", "Print"),
+            }),
+            new("Editing", new (string, string)[]
+            {
+                ("Ctrl+Z / Ctrl+Y", "Undo / Redo"),
+                ("Ctrl+X / Ctrl+C / Ctrl+V", "Cut / Copy / Paste"),
+                ("Ctrl+A", "Select all"),
+                ("Ctrl+B / Ctrl+I / Ctrl+U", "Bold / Italic / Underline"),
+                ("Ctrl+Shift+K", "Inline code"),
+                ("Delete / Backspace", "Delete forward / backward"),
+            }),
+            new("Find and navigate", new (string, string)[]
+            {
+                ("Ctrl+F", "Find"),
+                ("Ctrl+H", "Replace"),
+                ("Ctrl+G", "Go To (page, line, bookmark)"),
+                ("Alt+Shift+← / →", "Decrease / increase outline level"),
+                ("Alt+Shift+↑ / ↓", "Move outline item up / down"),
+            }),
+            new("Tables and objects", new (string, string)[]
+            {
+                ("Tab / Shift+Tab", "Next / previous table cell"),
+                ("Delete", "Delete selected object"),
+                ("Escape", "Cancel table drawing / deselect objects"),
+            }),
+            new("Coding", new (string, string)[]
+            {
+                ("Ctrl+Alt+C", "New code block"),
+            }),
+            new("Custom", new (string, string)[]
+            {
+                ("Format → Shortcut Key", "Assign any chord to a style — your own shortcuts"),
+            }),
         };
 
         /// <summary>Topics in alphabetical order (the full index).</summary>

@@ -65,9 +65,18 @@ namespace WriterForge.Editor.Windows
             if (first is not null) OpenTopic(first);
         }
 
+        private void ShortcutSheet_Click(object sender, RoutedEventArgs e)
+        {
+            var win = new ShortcutSheetWindow { Owner = Window.GetWindow(this) };
+            win.ShowDialog();
+        }
+
         private void OpenTopic(HelpContent.Topic topic)
         {
-            var win = new TutorialWindow(topic) { Owner = Window.GetWindow(this) };
+            Window win = topic.Title.Equals("Keyboard shortcuts", StringComparison.OrdinalIgnoreCase)
+                ? new ShortcutSheetWindow()
+                : new TutorialWindow(topic);
+            win.Owner = Window.GetWindow(this);
             win.ShowDialog();
         }
 
