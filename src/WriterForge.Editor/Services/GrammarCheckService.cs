@@ -30,6 +30,9 @@ namespace WriterForge.Editor.Services
         private const int MaxTextLength = 20000;
 
         private static readonly object SyncRoot = new();
+        /// <summary>LanguageTool language code for grammar checks ("en-US", "en-GB"…).</summary>
+        public static string Language { get; set; } = "en-US";
+
         private static LanguageToolClient? client;
         private static bool preferRestFallback;
         private static bool? isAvailable;
@@ -113,7 +116,7 @@ namespace WriterForge.Editor.Services
 
         private static List<GrammarIssue> CheckWithClient(string text)
         {
-            var request = Task.Run(() => GetClient().CheckPlainTextAsync(text, "en-US", false));
+            var request = Task.Run(() => GetClient().CheckPlainTextAsync(text, Language, false));
 
             var finished = Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(15))).GetAwaiter().GetResult();
             if (!ReferenceEquals(finished, request))
@@ -147,7 +150,7 @@ namespace WriterForge.Editor.Services
             var form = new Dictionary<string, string>
             {
                 ["text"] = text,
-                ["language"] = "en-US",
+                ["language"] = Language,
             };
             using var content = new FormUrlEncodedContent(form);
             using var response = http.PostAsync(BaseAddress.TrimEnd('/') + "/check", content).GetAwaiter().GetResult();

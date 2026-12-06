@@ -1764,6 +1764,7 @@ public partial class MainWindow : RibbonWindow
             : _settings.LanguageToolUrl.Trim().TrimEnd('/');
         Editor.ApplyProofingSettings(_settings.SpellCheckEnabled, _settings.GrammarCheckEnabled);
         SpellCheckService.Instance.SetLanguage(_settings.SpellCheckLanguage);
+        GrammarCheckService.Language = _settings.SpellCheckLanguage;
         // Map Options values onto existing consumers.
         _settings.MacrosEnabled = _settings.MacroSecurityLevel != "disable-all";
         if (!string.IsNullOrWhiteSpace(_settings.UserName)) _settings.DefaultAuthor = _settings.UserName;
