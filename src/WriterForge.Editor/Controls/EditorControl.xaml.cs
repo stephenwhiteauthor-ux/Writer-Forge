@@ -1426,7 +1426,9 @@ namespace WriterForge.Editor.Controls
                 blockNo++;
                 var lang = block.LanguageId;
                 var caption = $"Block {blockNo} ({lang})";
-                foreach (var d in CodeCheckService.Check(lang, block.Text))
+                var diags = CodeCheckService.Check(lang, block.Text);
+                block.SetDiagnostics(diags);
+                foreach (var d in diags)
                 {
                     var sev = d.Severity == "error" ? "✕" : "⚠";
                     items.Add(new ReviewItem

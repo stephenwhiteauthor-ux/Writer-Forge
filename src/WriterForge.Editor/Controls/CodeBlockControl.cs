@@ -6,6 +6,7 @@ using ICSharpCode.AvalonEdit;
 using ICSharpCode.AvalonEdit.Document;
 using ICSharpCode.AvalonEdit.Highlighting;
 using ICSharpCode.AvalonEdit.Rendering;
+using WriterForge.Editor.Services;
 
 namespace WriterForge.Editor.Controls
 {
@@ -25,6 +26,8 @@ namespace WriterForge.Editor.Controls
         private readonly ColumnRuler _ruler;
         private readonly LineColorizer _lineColorizer;
         private readonly TmColorizer _tm;
+        private readonly SquiggleRenderer _squiggle;
+        private IReadOnlyList<CodeDiagnostic> _diagnostics = Array.Empty<CodeDiagnostic>();
 
         public CodeBlockControl()
         {
@@ -46,6 +49,8 @@ namespace WriterForge.Editor.Controls
             _ruler = new ColumnRuler(this);
             _lineColorizer = new LineColorizer(this);
             _tm = new TmColorizer(this);
+            _squiggle = new SquiggleRenderer(this);
+            _editor.TextArea.TextView.BackgroundRenderers.Add(_squiggle);
             _editor.TextArea.TextView.BackgroundRenderers.Add(_annotator);
             _editor.TextArea.TextView.BackgroundRenderers.Add(_ruler);
             _editor.TextArea.TextView.LineTransformers.Add(_lineColorizer);
@@ -517,6 +522,16 @@ namespace WriterForge.Editor.Controls
             public void Invalidate() => _owner._editor.TextArea.TextView.InvalidateVisual();
         }
 
+        /// <summary>Paint squiggles for the latest code-check diagnostics.</summary>
+        public void SetDiagnostics(IReadOnlyList<CodeDiagnostic> diagnostics)
+        {
+            _diagnostics = diagnostics;
+            _squiggle.Invalidate();
+        }
+
+        /// <summary>Clear all diagnostic squiggles.</summary>
+        public void ClearDiagnostics() => SetDiagnostics(Array.Empty<CodeDiagnostic>());
+
         /// <summary>Vertical guide at GuideColumn; optionally tints text past it.</summary>
         private sealed class ColumnRuler : IBackgroundRenderer
         {
@@ -571,6 +586,71 @@ namespace WriterForge.Editor.Controls
                         foreach (var r in rects) dc.DrawRectangle(warnBrush, null, r);
                     }
                 }
+            }
+
+            public void Invalidate() => _owner._editor.TextArea.TextView.InvalidateVisual();
+        }
+
+        /// <summary>
+        /// Wavy underline squiggles for CodeCheckService diagnostics. Each
+        /// diagnostic underlines the token starting at its line/column.
+        /// </summary>
+        private sealed class SquiggleRenderer : IBackgroundRenderer
+        {
+            private readonly CodeBlockControl _owner;
+            private static readonly Brush SquiggleBrush =
+                new SolidColorBrush(Color.FromRgb(0xD0, 0x32, 0x2D));
+            private static readonly Brush WarnBrush =
+                new SolidColorBrush(Color.FromRgb(0xBF, 0x8F, 0x00));
+
+            public SquiggleRenderer(CodeBlockControl owner) => _owner = owner;
+
+            public KnownLayer Layer => KnownLayer.Selection;
+
+            public void Draw(TextView textView, DrawingContext dc)
+            {
+                var diags = _owner._diagnostics;
+                if (diags.Count == 0) return;
+                var doc = textView.Document;
+                if (doc is null) return;
+                foreach (var d in diags)
+                {
+                    if (d.Severity == "info") continue;
+                    var line = doc.GetLineByNumber(Math.Clamp(d.Line, 1, doc.LineCount));
+                    var col = Math.Clamp(d.Column - 1, 0, Math.Max(0, line.Length - 1));
+                    var start = line.Offset + col;
+                    if (start >= doc.TextLength) continue;
+                    // underline the token: to next whitespace or EOL, capped
+                    var remaining = doc.TextLength - start;
+                    var probe = doc.GetText(start, Math.Min(remaining, 400));
+                    var len = 0;
+                    while (len < probe.Length && !char.IsWhiteSpace(probe[len]) && len < 60) len++;
+                    if (len == 0) len = Math.Min(8, remaining);
+                    var rects = BackgroundGeometryBuilder.GetRectsForSegment(textView,
+                        new TextSegment { StartOffset = start, Length = len }, true);
+                    var pen = new Pen(d.Severity == "error" ? SquiggleBrush : WarnBrush, 1);
+                    foreach (var r in rects) DrawSquiggle(dc, r, pen);
+                }
+            }
+
+            private static void DrawSquiggle(DrawingContext dc, Rect r, Pen pen)
+            {
+                var y = r.Bottom - 1.5;
+                var x1 = r.Right;
+                var geo = new StreamGeometry();
+                using (var ctx = geo.Open())
+                {
+                    ctx.BeginFigure(new Point(r.Left, y), false, false);
+                    var up = true;
+                    for (var x = r.Left; x < x1; x += 4)
+                    {
+                        ctx.LineTo(new Point(Math.Min(x + 2, x1), up ? y - 2.5 : y), true, false);
+                        up = !up;
+                    }
+                    ctx.LineTo(new Point(x1, y), true, false);
+                }
+                geo.Freeze();
+                dc.DrawGeometry(null, pen, geo);
             }
 
             public void Invalidate() => _owner._editor.TextArea.TextView.InvalidateVisual();
