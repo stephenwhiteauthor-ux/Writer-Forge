@@ -1108,7 +1108,10 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <RibbonButton Label="Delete Table" Click="DeleteTable_Click" SmallImageSource="pack://application:,,,/assets/icons/delete-table.png" LargeImageSource="pack://application:,,,/assets/icons/delete-table.png"/>
+                    <StackPanel>
+                        <RibbonButton Label="Delete Table" Click="DeleteTable_Click" SmallImageSource="pack://application:,,,/assets/icons/delete-table.png" LargeImageSource="pack://application:,,,/assets/icons/delete-table.png"/>
+                        <RibbonToggleButton x:Name="BandedRowsToggle" Label="Banded Rows" ToolTip="Alternate row shading (first row treated as header)" IsChecked="False" Click="BandedRows_Click" SmallImageSource="pack://application:,,,/assets/icons/tables.png" LargeImageSource="pack://application:,,,/assets/icons/tables.png"/>
+                    </StackPanel>
                 </RibbonGroup>
             </RibbonTab>
 

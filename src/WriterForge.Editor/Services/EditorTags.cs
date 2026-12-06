@@ -58,6 +58,38 @@ namespace WriterForge.Editor.Services
         public static string? GetTableStyleKey(DependencyObject element) =>
             element.GetValue(TableStyleKeyProperty) as string;
 
+        /// <summary>Alternating-row shading flag for banded tables.</summary>
+        public static readonly DependencyProperty TableBandedProperty =
+            DependencyProperty.RegisterAttached(
+                "TableBanded",
+                typeof(bool),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetTableBanded(DependencyObject element, bool value) =>
+            element.SetValue(TableBandedProperty, value);
+
+        public static bool GetTableBanded(DependencyObject element) =>
+            element.GetValue(TableBandedProperty) is true;
+
+        /// <summary>
+        /// Per-cell background snapshot taken before banding was applied, so
+        /// toggling banding off restores the original shading. Stored as
+        /// <see cref="Dictionary{TableCell, Brush}"/> on the Table.
+        /// </summary>
+        public static readonly DependencyProperty TableBandingOriginalsProperty =
+            DependencyProperty.RegisterAttached(
+                "TableBandingOriginals",
+                typeof(object),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetTableBandingOriginals(DependencyObject element, object? value) =>
+            element.SetValue(TableBandingOriginalsProperty, value);
+
+        public static object? GetTableBandingOriginals(DependencyObject element) =>
+            element.GetValue(TableBandingOriginalsProperty);
+
         /// <summary>Attached property linking a footnote marker run or note paragraph to a footnote id.</summary>
         public static readonly DependencyProperty FootnoteIdProperty =
             DependencyProperty.RegisterAttached(

@@ -215,6 +215,7 @@ public partial class MainWindow : RibbonWindow
             SelectComboItem(FontBox, s.FontFamily);
             SelectComboItem(SizeBox, s.FontSize?.ToString("0.##", CultureInfo.InvariantCulture));
             TableTab.Visibility = s.InTable ? Visibility.Visible : Visibility.Collapsed;
+            BandedRowsToggle.IsChecked = s.TableBanded == true;
             MarksToggle.IsChecked = s.ShowMarks;
             TrackChangesToggle.IsChecked = s.TrackingChanges;
         }
@@ -1419,6 +1420,12 @@ public partial class MainWindow : RibbonWindow
     private void DeleteColumn_Click(object sender, RoutedEventArgs e) => TableOp(Editor.DeleteTableColumn());
     private void DeleteTable_Click(object sender, RoutedEventArgs e) => TableOp(Editor.DeleteTable());
     private void MergeCells_Click(object sender, RoutedEventArgs e) => TableOp(Editor.MergeCells());
+    private void BandedRows_Click(object sender, RoutedEventArgs e)
+    {
+        var on = Editor.ToggleTableBanding();
+        _syncingRibbon = true;
+        try { BandedRowsToggle.IsChecked = on; } finally { _syncingRibbon = false; }
+    }
     private void SplitCells_Click(object sender, RoutedEventArgs e) => TableOp(Editor.SplitCells());
 
     private void InsertToc_Click(object sender, RoutedEventArgs e)

@@ -2700,6 +2700,7 @@ namespace WriterForge.Editor.Controls
                 Numbers = list?.MarkerStyle is TextMarkerStyle.Decimal or TextMarkerStyle.LowerRoman
                     or TextMarkerStyle.UpperRoman or TextMarkerStyle.LowerLatin or TextMarkerStyle.UpperLatin,
                 InTable = TableContextAtCaret() is not null,
+                TableBanded = TableBandedState(),
                 ShowMarks = _showMarks,
                 TrackingChanges = _tracking,
             });
@@ -2814,6 +2815,57 @@ namespace WriterForge.Editor.Controls
             }
             NoteStructureChanged();
             SyncToolbar();
+        }
+
+        /// <summary>Banded-rows state of the table at the caret (null when not in a table).</summary>
+        private bool? TableBandedState() =>
+            TableContextAtCaret() is { } ctx ? EditorTags.GetTableBanded(ctx.Table) : null;
+
+        /// <summary>
+        /// Toggle alternating-row shading on every table touching the selection.
+        /// Row 0 is never banded (treated as the header row). Original cell
+        /// backgrounds are snapshotted so toggling off restores them exactly.
+        /// Returns the new state of the caret's table.
+        /// </summary>
+        public bool ToggleTableBanding()
+        {
+            var bandBrush = BandingBrush();
+            foreach (var table in TablesTouchingSelection())
+            {
+                var rows = table.RowGroups.SelectMany(g => g.Rows).ToList();
+                if (EditorTags.GetTableBanded(table))
+                {
+                    if (EditorTags.GetTableBandingOriginals(table) is Dictionary<TableCell, Brush?> orig)
+                        foreach (var (cell, brush) in orig) cell.Background = brush;
+                    EditorTags.SetTableBandingOriginals(table, null);
+                    EditorTags.SetTableBanded(table, false);
+                }
+                else
+                {
+                    var originals = new Dictionary<TableCell, Brush?>();
+                    for (var r = 1; r < rows.Count; r++)
+                    {
+                        if (r % 2 == 0) continue; // band odd data rows only
+                        foreach (var cell in rows[r].Cells)
+                        {
+                            if (!originals.ContainsKey(cell)) originals[cell] = cell.Background;
+                            cell.Background = bandBrush;
+                        }
+                    }
+                    EditorTags.SetTableBandingOriginals(table, originals);
+                    EditorTags.SetTableBanded(table, true);
+                }
+            }
+            NoteStructureChanged();
+            SyncToolbar();
+            return TableBandedState() == true;
+        }
+
+        private Brush BandingBrush()
+        {
+            if (ThemeService.ParseColor(Metadata.AccentColor) is SolidColorBrush { Color: var c })
+                return new SolidColorBrush(Color.FromArgb(0x1F, c.R, c.G, c.B));
+            return new SolidColorBrush(Color.FromRgb(0xF2, 0xF2, 0xF2));
         }
 
         /// <summary>Set a record's character-level props as local values on a paragraph.</summary>
