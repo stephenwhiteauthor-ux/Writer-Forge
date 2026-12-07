@@ -8000,6 +8000,7 @@ namespace WriterForge.Editor.Controls
         private void NoteStructureChanged()
         {
             SetDirty(true);
+            if (!_suspendDirty) RenumberCaptions();
             if (CommentList.Count > 0) RefreshCommentHighlights();
             _pageTimer.Stop();
             _pageTimer.Start();
@@ -8969,6 +8970,70 @@ namespace WriterForge.Editor.Controls
             Document.CaretPosition = pos ?? para.ContentEnd;
             NoteStructureChanged();
             SetDirty(true);
+        }
+
+        /// <summary>
+        /// Renumber every caption paragraph ("Label N:") sequentially per label
+        /// in document order — the caption equivalent of Word's SEQ fields.
+        /// Runs on structure changes; writes only where numbers are wrong.
+        /// </summary>
+        private void RenumberCaptions()
+        {
+            var counters = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var fixes = new List<(Paragraph Para, int Start, int End, string Text)>();
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                if (EditorTags.GetStyleKey(p) != "StyleCaption") continue;
+                var raw = PlainText(p);
+                var lead = raw.Length - raw.TrimStart().Length;
+                var m = CaptionPattern.Match(raw.Trim());
+                if (!m.Success) continue;
+                var label = m.Groups["label"].Value;
+                var expected = counters.TryGetValue(label, out var n) ? n + 1 : 1;
+                counters[label] = expected;
+                var actual = int.TryParse(m.Groups["num"].Value, out var an) ? an : -1;
+                if (actual == expected) continue;
+                var numStart = lead + m.Groups["num"].Index;
+                fixes.Add((p, numStart, numStart + m.Groups["num"].Length, expected.ToString()));
+            }
+            foreach (var (para, s, e, text) in fixes)
+                ReplaceTextRange(para, s, e, text);
+        }
+
+        /// <summary>Insert a numbered caption paragraph just after the given block/paragraph.</summary>
+        private Paragraph InsertCaptionAfter(Block anchor, string label, int number)
+        {
+            var para = new Paragraph();
+            EditorTags.SetStyleKey(para, "StyleCaption");
+            if (_builtInStyles.TryGetValue("StyleCaption", out var capStyle)) para.Style = capStyle;
+            para.Inlines.Add(new Run($"{label} {number}: "));
+            para.Inlines.Add(new Run());
+
+            var (coll, list) = SiblingSnapshot(anchor);
+            var idx = list.IndexOf(anchor);
+            if (idx >= 0) list.Insert(idx + 1, para); else list.Add(para);
+            WriteSiblings(coll, list);
+            return para;
+        }
+
+        /// <summary>Insert a caption anchored to an image unit (main document only).</summary>
+        private void InsertCaptionForImage(RichTextBox rtb, (object Unit, bool IsBlock, Paragraph? Para) unit, string label)
+        {
+            var count = BlockTree.AllParagraphs(Document.Document)
+                .Count(p => EditorTags.GetStyleKey(p) == "StyleCaption"
+                    && CaptionPattern.Match(PlainCaptionText(p)) is { Success: true } m
+                    && m.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase));
+            Paragraph caption;
+            if (unit.IsBlock && unit.Unit is BlockUIContainer buc)
+                caption = InsertCaptionAfter(buc, label, count + 1);
+            else if (!unit.IsBlock && unit.Para is { } ip)
+                caption = InsertCaptionAfter(ip, label, count + 1);
+            else return;
+
+            NoteStructureChanged(); // triggers RenumberCaptions for exact sequence
+            var pos = caption.ContentEnd.GetPositionAtOffset(-1);
+            Document.CaretPosition = pos ?? caption.ContentEnd;
+            Document.Focus();
         }
 
         /// <summary>Insert a table of figures for the given caption label.</summary>
@@ -10948,6 +11013,18 @@ namespace WriterForge.Editor.Controls
                         if (isDoc) SetDirty(true); else NoteSliceImageEdit(rtb);
                     }
                 }));
+            }
+
+            if (isDoc && unit is { } capUnit)
+            {
+                var captionMenu = new MenuItem { Header = "Caption" };
+                foreach (var label in new[] { "Figure", "Table", "Equation" })
+                {
+                    var lbl = label;
+                    captionMenu.Items.Add(ActionItem(lbl, () =>
+                        InsertCaptionForImage(rtb, capUnit, lbl)));
+                }
+                menu.Items.Add(captionMenu);
             }
             menu.Items.Add(new Separator());
 

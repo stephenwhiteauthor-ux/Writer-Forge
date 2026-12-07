@@ -118,6 +118,21 @@ using WFTableCell = System.Windows.Documents.TableCell;
 using WFTableRowGroup = System.Windows.Documents.TableRowGroup;
 using WfBorderValues = DocumentFormat.OpenXml.Wordprocessing.BorderValues;
 using WfTableCellMargin = DocumentFormat.OpenXml.Wordprocessing.TableCellMargin;
+using WpDrawing = DocumentFormat.OpenXml.Wordprocessing.Drawing;
+using WpDrInline = DocumentFormat.OpenXml.Drawing.Wordprocessing.Inline;
+using WpDrExtent = DocumentFormat.OpenXml.Drawing.Wordprocessing.Extent;
+using WpDrDocProps = DocumentFormat.OpenXml.Drawing.Wordprocessing.DocProperties;
+using AGraphic = DocumentFormat.OpenXml.Drawing.Graphic;
+using AGraphicData = DocumentFormat.OpenXml.Drawing.GraphicData;
+using APic = DocumentFormat.OpenXml.Drawing.Pictures.Picture;
+using APicNv = DocumentFormat.OpenXml.Drawing.Pictures.NonVisualPictureProperties;
+using APicCNv = DocumentFormat.OpenXml.Drawing.Pictures.NonVisualDrawingProperties;
+using APicCNvPr = DocumentFormat.OpenXml.Drawing.Pictures.NonVisualPictureDrawingProperties;
+using APicBlipFill = DocumentFormat.OpenXml.Drawing.Pictures.BlipFill;
+using APicSpPr = DocumentFormat.OpenXml.Drawing.Pictures.ShapeProperties;
+using ABlip = DocumentFormat.OpenXml.Drawing.Blip;
+using WpImagePart = DocumentFormat.OpenXml.Packaging.ImagePart;
+using ImagePartType = DocumentFormat.OpenXml.Packaging.ImagePartType;
 
 namespace WriterForge.Editor.Services
 {
@@ -394,6 +409,9 @@ namespace WriterForge.Editor.Services
 
             public NumberingState(MainDocumentPart main) => _main = main;
 
+            /// <summary>The document part images/relationships are added to.</summary>
+            public MainDocumentPart Part => _main;
+
             /// <summary>Create a hyperlink relationship; returns its r:id.</summary>
             public string AddHyperlinkId(string url)
             {
@@ -496,6 +514,14 @@ namespace WriterForge.Editor.Services
                 case BlockUIContainer buc when buc.Child is Controls.CodeBlockControl code:
                     ExportCodeBlock(code, parent);
                     break;
+                case BlockUIContainer buc when ImageChild(buc.Child as DependencyObject) is { } blkImg:
+                {
+                    // Block-level image → own paragraph holding the drawing.
+                    var bp = new WpParagraph();
+                    ExportImageRun(blkImg, buc, bp, state);
+                    parent.AppendChild(bp);
+                    break;
+                }
             }
         }
 
@@ -586,6 +612,13 @@ namespace WriterForge.Editor.Services
                 case BlockUIContainer buc when buc.Child is Controls.CodeBlockControl code:
                     ExportCodeBlock(code, cell);
                     break;
+                case BlockUIContainer buc when ImageChild(buc.Child as DependencyObject) is { } cellImg:
+                {
+                    var bp = new WpParagraph();
+                    ExportImageRun(cellImg, buc, bp, state);
+                    cell.AppendChild(bp);
+                    break;
+                }
             }
         }
 
@@ -731,7 +764,10 @@ namespace WriterForge.Editor.Services
                     foreach (var nested in span.Inlines) ExportInline(nested, parent, state);
                     break;
                 case InlineUIContainer c:
-                    ExportContentControl(c, parent);
+                    if (c.Child is System.Windows.Controls.Image docImg)
+                        ExportImageRun(docImg, c, parent, state);
+                    else
+                        ExportContentControl(c, parent);
                     break;
             }
         }
@@ -781,6 +817,75 @@ namespace WriterForge.Editor.Services
         }
 
         private static int _sdtIdCounter = 1;
+        private static int _imageIdCounter = 1;
+
+        /// <summary>
+        /// Export an image as a w:drawing (wp:inline) with an image part and
+        /// wp:docPr@descr carrying the alt text — Word's native alt-text slot,
+        /// so accessibility metadata round-trips through .docx.
+        /// </summary>
+        private static void ExportImageRun(
+            System.Windows.Controls.Image img, DependencyObject unit,
+            OpenXmlComposite parent, NumberingState state)
+        {
+            if (img.Source is not System.Windows.Media.Imaging.BitmapSource bmp) return;
+            var png = ImageStore.PngBytes(bmp);
+            if (png is null) return;
+
+            var part = state.Part.AddImagePart(ImagePartType.Png);
+            using (var stream = part.GetStream(FileMode.Create))
+                stream.Write(png, 0, png.Length);
+            var relId = state.Part.GetIdOfPart(part);
+
+            // Size in EMU (1 DIP = 9525 EMU); fall back to natural pixels.
+            var w = !double.IsNaN(img.Width) ? img.Width : bmp.PixelWidth;
+            var h = !double.IsNaN(img.Height) ? img.Height : bmp.PixelHeight;
+            if (!double.IsNaN(img.MaxWidth) && img.MaxWidth > 0 && w > img.MaxWidth)
+            { h *= img.MaxWidth / w; w = img.MaxWidth; }
+            if (!double.IsNaN(img.MaxHeight) && img.MaxHeight > 0 && h > img.MaxHeight)
+            { w *= img.MaxHeight / h; h = img.MaxHeight; }
+
+            var id = _imageIdCounter++;
+            var alt = EditorTags.GetObjectAltText(unit);
+            var decorative = EditorTags.GetObjectDecorative(unit);
+            var descr = decorative ? "" : alt ?? "";
+
+            var inline = new WpDrInline();
+            inline.Append(new WpDrExtent { Cx = (int)(w * 9525), Cy = (int)(h * 9525) });
+            inline.Append(new WpDrDocProps
+            {
+                Id = (uint)id,
+                Name = $"Picture {id}",
+                Description = descr,
+            });
+
+            var pic = new APic();
+            pic.Append(new APicNv(
+                new APicCNv { Id = (uint)id, Name = $"Picture {id}", Description = descr },
+                new APicCNvPr()));
+            pic.Append(new APicBlipFill(new ABlip { Embed = relId }));
+            pic.Append(new APicSpPr());
+
+            var graphicData = new AGraphicData
+            {
+                Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture",
+            };
+            graphicData.Append(pic);
+            inline.Append(new AGraphic(graphicData));
+
+            var run = new WpRun();
+            run.Append(new WpDrawing(inline));
+            parent.AppendChild(run);
+        }
+
+        /// <summary>The Image inside an InlineUIContainer/BlockUIContainer child, if any.</summary>
+        private static System.Windows.Controls.Image? ImageChild(DependencyObject? unitChild)
+        {
+            if (unitChild is System.Windows.Controls.Image img) return img;
+            if (unitChild is System.Windows.Controls.Border { Child: System.Windows.Controls.Image bimg })
+                return bimg;
+            return null;
+        }
 
         private static string? MapStyleKey(string? key, Paragraph paragraph)
         {
@@ -1622,14 +1727,92 @@ namespace WriterForge.Editor.Services
                 .Select(li => li.DisplayText?.Value ?? li.Value?.ToString() ?? "")
                 .Where(s => s.Length > 0));
 
-        private static Run? ImportRun(WpRun wpRun, bool deleted, ImportState state,
+        /// <summary>
+        /// w:drawing → InlineUIContainer(Image). Reads wp:inline/wp:anchor by
+        /// local name so anchor positioning and future drawing types degrade
+        /// gracefully; alt text comes from wp:docPr@descr (with pic:cNvPr@descr
+        /// as fallback), matching what <see cref="ExportImageRun"/> writes.
+        /// </summary>
+        private static InlineUIContainer? TryImportDrawing(WpDrawing drawing, ImportState state)
+        {
+            var frame = drawing.ChildElements
+                .FirstOrDefault(e => e.LocalName is "inline" or "anchor");
+            if (frame is null) return null;
+
+            string? alt = null, relId = null;
+            long cx = 0, cy = 0;
+            foreach (var el in frame.Descendants())
+            {
+                switch (el.LocalName)
+                {
+                    case "docPr" when alt is null:
+                        alt = Attr(el, "descr");
+                        break;
+                    case "cNvPr" when alt is null:
+                        alt = Attr(el, "descr");
+                        break;
+                    case "extent":
+                        cx = AttrLong(el, "cx"); cy = AttrLong(el, "cy");
+                        break;
+                    case "blip":
+                        relId ??= Attr(el, "embed") ?? Attr(el, "link");
+                        break;
+                }
+            }
+            if (relId is null || state.Main.GetPartById(relId) is not WpImagePart part)
+                return null;
+
+            System.Windows.Media.Imaging.BitmapImage bmp;
+            try
+            {
+                bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                using (var s = part.GetStream()) bmp.StreamSource = s;
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.EndInit();
+                bmp.Freeze();
+            }
+            catch { return null; }
+
+            var img = new System.Windows.Controls.Image
+            {
+                Source = bmp,
+                Stretch = Stretch.Uniform,
+                MaxWidth = 480,
+            };
+            if (cx > 0 && cy > 0)
+            {
+                img.Width = cx / 9525.0;
+                img.Height = cy / 9525.0;
+            }
+            var container = new InlineUIContainer(img);
+            if (!string.IsNullOrEmpty(alt)) EditorTags.SetObjectAltText(container, alt);
+            EditorTags.EnsureObjectId(container);
+            return container;
+        }
+
+        private static string? Attr(OpenXmlElement el, string localName)
+        {
+            foreach (var a in el.GetAttributes())
+                if (a.LocalName == localName) return a.Value;
+            return null;
+        }
+
+        private static long AttrLong(OpenXmlElement el, string localName) =>
+            long.TryParse(Attr(el, localName), out var v) ? v : 0;
+
+        private static Inline? ImportRun(WpRun wpRun, bool deleted, ImportState state,
             IReadOnlyList<OpenXmlElement>? runFallbacks)
         {
             var sb = new System.Text.StringBuilder();
+            InlineUIContainer? imageInline = null;
             foreach (var node in wpRun.ChildElements)
             {
                 switch (node)
                 {
+                    case WpDrawing drawing:
+                        imageInline ??= TryImportDrawing(drawing, state);
+                        break;
                     case WpText text:
                         sb.Append(text.Text);
                         break;
@@ -1654,6 +1837,9 @@ namespace WriterForge.Editor.Services
             }
 
             var content = sb.ToString();
+
+            // A run carrying only a drawing → the image itself.
+            if (imageInline is not null && content.Length == 0) return imageInline;
 
             // rPr cascade: direct → character style (w:rStyle chain) →
             // paragraph style chain → docDefaults. First source wins per

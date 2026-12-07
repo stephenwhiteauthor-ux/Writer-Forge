@@ -63,7 +63,8 @@ namespace WriterForge.Editor.Services
             _ => null,
         };
 
-        private static string? EncodePng(BitmapSource? src)
+        /// <summary>Encode a BitmapSource as PNG bytes (null when not encodable).</summary>
+        internal static byte[]? PngBytes(BitmapSource? src)
         {
             if (src is null) return null;
             try
@@ -72,10 +73,13 @@ namespace WriterForge.Editor.Services
                 enc.Frames.Add(BitmapFrame.Create(src));
                 using var ms = new MemoryStream();
                 enc.Save(ms);
-                return Convert.ToBase64String(ms.ToArray());
+                return ms.ToArray();
             }
             catch { return null; }
         }
+
+        private static string? EncodePng(BitmapSource? src) =>
+            PngBytes(src) is { } bytes ? Convert.ToBase64String(bytes) : null;
 
         private static BitmapImage? DecodePng(string? b64)
         {
