@@ -37,6 +37,10 @@ namespace WriterForge.Editor.Controls
         /// <summary>Raised when the selection/caret moves inside a body editor.</summary>
         public event EventHandler? BodySelectionChanged;
 
+        /// <summary>Raised for each editable page-body RichTextBox as it is created,
+        /// so the host can attach interaction handlers (image drag/resize).</summary>
+        public event Action<RichTextBox>? BodyEditorCreated;
+
         /// <summary>Raised when a page header/footer is edited: (slot, header, footer).</summary>
         public event Action<string, string?, string?>? HeaderFooterEdited;
 
@@ -481,6 +485,7 @@ namespace WriterForge.Editor.Controls
                 rtb.GotFocus += (_, _) => _lastFocusedBody = rtb;
                 rtb.SelectionChanged += (_, _) => BodySelectionChanged?.Invoke(this, EventArgs.Empty);
                 _bodyEditors.Add(rtb);
+                BodyEditorCreated?.Invoke(rtb);
                 bodyHost = rtb;
             }
             else

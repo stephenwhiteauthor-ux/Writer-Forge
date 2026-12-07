@@ -167,6 +167,14 @@ namespace WriterForge.Editor.Controls
                 _pageEditTimer.Start();
             };
             PagePreview.BodySelectionChanged += (_, _) => { SyncToolbar(); RefreshActiveStyleHighlight(); };
+            // Page-view slices are separate RichTextBoxes — give them the same
+            // image drag/resize handling as the master editor.
+            PagePreview.BodyEditorCreated += rtb =>
+            {
+                rtb.PreviewMouseLeftButtonDown += Document_PreviewMouseLeftButtonDown;
+                rtb.PreviewMouseMove += Document_PreviewMouseMove;
+                rtb.PreviewMouseLeftButtonUp += Document_PreviewMouseLeftButtonUp;
+            };
             PagePreview.HeaderFooterEdited += (slot, h, f) =>
             {
                 switch (slot)
@@ -717,33 +725,42 @@ namespace WriterForge.Editor.Controls
         private double _resizeStartW;   // rendered width at drag start
         private double _resizeAspect;   // width / height
         private bool _resizeActive;
+        private RichTextBox? _resizeRtb;
 
         private object? _dragUnit;      // InlineUIContainer or BlockUIContainer being moved
         private bool _dragIsBlock;
         private Paragraph? _dragPara;   // source paragraph for inline units
         private Image? _dragImage;      // for ghost sizing
-        private Point _dragDownPt;      // mouse pos (Document coords) at button-down
+        private RichTextBox? _dragRtb;  // editor hosting the drag (Document or a page slice)
+        private Point _dragDownPt;      // mouse pos (rtb coords) at button-down
         private bool _dragMoved;
         private System.Windows.Shapes.Rectangle? _dragGhost;
 
         private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            var rtb = sender as RichTextBox ?? Document;
             if (e.ClickCount == 1)
             {
-                var hit = ImageUnitAt(e.OriginalSource as DependencyObject);
+                var hit = ImageUnitAt(e.OriginalSource as DependencyObject, rtb.Document);
                 if (hit is { } h)
                 {
-                    if (TryBeginImageResize(e, h.Img)) return;
-                    // body click: remember the unit; a drag beyond the threshold
-                    // becomes a move (plain clicks still select the image)
-                    _dragUnit = h.Unit;
-                    _dragIsBlock = h.IsBlock;
-                    _dragPara = h.Para;
-                    _dragImage = h.Img;
-                    _dragMoved = false;
-                    _dragDownPt = e.GetPosition(Document);
+                    // block images can't merge back from page slices — main doc only
+                    if (!(h.IsBlock && !ReferenceEquals(rtb, Document)))
+                    {
+                        if (TryBeginImageResize(e, h.Img, rtb)) return;
+                        // body click: remember the unit; a drag beyond the threshold
+                        // becomes a move (plain clicks still select the image)
+                        _dragUnit = h.Unit;
+                        _dragIsBlock = h.IsBlock;
+                        _dragPara = h.Para;
+                        _dragImage = h.Img;
+                        _dragRtb = rtb;
+                        _dragMoved = false;
+                        _dragDownPt = e.GetPosition(rtb);
+                    }
                 }
             }
+            if (!ReferenceEquals(rtb, Document)) return;
             if (!_automaticWordSelection || e.ClickCount != 2) return;
             Dispatcher.BeginInvoke(() =>
             {
@@ -776,7 +793,7 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>The image plus its movable container (inline or block)
         /// under a mouse source, or null when the click isn't on an image.</summary>
-        private (Image Img, object Unit, bool IsBlock, Paragraph? Para)? ImageUnitAt(DependencyObject? src)
+        private (Image Img, object Unit, bool IsBlock, Paragraph? Para)? ImageUnitAt(DependencyObject? src, FlowDocument doc)
         {
             var img = FindAncestor<Image>(src) ?? FindDescendant<Image>(src);
             if (img?.Source is null) return null;
@@ -792,12 +809,12 @@ namespace WriterForge.Editor.Controls
             }
 
             // fallback: scan the document for the container holding this image
-            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            foreach (var p in BlockTree.AllParagraphs(doc))
                 foreach (var inline in p.Inlines)
                     if (inline is InlineUIContainer c &&
                         FindDescendant<Image>(c.Child as DependencyObject) == img)
                         return (img, c, false, p);
-            foreach (var buc in AllBlockUIContainers(Document.Document.Blocks))
+            foreach (var buc in AllBlockUIContainers(doc.Blocks))
                 if (FindDescendant<Image>(buc.Child as DependencyObject) == img)
                     return (img, buc, true, null);
             return null;
@@ -828,7 +845,7 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Begin a corner-drag resize when the click lands in the
         /// bottom-right grab zone of an image. Returns true if handled.</summary>
-        private bool TryBeginImageResize(MouseButtonEventArgs e, Image img)
+        private bool TryBeginImageResize(MouseButtonEventArgs e, Image img, RichTextBox rtb)
         {
             var w = img.ActualWidth > 0 ? img.ActualWidth : img.RenderSize.Width;
             var h = img.ActualHeight > 0 ? img.ActualHeight : img.RenderSize.Height;
@@ -848,13 +865,15 @@ namespace WriterForge.Editor.Controls
             img.Height = h;
             img.MaxWidth = double.PositiveInfinity;
             _resizeActive = true;
-            Document.CaptureMouse();
+            _resizeRtb = rtb;
+            rtb.CaptureMouse();
             e.Handled = true;
             return true;
         }
 
         private void Document_PreviewMouseMove(object sender, MouseEventArgs e)
         {
+            var rtb = sender as RichTextBox ?? Document;
             if (_resizeActive && _resizeImage is not null)
             {
                 var p = e.GetPosition(_resizeImage);
@@ -864,14 +883,14 @@ namespace WriterForge.Editor.Controls
                 e.Handled = true;
                 return;
             }
-            if (_dragUnit is null) return;
-            var pt = e.GetPosition(Document);
+            if (_dragUnit is null || _dragRtb is null) return;
+            var pt = e.GetPosition(rtb);
             if (!_dragMoved)
             {
                 if (Math.Abs(pt.X - _dragDownPt.X) < 4 && Math.Abs(pt.Y - _dragDownPt.Y) < 4)
                     return;
                 _dragMoved = true;
-                Document.CaptureMouse();
+                rtb.CaptureMouse();
                 ShowDragGhost();
             }
             MoveDragGhost(pt);
@@ -880,27 +899,41 @@ namespace WriterForge.Editor.Controls
 
         private void Document_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
+            var rtb = sender as RichTextBox ?? Document;
             if (_resizeActive)
             {
                 _resizeActive = false;
-                if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
+                var rr = _resizeRtb ?? rtb;
+                _resizeRtb = null;
+                if (rr.IsMouseCaptured) rr.ReleaseMouseCapture();
                 _resizeImage = null;
-                SetDirty(true);
+                NoteSliceImageEdit(rr);
                 e.Handled = true;
                 return;
             }
-            if (_dragUnit is null) return;
+            if (_dragUnit is null || _dragRtb is null) return;
+            var dr = _dragRtb;
             var moved = _dragMoved;
-            var pt = e.GetPosition(Document);
-            if (moved) DropImageDrag(pt);
+            var pt = e.GetPosition(dr);
+            if (moved) DropImageDrag(dr, pt);
             HideDragGhost();
-            if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
+            if (dr.IsMouseCaptured) dr.ReleaseMouseCapture();
             _dragUnit = null;
             _dragIsBlock = false;
             _dragPara = null;
             _dragImage = null;
+            _dragRtb = null;
             _dragMoved = false;
             if (moved) e.Handled = true;
+        }
+
+        /// <summary>Slice-RTB image edits don't raise the main document's
+        /// TextChanged — kick the merge timer so they reach the master doc.</summary>
+        private void NoteSliceImageEdit(RichTextBox rtb)
+        {
+            if (ReferenceEquals(rtb, Document)) { SetDirty(true); return; }
+            _pageEditTimer.Stop();
+            _pageEditTimer.Start();
         }
 
         // ---------- Image drag-move drop ----------
@@ -923,10 +956,10 @@ namespace WriterForge.Editor.Controls
             OverlayCanvas.Children.Add(_dragGhost);
         }
 
-        private void MoveDragGhost(Point ptDoc)
+        private void MoveDragGhost(Point ptRtb)
         {
-            if (_dragGhost is null) return;
-            var o = Document.TransformToVisual(OverlayCanvas).Transform(ptDoc);
+            if (_dragGhost is null || _dragRtb is null) return;
+            var o = _dragRtb.TransformToVisual(OverlayCanvas).Transform(ptRtb);
             Canvas.SetLeft(_dragGhost, o.X - _dragGhost.Width / 2);
             Canvas.SetTop(_dragGhost, o.Y - _dragGhost.Height / 2);
         }
@@ -943,20 +976,21 @@ namespace WriterForge.Editor.Controls
         private void CancelImageDrag()
         {
             HideDragGhost();
-            if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
+            if (_dragRtb?.IsMouseCaptured == true) _dragRtb.ReleaseMouseCapture();
             _dragUnit = null;
             _dragIsBlock = false;
             _dragPara = null;
             _dragImage = null;
+            _dragRtb = null;
             _dragMoved = false;
         }
 
         /// <summary>The paragraph whose line is vertically nearest the point.</summary>
-        private Paragraph? NearestParagraph(Point pt)
+        private Paragraph? NearestParagraph(FlowDocument doc, Point pt)
         {
             Paragraph? best = null;
             var bestD = double.MaxValue;
-            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            foreach (var p in BlockTree.AllParagraphs(doc))
             {
                 var r = p.ContentStart.GetCharacterRect(LogicalDirection.Forward);
                 if (r.IsEmpty) continue;
@@ -980,9 +1014,10 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Move the dragged image unit to the drop point.</summary>
-        private void DropImageDrag(Point pt)
+        private void DropImageDrag(RichTextBox rtb, Point pt)
         {
-            var para = NearestParagraph(pt);
+            var doc = rtb.Document;
+            var para = NearestParagraph(doc, pt);
             if (para is null) return;
 
             if (_dragIsBlock && _dragUnit is BlockUIContainer buc)
@@ -1008,12 +1043,12 @@ namespace WriterForge.Editor.Controls
                 var pos = PointerInParagraph(para, pt.X);
                 var srcPara = _dragPara ?? c.Parent as Paragraph;
                 if (srcPara is not null) srcPara.Inlines.Remove(c);
-                InsertInlineAtPointer(c, pos);
+                InsertInlineAtPointer(rtb, c, pos);
             }
             else return;
 
-            NoteStructureChanged();
-            SetDirty(true);
+            if (ReferenceEquals(rtb, Document)) NoteStructureChanged();
+            else NoteSliceImageEdit(rtb);
         }
 
         private void Document_SelectionChanged(object sender, RoutedEventArgs e)
@@ -4337,17 +4372,17 @@ namespace WriterForge.Editor.Controls
         }
 
         private void InsertInlineAtCaret(Inline container)
-            => InsertInlineAtPointer(container, Document.CaretPosition);
+            => InsertInlineAtPointer(Document, container, Document.CaretPosition);
 
-        /// <summary>Insert an inline at an arbitrary text position (used by
-        /// drag-move drops as well as caret inserts).</summary>
-        private void InsertInlineAtPointer(Inline container, TextPointer pos)
+        /// <summary>Insert an inline at an arbitrary text position in the given
+        /// editor (used by drag-move drops as well as caret inserts).</summary>
+        private void InsertInlineAtPointer(RichTextBox rtb, Inline container, TextPointer pos)
         {
             var paragraph = pos.Paragraph;
             if (paragraph is null)
             {
                 paragraph = new Paragraph();
-                Document.Document.Blocks.Add(paragraph);
+                rtb.Document.Blocks.Add(paragraph);
                 pos = paragraph.ContentStart;
             }
 
@@ -4372,7 +4407,7 @@ namespace WriterForge.Editor.Controls
             else paragraph.Inlines.Add(container);
             // caret lands just after the inserted inline, not at paragraph end —
             // consecutive inserts stay sequential instead of jumping away
-            Document.CaretPosition = container.ContentEnd;
+            rtb.CaretPosition = container.ContentEnd;
         }
 
         /// <summary>Insert a sequence of inlines at the caret (equations, etc.).
