@@ -175,8 +175,15 @@ namespace WriterForge.Editor.Controls
                 rtb.PreviewMouseMove += Document_PreviewMouseMove;
                 rtb.PreviewMouseLeftButtonUp += Document_PreviewMouseLeftButtonUp;
             };
+            _hitImageFilter = HitImageFilter;
             _imgAdorner.Children.Add(_adornerFrame);
-            _imgAdorner.Children.Add(_adornerHandle);
+            foreach (var h in new[] { _adornerHandleBR, _adornerHandleR, _adornerHandleB })
+            {
+                h.Fill = new SolidColorBrush(SystemColors.HighlightColor);
+                h.Stroke = Brushes.White;
+                h.StrokeThickness = 1;
+                _imgAdorner.Children.Add(h);
+            }
             OverlayCanvas.Children.Add(_imgAdorner);
             PagePreview.HeaderFooterEdited += (slot, h, f) =>
             {
@@ -739,21 +746,25 @@ namespace WriterForge.Editor.Controls
         private bool _dragMoved;
         private System.Windows.Shapes.Rectangle? _dragGhost;
 
-        // hover adorner: frame + resize handle shown over the image under the cursor
+        // hover adorner: frame + resize handles shown over the image under the cursor
         private readonly Canvas _imgAdorner = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
         private readonly System.Windows.Shapes.Rectangle _adornerFrame = new()
         {
             Stroke = SystemColors.HighlightBrush, StrokeThickness = 1.5,
             Fill = Brushes.Transparent,
         };
-        private readonly System.Windows.Shapes.Rectangle _adornerHandle = new()
-        {
-            Width = 12, Height = 12,
-            Fill = new SolidColorBrush(SystemColors.HighlightColor),
-            Stroke = Brushes.White, StrokeThickness = 1,
-        };
+        private readonly System.Windows.Shapes.Rectangle _adornerHandleBR = new() { Width = 12, Height = 12 };
+        private readonly System.Windows.Shapes.Rectangle _adornerHandleR = new() { Width = 10, Height = 18 };
+        private readonly System.Windows.Shapes.Rectangle _adornerHandleB = new() { Width = 18, Height = 10 };
         private Image? _adornerImg;
         private RichTextBox? _adornerRtb;
+        private Rect _zoneBR, _zoneR, _zoneB;   // handle hit zones, OverlayCanvas coords
+        private string _resizeMode = "br";
+        private double _resizeStartH;
+        private bool _cursorOwned;
+        private Image? _hitImg;
+        private RichTextBox? _hitRtb;
+        private readonly HitTestResultCallback _hitImageFilter;
 
         private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -877,23 +888,21 @@ namespace WriterForge.Editor.Controls
             return BeginImageResize(e, img, rtb, p);
         }
 
-        /// <summary>Start resize when the click lands on the visible adorner
-        /// handle (bottom-right of the hovered image).</summary>
+        /// <summary>Start resize when the click lands on a visible adorner
+        /// handle (corner or edges of the hovered image).</summary>
         private bool TryBeginHandleResize(MouseButtonEventArgs e, RichTextBox rtb)
         {
             if (_adornerImg?.Source is null || _adornerRtb != rtb ||
                 _imgAdorner.Visibility != Visibility.Visible) return false;
             var pt = e.GetPosition(OverlayCanvas);
-            var hx = Canvas.GetLeft(_imgAdorner) + _imgAdorner.Width - 12;
-            var hy = Canvas.GetTop(_imgAdorner) + _imgAdorner.Height - 12;
-            // generous zone around the 12px handle
-            if (!new Rect(hx - 8, hy - 8, 28, 28).Contains(pt)) return false;
-            var img = _adornerImg;
-            var p = e.GetPosition(img);
-            return BeginImageResize(e, img, rtb, p);
+            string? mode = _zoneBR.Contains(pt) ? "br"
+                        : _zoneR.Contains(pt) ? "right"
+                        : _zoneB.Contains(pt) ? "bottom" : null;
+            if (mode is null) return false;
+            return BeginImageResize(e, _adornerImg, rtb, e.GetPosition(_adornerImg), mode);
         }
 
-        private bool BeginImageResize(MouseButtonEventArgs e, Image img, RichTextBox rtb, Point grab)
+        private bool BeginImageResize(MouseButtonEventArgs e, Image img, RichTextBox rtb, Point grab, string mode = "br")
         {
             var w = img.ActualWidth > 0 ? img.ActualWidth : img.RenderSize.Width;
             var h = img.ActualHeight > 0 ? img.ActualHeight : img.RenderSize.Height;
@@ -902,6 +911,8 @@ namespace WriterForge.Editor.Controls
             _resizeImage = img;
             _resizeGrab = grab;
             _resizeStartW = w;
+            _resizeStartH = h;
+            _resizeMode = mode;
             _resizeAspect = img.Source is BitmapSource bs && bs.PixelHeight > 0
                 ? bs.PixelWidth / (double)bs.PixelHeight : w / h;
             // lock the current rendered size and lift any MaxWidth cap so the
@@ -918,7 +929,23 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Image hover adorner ----------
 
-        /// <summary>Track the image under the cursor and keep the adorner on it.</summary>
+        /// <summary>Hit-test callback: first Image (with a source) whose
+        /// visual ancestors include a RichTextBox.</summary>
+        private HitTestResultBehavior HitImageFilter(HitTestResult r)
+        {
+            if (r.VisualHit is Image img && img.Source is not null &&
+                FindAncestor<RichTextBox>(img) is not null)
+            {
+                _hitImg = img;
+                _hitRtb = FindAncestor<RichTextBox>(img);
+                return HitTestResultBehavior.Stop;
+            }
+            return HitTestResultBehavior.Continue;
+        }
+
+        /// <summary>Track the image under the cursor and keep the adorner on it.
+        /// Uses a real hit-test rather than OriginalSource, which can be any
+        /// wrapper visual and made the lookup unreliable.</summary>
         private void UpdateImageAdorner(RichTextBox rtb, MouseEventArgs e)
         {
             if (_resizeActive || _dragMoved || e.LeftButton == MouseButtonState.Pressed)
@@ -926,11 +953,36 @@ namespace WriterForge.Editor.Controls
                 HideImageAdorner();
                 return;
             }
-            var src = e.OriginalSource as DependencyObject;
-            var img = FindAncestor<Image>(src)
-                ?? (src is Border or Decorator ? FindDescendant<Image>(src) : null);
-            if (img?.Source is null) { HideImageAdorner(); return; }
-            ShowImageAdorner(rtb, img);
+            _hitImg = null;
+            _hitRtb = null;
+            try
+            {
+                VisualTreeHelper.HitTest(this, null, _hitImageFilter,
+                    new PointHitTestParameters(e.GetPosition(this)));
+            }
+            catch { }
+            if (_hitImg?.Source is null || _hitRtb is null) { HideImageAdorner(); return; }
+            ShowImageAdorner(_hitRtb, _hitImg);
+            UpdateAdornerCursor(rtb, e);
+        }
+
+        /// <summary>Resize/move cursor feedback while the adorner is visible.</summary>
+        private void UpdateAdornerCursor(RichTextBox rtb, MouseEventArgs e)
+        {
+            if (_imgAdorner.Visibility == Visibility.Visible && _adornerRtb == rtb)
+            {
+                var pt = e.GetPosition(OverlayCanvas);
+                rtb.Cursor = _zoneBR.Contains(pt) ? Cursors.SizeNWSE
+                           : _zoneR.Contains(pt) ? Cursors.SizeWE
+                           : _zoneB.Contains(pt) ? Cursors.SizeNS
+                           : Cursors.SizeAll;
+                _cursorOwned = true;
+            }
+            else if (_cursorOwned)
+            {
+                rtb.Cursor = null;
+                _cursorOwned = false;
+            }
         }
 
         private void ShowImageAdorner(RichTextBox rtb, Image img)
@@ -949,8 +1001,18 @@ namespace WriterForge.Editor.Controls
                 _imgAdorner.Height = b.Height;
                 _adornerFrame.Width = b.Width;
                 _adornerFrame.Height = b.Height;
-                Canvas.SetLeft(_adornerHandle, b.Width - 12);
-                Canvas.SetTop(_adornerHandle, b.Height - 12);
+                // bottom-right corner handle
+                Canvas.SetLeft(_adornerHandleBR, w - 12);
+                Canvas.SetTop(_adornerHandleBR, h - 12);
+                _zoneBR = new Rect(b.X + w - 20, b.Y + h - 20, 28, 28);
+                // right-edge handle
+                Canvas.SetLeft(_adornerHandleR, w - 5);
+                Canvas.SetTop(_adornerHandleR, h / 2 - 9);
+                _zoneR = new Rect(b.X + w - 13, b.Y + h / 2 - 17, 26, 34);
+                // bottom-edge handle
+                Canvas.SetLeft(_adornerHandleB, w / 2 - 9);
+                Canvas.SetTop(_adornerHandleB, h - 5);
+                _zoneB = new Rect(b.X + w / 2 - 17, b.Y + h - 13, 34, 26);
                 Canvas.SetLeft(_imgAdorner, b.X);
                 Canvas.SetTop(_imgAdorner, b.Y);
                 _imgAdorner.Visibility = Visibility.Visible;
@@ -961,8 +1023,14 @@ namespace WriterForge.Editor.Controls
         private void HideImageAdorner()
         {
             _imgAdorner.Visibility = Visibility.Collapsed;
+            var host = _adornerRtb;
             _adornerImg = null;
             _adornerRtb = null;
+            if (_cursorOwned && host is not null)
+            {
+                host.Cursor = null;
+                _cursorOwned = false;
+            }
         }
 
         private void Document_PreviewMouseMove(object sender, MouseEventArgs e)
@@ -972,9 +1040,19 @@ namespace WriterForge.Editor.Controls
             if (_resizeActive && _resizeImage is not null)
             {
                 var p = e.GetPosition(_resizeImage);
-                var newW = Math.Clamp(_resizeStartW + (p.X - _resizeGrab.X), 16, 8192);
+                double newW, newH;
+                if (_resizeMode == "bottom")
+                {
+                    newH = Math.Clamp(_resizeStartH + (p.Y - _resizeGrab.Y), 16, 8192);
+                    newW = newH * _resizeAspect;
+                }
+                else
+                {
+                    newW = Math.Clamp(_resizeStartW + (p.X - _resizeGrab.X), 16, 8192);
+                    newH = newW / _resizeAspect;
+                }
                 _resizeImage.Width = newW;
-                _resizeImage.Height = newW / _resizeAspect;
+                _resizeImage.Height = newH;
                 e.Handled = true;
                 return;
             }
