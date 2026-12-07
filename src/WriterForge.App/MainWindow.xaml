@@ -488,9 +488,7 @@
         <RibbonGroupSizeDefinition IsCollapsed="True"/>
     </RibbonGroup.GroupSizeDefinitions>
 
-                    <local:MenuButton Label="Pictures" ToolTip="Insert picture" SmallImageSource="pack://application:,,,/assets/icons/pictures.png" LargeImageSource="pack://application:,,,/assets/icons/pictures.png">
-                        <MenuItem Header="This Device..." Click="InsertImage_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/this-device-s2e-s2e-s2e.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
-                    </local:MenuButton>
+                    <RibbonButton Label="Picture" ToolTip="Insert picture from this device" Click="InsertImage_Click" SmallImageSource="pack://application:,,,/assets/icons/pictures.png" LargeImageSource="pack://application:,,,/assets/icons/pictures.png"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Links">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>
