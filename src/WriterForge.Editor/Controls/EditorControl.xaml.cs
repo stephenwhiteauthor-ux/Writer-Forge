@@ -405,6 +405,15 @@ namespace WriterForge.Editor.Controls
             PdfExportService.Export(Document.Document, path, Metadata);
         }
 
+        /// <summary>
+        /// Exports a selectable-text, semantically tagged PDF (PDF/UA-1) for
+        /// screen readers. Reflows content — layout differs from page view.
+        /// </summary>
+        public void ExportTaggedPdf(string path)
+        {
+            PdfExportService.ExportTagged(Document.Document, path, Metadata);
+        }
+
         private void SetDirty(bool dirty)
         {
             // Any mutation can shift tab-expansion geometry — re-measure on idle.

@@ -918,6 +918,28 @@ public partial class MainWindow : RibbonWindow
         }
     }
 
+    private void ExportTaggedPdf_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export as Tagged PDF (accessible)",
+            Filter = "PDF document (*.pdf)|*.pdf",
+            DefaultExt = ".pdf",
+            AddExtension = true,
+            FileName = _filePath is null ? "Untitled-tagged.pdf" : Path.GetFileNameWithoutExtension(_filePath) + "-tagged.pdf",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            Editor.ExportTaggedPdf(dialog.FileName);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not export the tagged PDF:\n{ex.Message}", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
     private void ExportMarkdown_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new SaveFileDialog
