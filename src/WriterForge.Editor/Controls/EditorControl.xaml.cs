@@ -2497,18 +2497,27 @@ namespace WriterForge.Editor.Controls
                 prevLevel = level;
             }
             var imgCount = 0;
+            void CheckImage(DependencyObject unit, Paragraph? para)
+            {
+                imgCount++;
+                var alt = EditorTags.GetObjectAltText(unit);
+                if (EditorTags.GetObjectDecorative(unit) || !string.IsNullOrWhiteSpace(alt))
+                    return;
+                items.Add(new ReviewItem
+                {
+                    Text = "Image has no alt text (screen readers cannot describe it)",
+                    Paragraph = para,
+                });
+            }
             foreach (var inline in BlockTree.AllInlines(Document.Document))
             {
                 if (inline is InlineUIContainer c && c.Child is System.Windows.Controls.Image)
-                {
-                    imgCount++;
-                    var para = c.Parent as Paragraph ?? FindAncestorParagraph(c);
-                    items.Add(new ReviewItem
-                    {
-                        Text = "Image has no alt text (screen readers cannot describe it)",
-                        Paragraph = para,
-                    });
-                }
+                    CheckImage(c, c.Parent as Paragraph ?? FindAncestorParagraph(c));
+            }
+            foreach (var buc in DocumentObjects())
+            {
+                if (FindDescendant<System.Windows.Controls.Image>(buc.Child as DependencyObject) is not null)
+                    CheckImage(buc, null);
             }
             if (items.Count == 0 && imgCount == 0)
                 items.Add(new ReviewItem { Text = "No accessibility issues found." });
@@ -4522,7 +4531,9 @@ namespace WriterForge.Editor.Controls
                     MaxWidth = 480,
                     Stretch = Stretch.Uniform,
                 };
-                InsertInlineAtCaret(new InlineUIContainer(image));
+                var container = new InlineUIContainer(image);
+                EditorTags.EnsureObjectId(container);
+                InsertInlineAtCaret(container);
                 if (_imagePlaceholders) ApplyImagePlaceholders();
             }
             catch
@@ -10918,6 +10929,26 @@ namespace WriterForge.Editor.Controls
             var canDelete = unit is { IsBlock: false } || isDoc;
             if (canDelete && unit is not null)
                 menu.Items.Add(ActionItem("Delete", () => DeleteImageUnit(rtb, unit.Value)));
+
+            if (unit is { } u)
+            {
+                var container = (DependencyObject)u.Unit;
+                menu.Items.Add(ActionItem("Alt Text…", () =>
+                {
+                    var dlg = new Windows.AltTextWindow(
+                        EditorTags.GetObjectAltText(container),
+                        EditorTags.GetObjectDecorative(container))
+                    { Owner = Window.GetWindow(this) };
+                    if (dlg.ShowDialog() == true)
+                    {
+                        EditorTags.SetObjectAltText(container,
+                            dlg.Decorative || dlg.AltText.Length == 0 ? null : dlg.AltText);
+                        EditorTags.SetObjectDecorative(container, dlg.Decorative);
+                        EditorTags.EnsureObjectId(container);
+                        if (isDoc) SetDirty(true); else NoteSliceImageEdit(rtb);
+                    }
+                }));
+            }
             menu.Items.Add(new Separator());
 
             if (img.Source is BitmapSource { PixelWidth: > 0 } bs)

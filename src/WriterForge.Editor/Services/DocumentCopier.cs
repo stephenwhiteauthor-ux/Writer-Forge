@@ -95,18 +95,47 @@ namespace WriterForge.Editor.Services
         {
             var dst = new InlineUIContainer();
             if (src.Child is System.Windows.Controls.Image img)
+                dst.Child = CopyImage(img);
+            EditorTags.CopyObjectMeta(src, dst);
+            return dst;
+        }
+
+        /// <summary>Clone an Image element sharing its (frozen) bitmap source.</summary>
+        internal static System.Windows.Controls.Image CopyImage(System.Windows.Controls.Image img)
+        {
+            var copy = new System.Windows.Controls.Image
             {
-                var copy = new System.Windows.Controls.Image
+                Source = img.Source,
+                Stretch = img.Stretch,
+                MaxWidth = img.MaxWidth,
+                MaxHeight = img.MaxHeight,
+                HorizontalAlignment = img.HorizontalAlignment,
+            };
+            if (!double.IsNaN(img.Width)) copy.Width = img.Width;
+            if (!double.IsNaN(img.Height)) copy.Height = img.Height;
+            return copy;
+        }
+
+        /// <summary>
+        /// Clone a BlockUIContainer holding an image (Border-wrapped or bare).
+        /// Other UI children (code blocks, trees) still can't be copied.
+        /// </summary>
+        private static BlockUIContainer? CopyImageBlock(BlockUIContainer src)
+        {
+            var border = src.Child as System.Windows.Controls.Border;
+            var img = (border?.Child ?? src.Child) as System.Windows.Controls.Image;
+            if (img is null) return null;
+
+            var copyImg = CopyImage(img);
+            UIElement newChild = border is not null
+                ? new System.Windows.Controls.Border
                 {
-                    Source = img.Source,
-                    Stretch = img.Stretch,
-                    MaxWidth = img.MaxWidth,
-                    MaxHeight = img.MaxHeight,
-                };
-                if (!double.IsNaN(img.Width)) copy.Width = img.Width;
-                if (!double.IsNaN(img.Height)) copy.Height = img.Height;
-                dst.Child = copy;
-            }
+                    Child = copyImg,
+                    HorizontalAlignment = border.HorizontalAlignment,
+                }
+                : copyImg;
+            var dst = new BlockUIContainer(newChild);
+            EditorTags.CopyObjectMeta(src, dst);
             return dst;
         }
 
@@ -262,6 +291,7 @@ namespace WriterForge.Editor.Services
             Section s => CopySection(s),
             List list => CopyList(list),
             Table table => CopyTable(table),
+            BlockUIContainer buc => CopyImageBlock(buc),
             _ => null,
         };
 

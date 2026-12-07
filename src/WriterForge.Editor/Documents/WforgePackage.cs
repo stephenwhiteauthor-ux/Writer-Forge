@@ -55,6 +55,38 @@ namespace WriterForge.Editor.Documents
         public List<TabStop>? TabStops { get; set; }
     }
 
+    /// <summary>
+    /// One embedded image's restore record. RTF cannot carry UI containers, so
+    /// images are re-created on load from these records: PNG bytes are embedded
+    /// (base64) making .wforge self-contained, plus enough layout/metadata to
+    /// rebuild the element and its accessibility tags.
+    /// </summary>
+    public sealed class ImageRecord
+    {
+        /// <summary>Anchor paragraph ordinal (BlockTree.AllParagraphs). -1 = end of document.</summary>
+        public int ParaIndex { get; set; }
+        /// <summary>Text-char offset inside the anchor paragraph (each object counts as 1).</summary>
+        public int TextOffset { get; set; }
+        /// <summary>True = BlockUIContainer (own paragraph); false = InlineUIContainer.</summary>
+        public bool IsBlock { get; set; }
+        /// <summary>Block images: true = insert before the anchor paragraph, false = after it.</summary>
+        public bool BeforeAnchor { get; set; }
+        /// <summary>Block image horizontal alignment: left|center|right.</summary>
+        public string? Align { get; set; }
+        public double? Width { get; set; }
+        public double? Height { get; set; }
+        public double MaxWidth { get; set; }
+        public double MaxHeight { get; set; }
+        public string Stretch { get; set; } = "Uniform";
+        /// <summary>Base64-encoded PNG of the image pixels.</summary>
+        public string? Png { get; set; }
+        /// <summary>Original file path (informational; pixels come from Png).</summary>
+        public string? SourcePath { get; set; }
+        public string? AltText { get; set; }
+        public bool Decorative { get; set; }
+        public string? Id { get; set; }
+    }
+
     /// <summary>Metadata stored alongside the document inside a .wforge package.</summary>
     public sealed class DocumentMetadata
     {
@@ -135,6 +167,9 @@ namespace WriterForge.Editor.Documents
         public string? FooterEven { get; set; }
         public string? HeaderFirst { get; set; }
         public string? FooterFirst { get; set; }
+
+        /// <summary>Embedded images to re-create on load (RTF drops UI containers).</summary>
+        public List<ImageRecord>? Images { get; set; }
 
         /// <summary>Paragraph-anchored comments (Review tab).</summary>
         public List<CommentRecord>? Comments { get; set; }

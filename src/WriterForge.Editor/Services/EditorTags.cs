@@ -341,6 +341,81 @@ namespace WriterForge.Editor.Services
         public static IReadOnlyList<TabStop>? GetTabStops(DependencyObject element) =>
             element.GetValue(TabStopsProperty) as List<TabStop>;
 
+        // ---------- Embedded-object metadata (images today; tables/equations later) ----------
+
+        /// <summary>
+        /// Accessibility description for an embedded object — stored on the
+        /// object's container (<see cref="InlineUIContainer"/> /
+        /// <see cref="BlockUIContainer"/>). Empty/null = undescribed.
+        /// </summary>
+        public static readonly DependencyProperty ObjectAltTextProperty =
+            DependencyProperty.RegisterAttached(
+                "ObjectAltText",
+                typeof(string),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetObjectAltText(DependencyObject element, string? value) =>
+            element.SetValue(ObjectAltTextProperty, value);
+
+        public static string? GetObjectAltText(DependencyObject element) =>
+            element.GetValue(ObjectAltTextProperty) as string;
+
+        /// <summary>
+        /// Marks an embedded object as decorative: screen readers skip it and
+        /// any alt text is ignored. Default false.
+        /// </summary>
+        public static readonly DependencyProperty ObjectDecorativeProperty =
+            DependencyProperty.RegisterAttached(
+                "ObjectDecorative",
+                typeof(bool),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(false));
+
+        public static void SetObjectDecorative(DependencyObject element, bool value) =>
+            element.SetValue(ObjectDecorativeProperty, value);
+
+        public static bool GetObjectDecorative(DependencyObject element) =>
+            element.GetValue(ObjectDecorativeProperty) is true;
+
+        /// <summary>
+        /// Stable identifier for an embedded object, used by object-anchored
+        /// features (comments, captions, cross-references). Assigned lazily —
+        /// null means "not yet identified".
+        /// </summary>
+        public static readonly DependencyProperty ObjectIdProperty =
+            DependencyProperty.RegisterAttached(
+                "ObjectId",
+                typeof(string),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetObjectId(DependencyObject element, string? value) =>
+            element.SetValue(ObjectIdProperty, value);
+
+        public static string? GetObjectId(DependencyObject element) =>
+            element.GetValue(ObjectIdProperty) as string;
+
+        /// <summary>Ensure the object has an id, assigning one when missing.</summary>
+        public static string EnsureObjectId(DependencyObject element)
+        {
+            var id = GetObjectId(element);
+            if (string.IsNullOrEmpty(id))
+            {
+                id = Guid.NewGuid().ToString("N");
+                SetObjectId(element, id);
+            }
+            return id;
+        }
+
+        /// <summary>Copy the object-metadata tags from one container to another.</summary>
+        public static void CopyObjectMeta(DependencyObject src, DependencyObject dst)
+        {
+            SetObjectAltText(dst, GetObjectAltText(src));
+            SetObjectDecorative(dst, GetObjectDecorative(src));
+            var id = GetObjectId(src);
+            if (id is not null) SetObjectId(dst, id);
+        }
     }
 
     /// <summary>Shared brushes/decoration helpers for spell and grammar proof underlines.</summary>

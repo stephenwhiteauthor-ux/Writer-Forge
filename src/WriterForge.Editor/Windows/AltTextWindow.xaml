@@ -1,0 +1,19 @@
+<Window x:Class="WriterForge.Editor.Windows.AltTextWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Alt Text" Width="420" Height="240"
+        WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="14">
+        <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8"
+                   Text="Describe this image for screen readers and search. Leave empty and mark decorative if the image is purely visual."/>
+        <TextBox x:Name="AltBox" AcceptsReturn="True" TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
+        <CheckBox x:Name="DecorativeBox" DockPanel.Dock="Bottom"
+                  Content="Mark as decorative (screen readers will skip this image)"
+                  Margin="0,0,0,10"/>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Bottom">
+            <Button Content="Cancel" Width="80" Margin="0,0,8,0" IsCancel="True"/>
+            <Button Content="OK" Width="80" IsDefault="True" Click="Ok_Click"/>
+        </StackPanel>
+    </DockPanel>
+</Window>

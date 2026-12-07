@@ -95,6 +95,8 @@ namespace WriterForge.Editor.Services
 
             metadata.RepeatingSections = RepeatingSectionService.Collect(document) is { Count: > 0 } rss ? rss : null;
 
+            ImageStore.Collect(document, metadata);
+
             var xml = CustomXmlPart.GetXml(document);
             metadata.CustomXml = xml.Length > 0 ? xml : null;
         }
@@ -178,6 +180,10 @@ namespace WriterForge.Editor.Services
 
             if (metadata.RepeatingSections is { Count: > 0 } repSections)
                 RepeatingSectionService.Apply(document, repSections);
+
+            // Images last: other services re-create their own UI containers
+            // first so inline text offsets line up with collect-time records.
+            ImageStore.Apply(document, metadata);
 
             if (metadata.CustomXml is { Length: > 0 } xml)
                 CustomXmlPart.SetXml(document, xml);
