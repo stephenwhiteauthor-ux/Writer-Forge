@@ -71,6 +71,9 @@ public partial class MainWindow : RibbonWindow
         InitFontBox();
         OfficeClipboard.Changed += PopulateClipboardMenu;
         UpdateTitle();
+
+        _autosaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
+        _autosaveTimer.Tick += Autosave_Tick;
         ApplySettings();
 
         // The ribbon renders a default (empty) application-menu button; File is
@@ -93,9 +96,6 @@ public partial class MainWindow : RibbonWindow
         PreviewKeyDown += Window_PreviewKeyDown;
         PreviewMouseMove += Window_PreviewMouseMove;
         Activated += (_, _) => PopulateSwitchWindows();
-
-        _autosaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _autosaveTimer.Tick += Autosave_Tick;
     }
 
     // ---------- Backstage (File tab) ----------
