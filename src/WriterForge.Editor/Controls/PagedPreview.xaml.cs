@@ -71,6 +71,15 @@ namespace WriterForge.Editor.Controls
         /// <summary>Print/PDF mode: no screen affordances (shadow, gray border, page gaps).</summary>
         public bool PrintMode { get; set; }
 
+        /// <summary>Optional transform applied to each page's slice document (print settings).</summary>
+        public Func<FlowDocument, FlowDocument>? PrintFilter { get; set; }
+
+        /// <summary>0-based sheet number of the first rendered sheet (subset printing).</summary>
+        public int PageNumberOffset { get; set; }
+
+        /// <summary>Total sheet count for "Page X of Y" when printing a subset; null = rendered count.</summary>
+        public int? PageCountOverride { get; set; }
+
         /// <summary>Side-to-side page movement: sheets flow horizontally, wheel scrolls sideways.</summary>
         public bool SidewaysPaging
         {
@@ -307,8 +316,8 @@ namespace WriterForge.Editor.Controls
             if (PageNumberPosition is null)
             {
                 var numText = _footerBySlot.TryGetValue(slot, out var ftv) && ftv.Length > 0
-                    ? $"    —    Page {sheetIndex + 1} of {sheetCount}"
-                    : $"Page {sheetIndex + 1} of {sheetCount}";
+                    ? $"    —    Page {sheetIndex + 1 + PageNumberOffset} of {PageCountOverride ?? sheetCount}"
+                    : $"Page {sheetIndex + 1 + PageNumberOffset} of {PageCountOverride ?? sheetCount}";
                 footerPanel.Children.Add(new TextBlock
                 {
                     Text = numText,
@@ -353,7 +362,7 @@ namespace WriterForge.Editor.Controls
                 pageGrid.Children.Add(overlay);
             }
 
-            var pageNum = BuildPageNumber(first, sheetIndex, sheetCount, slot);
+            var pageNum = BuildPageNumber(first, sheetIndex + PageNumberOffset, sheetCount, slot);
             if (pageNum is not null) pageGrid.Children.Add(pageNum);
             if (PageBorderBrush is not null && PageBorderThickness > 0)
                 pageGrid.Children.Add(BuildPageBorder());
@@ -369,6 +378,8 @@ namespace WriterForge.Editor.Controls
             var sliceDoc = _source is null
                 ? new FlowDocument()
                 : PageSlicer.SliceBody(cp, _source, ordinals);
+            if (!_editable && PrintFilter is not null)
+                sliceDoc = PrintFilter(sliceDoc);
 
             var cell = new Grid();
             cell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });

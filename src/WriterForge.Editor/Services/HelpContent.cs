@@ -133,7 +133,10 @@ namespace WriterForge.Editor.Services
             new("Page setup and printing", "Layout",
             [
                 "File → Page Setup covers paper size, margins, and orientation.",
-                "File → Print previews and prints; Export as PDF writes a PDF copy.",
+                "File → Print opens a range picker: all pages, current page, selection, or a page range — then the system print dialog.",
+                "File → Print Preview shows the same paginated output without printing.",
+                "Export as PDF writes a PDF copy; Export as Tagged PDF adds accessibility structure.",
+                "Options → Print controls what reaches paper: background shading, comment highlights, and drawing objects (code blocks print as text when objects are off).",
                 "View → Print Layout shows the paginated result.",
             ]),
             new("Quick Parts and snippets", "Insert",

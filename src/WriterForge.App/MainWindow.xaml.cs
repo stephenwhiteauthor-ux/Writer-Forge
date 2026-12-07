@@ -1931,11 +1931,8 @@ public partial class MainWindow : RibbonWindow
 
     private void Print_Executed(object sender, ExecutedRoutedEventArgs e)
     {
-        var flowDocument = Editor.DocumentSurface.Document;
-        if (flowDocument is null) return;
-
-        var printable = PrintableDocument.Compose(
-            Editor.DocumentSurface.Document, Editor.Metadata);
+        var printable = ComposeForPrint(showOptions: true);
+        if (printable is null) return;
         var paginator = ((System.Windows.Documents.IDocumentPaginatorSource)printable).DocumentPaginator;
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() == true)
@@ -1953,11 +1950,67 @@ public partial class MainWindow : RibbonWindow
 
     private void PrintPreview_Executed(object sender, ExecutedRoutedEventArgs e)
     {
-        var flowDocument = Editor.DocumentSurface.Document;
-        if (flowDocument is null) return;
-        var printable = PrintableDocument.Compose(
-            Editor.DocumentSurface.Document, Editor.Metadata);
+        var printable = ComposeForPrint(showOptions: true);
+        if (printable is null) return;
         new PrintPreviewWindow(printable) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>Compose the print document, honoring the print-range dialog and Options print settings.</summary>
+    private FixedDocument? ComposeForPrint(bool showOptions)
+    {
+        var flowDocument = Editor.DocumentSurface.Document;
+        if (flowDocument is null) return null;
+
+        var info = PrintableDocument.GetPrintInfo(flowDocument, Editor.Metadata);
+        IReadOnlySet<int>? sheetIds = null;
+        if (showOptions)
+        {
+            var selection = Editor.DocumentSurface.Selection;
+            var options = new PrintOptionsWindow(info.SheetCount, !selection.IsEmpty) { Owner = this };
+            if (options.ShowDialog() != true) return null;
+            sheetIds = options.Range switch
+            {
+                PrintOptionsWindow.PrintRange.All => null,
+                PrintOptionsWindow.PrintRange.CurrentPage => SheetSet(info.SheetAtParagraph(PointerParagraph(selection.Start))),
+                PrintOptionsWindow.PrintRange.Selection => info.SheetsForParagraphs(
+                    PointerParagraph(selection.Start), PointerParagraph(selection.End)),
+                PrintOptionsWindow.PrintRange.Pages => PagesToSheets(options.FromPage, options.ToPage, info.SheetCount),
+                _ => null,
+            };
+            if (sheetIds is { Count: 0 })
+            {
+                MessageBox.Show("The selected content is not on a printable page.",
+                    "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
+                return null;
+            }
+        }
+        return PrintableDocument.Compose(info, Editor.Metadata, _settings, sheetIds);
+    }
+
+    private static Paragraph? PointerParagraph(TextPointer pointer)
+    {
+        for (DependencyObject? node = pointer.Parent; node is not null;)
+        {
+            if (node is Paragraph p) return p;
+            node = node switch
+            {
+                TextElement te => te.Parent as DependencyObject,
+                FrameworkContentElement fce => fce.Parent,
+                _ => null,
+            };
+        }
+        return null;
+    }
+
+    private static HashSet<int> SheetSet(int sheetId) =>
+        sheetId < 0 ? new HashSet<int>() : new HashSet<int> { sheetId };
+
+    private static HashSet<int> PagesToSheets(int from, int to, int sheetCount)
+    {
+        var ids = new HashSet<int>();
+        for (var page = Math.Max(1, from); page <= Math.Min(to, sheetCount); page++)
+            ids.Add(page - 1);
+        return ids;
     }
 
     private void PageSetup_Click(object sender, RoutedEventArgs e)
