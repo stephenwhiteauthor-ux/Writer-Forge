@@ -175,6 +175,9 @@ namespace WriterForge.Editor.Controls
                 rtb.PreviewMouseMove += Document_PreviewMouseMove;
                 rtb.PreviewMouseLeftButtonUp += Document_PreviewMouseLeftButtonUp;
             };
+            _imgAdorner.Children.Add(_adornerFrame);
+            _imgAdorner.Children.Add(_adornerHandle);
+            OverlayCanvas.Children.Add(_imgAdorner);
             PagePreview.HeaderFooterEdited += (slot, h, f) =>
             {
                 switch (slot)
@@ -736,20 +739,38 @@ namespace WriterForge.Editor.Controls
         private bool _dragMoved;
         private System.Windows.Shapes.Rectangle? _dragGhost;
 
+        // hover adorner: frame + resize handle shown over the image under the cursor
+        private readonly Canvas _imgAdorner = new() { IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        private readonly System.Windows.Shapes.Rectangle _adornerFrame = new()
+        {
+            Stroke = SystemColors.HighlightBrush, StrokeThickness = 1.5,
+            Fill = Brushes.Transparent,
+        };
+        private readonly System.Windows.Shapes.Rectangle _adornerHandle = new()
+        {
+            Width = 12, Height = 12,
+            Fill = new SolidColorBrush(SystemColors.HighlightColor),
+            Stroke = Brushes.White, StrokeThickness = 1,
+        };
+        private Image? _adornerImg;
+        private RichTextBox? _adornerRtb;
+
         private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
             var rtb = sender as RichTextBox ?? Document;
             if (e.ClickCount == 1)
             {
+                if (TryBeginHandleResize(e, rtb)) return;
                 var hit = ImageUnitAt(e.OriginalSource as DependencyObject, rtb.Document);
                 if (hit is { } h)
                 {
-                    // block images can't merge back from page slices — main doc only
+                    if (TryBeginImageResize(e, h.Img, rtb)) return;
+                    // body click: remember the unit; a drag beyond the threshold
+                    // becomes a move (plain clicks still select the image).
+                    // Block images can't merge back from page slices, so moves
+                    // are main-document only — resizes still work (shared instance).
                     if (!(h.IsBlock && !ReferenceEquals(rtb, Document)))
                     {
-                        if (TryBeginImageResize(e, h.Img, rtb)) return;
-                        // body click: remember the unit; a drag beyond the threshold
-                        // becomes a move (plain clicks still select the image)
                         _dragUnit = h.Unit;
                         _dragIsBlock = h.IsBlock;
                         _dragPara = h.Para;
@@ -853,9 +874,33 @@ namespace WriterForge.Editor.Controls
             var p = e.GetPosition(img);
             const double grab = 14;
             if (p.X < w - grab || p.Y < h - grab) return false;
+            return BeginImageResize(e, img, rtb, p);
+        }
+
+        /// <summary>Start resize when the click lands on the visible adorner
+        /// handle (bottom-right of the hovered image).</summary>
+        private bool TryBeginHandleResize(MouseButtonEventArgs e, RichTextBox rtb)
+        {
+            if (_adornerImg?.Source is null || _adornerRtb != rtb ||
+                _imgAdorner.Visibility != Visibility.Visible) return false;
+            var pt = e.GetPosition(OverlayCanvas);
+            var hx = Canvas.GetLeft(_imgAdorner) + _imgAdorner.Width - 12;
+            var hy = Canvas.GetTop(_imgAdorner) + _imgAdorner.Height - 12;
+            // generous zone around the 12px handle
+            if (!new Rect(hx - 8, hy - 8, 28, 28).Contains(pt)) return false;
+            var img = _adornerImg;
+            var p = e.GetPosition(img);
+            return BeginImageResize(e, img, rtb, p);
+        }
+
+        private bool BeginImageResize(MouseButtonEventArgs e, Image img, RichTextBox rtb, Point grab)
+        {
+            var w = img.ActualWidth > 0 ? img.ActualWidth : img.RenderSize.Width;
+            var h = img.ActualHeight > 0 ? img.ActualHeight : img.RenderSize.Height;
+            if (w <= 0 || h <= 0) return false;
 
             _resizeImage = img;
-            _resizeGrab = p;
+            _resizeGrab = grab;
             _resizeStartW = w;
             _resizeAspect = img.Source is BitmapSource bs && bs.PixelHeight > 0
                 ? bs.PixelWidth / (double)bs.PixelHeight : w / h;
@@ -871,9 +916,59 @@ namespace WriterForge.Editor.Controls
             return true;
         }
 
+        // ---------- Image hover adorner ----------
+
+        /// <summary>Track the image under the cursor and keep the adorner on it.</summary>
+        private void UpdateImageAdorner(RichTextBox rtb, MouseEventArgs e)
+        {
+            if (_resizeActive || _dragMoved || e.LeftButton == MouseButtonState.Pressed)
+            {
+                HideImageAdorner();
+                return;
+            }
+            var src = e.OriginalSource as DependencyObject;
+            var img = FindAncestor<Image>(src)
+                ?? (src is Border or Decorator ? FindDescendant<Image>(src) : null);
+            if (img?.Source is null) { HideImageAdorner(); return; }
+            ShowImageAdorner(rtb, img);
+        }
+
+        private void ShowImageAdorner(RichTextBox rtb, Image img)
+        {
+            _adornerImg = img;
+            _adornerRtb = rtb;
+            try
+            {
+                var w = img.RenderSize.Width;
+                var h = img.RenderSize.Height;
+                if (w <= 0 || h <= 0) { HideImageAdorner(); return; }
+                var b = img.TransformToVisual(OverlayCanvas)
+                    .TransformBounds(new Rect(0, 0, w, h));
+                if (b.IsEmpty) { HideImageAdorner(); return; }
+                _imgAdorner.Width = b.Width;
+                _imgAdorner.Height = b.Height;
+                _adornerFrame.Width = b.Width;
+                _adornerFrame.Height = b.Height;
+                Canvas.SetLeft(_adornerHandle, b.Width - 12);
+                Canvas.SetTop(_adornerHandle, b.Height - 12);
+                Canvas.SetLeft(_imgAdorner, b.X);
+                Canvas.SetTop(_imgAdorner, b.Y);
+                _imgAdorner.Visibility = Visibility.Visible;
+            }
+            catch { HideImageAdorner(); }
+        }
+
+        private void HideImageAdorner()
+        {
+            _imgAdorner.Visibility = Visibility.Collapsed;
+            _adornerImg = null;
+            _adornerRtb = null;
+        }
+
         private void Document_PreviewMouseMove(object sender, MouseEventArgs e)
         {
             var rtb = sender as RichTextBox ?? Document;
+            UpdateImageAdorner(rtb, e);
             if (_resizeActive && _resizeImage is not null)
             {
                 var p = e.GetPosition(_resizeImage);
