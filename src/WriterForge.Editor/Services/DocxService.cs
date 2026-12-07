@@ -17,6 +17,15 @@ using WpBold = DocumentFormat.OpenXml.Wordprocessing.Bold;
 using WpBookmarkEnd = DocumentFormat.OpenXml.Wordprocessing.BookmarkEnd;
 using WpBookmarkStart = DocumentFormat.OpenXml.Wordprocessing.BookmarkStart;
 using WpBreak = DocumentFormat.OpenXml.Wordprocessing.Break;
+using WpDoubleStrike = DocumentFormat.OpenXml.Wordprocessing.DoubleStrike;
+using WpDocDefaults = DocumentFormat.OpenXml.Wordprocessing.DocDefaults;
+using WpParagraphPropertiesBaseStyle = DocumentFormat.OpenXml.Wordprocessing.ParagraphPropertiesBaseStyle;
+using WpRunPropertiesBaseStyle = DocumentFormat.OpenXml.Wordprocessing.RunPropertiesBaseStyle;
+using WpStyleParagraphProperties = DocumentFormat.OpenXml.Wordprocessing.StyleParagraphProperties;
+using WpStyleRunProperties = DocumentFormat.OpenXml.Wordprocessing.StyleRunProperties;
+using WpSpacingBetweenLines = DocumentFormat.OpenXml.Wordprocessing.SpacingBetweenLines;
+using WpRStyle = DocumentFormat.OpenXml.Wordprocessing.RunStyle;
+using WpStyle = DocumentFormat.OpenXml.Wordprocessing.Style;
 using WpColor = DocumentFormat.OpenXml.Wordprocessing.Color;
 using WpDocument = DocumentFormat.OpenXml.Wordprocessing.Document;
 using WpFontSize = DocumentFormat.OpenXml.Wordprocessing.FontSize;
@@ -856,6 +865,15 @@ namespace WriterForge.Editor.Services
             public readonly Dictionary<string, (string Author, string Text)> WordComments = new();
             /// <summary>numId → resolved marker style (cached).</summary>
             public readonly Dictionary<int, TextMarkerStyle> NumStyles = new();
+            /// <summary>styleId → w:style element (styles.xml).</summary>
+            public readonly Dictionary<string, WpStyle> Styles = new();
+            /// <summary>Theme typefaces: "major" | "minor" → font name.</summary>
+            public readonly Dictionary<string, string> ThemeFonts = new();
+            /// <summary>styles.xml docDefaults run/paragraph properties.</summary>
+            public OpenXmlElement? DocDefaultRunProps;
+            public OpenXmlElement? DocDefaultParaProps;
+            /// <summary>Paragraph style marked w:default="1" (Word's implicit Normal).</summary>
+            public string? DefaultParagraphStyleId;
         }
 
         public static FlowDocument Import(string path, WFDoc? meta = null)
@@ -867,6 +885,7 @@ namespace WriterForge.Editor.Services
 
             var state = new ImportState { Main = mainPart };
             LoadWordComments(mainPart, state);
+            LoadWordStyles(mainPart, state);
 
             var document = new FlowDocument();
             var section = new Section();
@@ -1318,12 +1337,97 @@ namespace WriterForge.Editor.Services
                 : TextMarkerStyle.Disc;
         }
 
+        // ---------- Word styles (styles.xml + theme) ----------
+
+        /// <summary>
+        /// Load styles.xml and theme fonts so style-based formatting
+        /// (the normal case in real Word documents) resolves on import.
+        /// </summary>
+        private static void LoadWordStyles(MainDocumentPart mainPart, ImportState state)
+        {
+            if (mainPart.StyleDefinitionsPart?.Styles is { } styles)
+            {
+                foreach (var s in styles.Elements<WpStyle>())
+                {
+                    if (s.StyleId?.Value is { Length: > 0 } id) state.Styles[id] = s;
+                    if (state.DefaultParagraphStyleId is null &&
+                        s.Default?.Value == true &&
+                        s.Type?.Value == DocumentFormat.OpenXml.Wordprocessing.StyleValues.Paragraph)
+                        state.DefaultParagraphStyleId = s.StyleId?.Value;
+                }
+                var dd = styles.Elements<WpDocDefaults>().FirstOrDefault();
+                state.DocDefaultRunProps = Child<WpRunPropertiesBaseStyle>(dd?.RunPropertiesDefault);
+                state.DocDefaultParaProps = Child<WpParagraphPropertiesBaseStyle>(dd?.ParagraphPropertiesDefault);
+            }
+            LoadThemeFonts(mainPart, state);
+        }
+
+        /// <summary>major/minor theme typefaces from theme1.xml (w:rFonts theme attrs).</summary>
+        private static void LoadThemeFonts(MainDocumentPart mainPart, ImportState state)
+        {
+            if (mainPart.ThemePart is not { } themePart) return;
+            try
+            {
+                using var stream = themePart.GetStream();
+                var doc = System.Xml.Linq.XDocument.Load(stream);
+                // majorFont/minorFont nest under themeElements/fontScheme; the
+                // typeface attribute itself is unqualified.
+                foreach (var fontScheme in doc.Root!.Descendants()
+                    .Where(e => e.Name.LocalName == "fontScheme"))
+                {
+                    foreach (var (key, el) in new[] { ("major", "majorFont"), ("minor", "minorFont") })
+                    {
+                        var face = fontScheme.Element(doc.Root.Name.Namespace + el)
+                            ?.Element(doc.Root.Name.Namespace + "latin")
+                            ?.Attribute("typeface")?.Value;
+                        if (!string.IsNullOrWhiteSpace(face)) state.ThemeFonts[key] = face;
+                    }
+                }
+            }
+            catch { /* unreadable theme — theme font attrs just won't resolve */ }
+        }
+
+        /// <summary>First child element of type T — ChildElements.OfType works
+        /// where SDK 3.x's typed GetFirstChild slots don't cover the parent.</summary>
+        private static T? Child<T>(OpenXmlElement? parent) where T : OpenXmlElement =>
+            parent?.ChildElements.OfType<T>().FirstOrDefault();
+
+        /// <summary>styleId → chain self→basedOn (nearest first), cycle-safe.</summary>
+        private static List<WpStyle> StyleChain(ImportState state, string? styleId)
+        {
+            var chain = new List<WpStyle>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            while (styleId is { Length: > 0 } && seen.Add(styleId) &&
+                   state.Styles.TryGetValue(styleId, out var s))
+            {
+                chain.Add(s);
+                styleId = s.BasedOn?.Val?.Value;
+            }
+            return chain;
+        }
+
+        /// <summary>
+        /// Run-property fallback sources for a paragraph: the paragraph
+        /// style's basedOn chain rPrs (StyleRunProperties), then docDefaults.
+        /// Direct run rPr and character styles (w:rStyle) resolve per-run.
+        /// </summary>
+        private static List<OpenXmlElement> ParagraphRunFallbacks(ImportState state, string? styleId)
+        {
+            var fallbacks = new List<OpenXmlElement>();
+            foreach (var s in StyleChain(state, styleId))
+                if (Child<WpStyleRunProperties>(s) is { } rp) fallbacks.Add(rp);
+            if (state.DocDefaultRunProps is { } dd) fallbacks.Add(dd);
+            return fallbacks;
+        }
+
         private static Paragraph ImportParagraph(WpParagraph wp, ImportState state)
         {
             var paragraph = new Paragraph();
 
-            // Style
-            var styleId = wp.ParagraphProperties?.ParagraphStyleId?.Val?.Value;
+            // Style — paragraphs without pStyle inherit Word's default
+            // paragraph style (usually Normal).
+            var styleId = wp.ParagraphProperties?.ParagraphStyleId?.Val?.Value
+                ?? state.DefaultParagraphStyleId;
             var styleKey = styleId switch
             {
                 "Heading1" or "Title" => "StyleHeading1",
@@ -1338,8 +1442,20 @@ namespace WriterForge.Editor.Services
             };
             EditorTags.SetStyleKey(paragraph, styleKey);
 
-            // Alignment
-            var jc = wp.ParagraphProperties?.Justification?.Val?.ToString();
+            // Style chain (self → basedOn) for property fallback.
+            var chain = StyleChain(state, styleId);
+            var runFallbacks = ParagraphRunFallbacks(state, styleId);
+
+            // Paragraph-property fallback chain: style pPrs (StyleParagraphProperties)
+            // then docDefaults — docDefaults appended last so it loses to styles.
+            var paraChain = chain.Select(s => Child<WpStyleParagraphProperties>(s))
+                .Where(x => x is not null).Cast<OpenXmlElement>().ToList();
+            if (state.DocDefaultParaProps is { } dp) paraChain.Add(dp);
+
+            // Alignment: direct pPr wins, then the chain.
+            var jc = wp.ParagraphProperties?.Justification?.Val?.ToString()
+                ?? paraChain.Select(p => Child<WpJustification>(p)?.Val?.ToString())
+                    .FirstOrDefault(v => v is not null);
             paragraph.TextAlignment = jc switch
             {
                 "center" => TextAlignment.Center,
@@ -1347,6 +1463,33 @@ namespace WriterForge.Editor.Services
                 "both" => TextAlignment.Justify,
                 _ => TextAlignment.Left,
             };
+
+            // Spacing + indents: twips → DIPs (1 twip = 1/15 DIP).
+            var pPrForProps = wp.ParagraphProperties;
+            var spacing = Child<WpSpacingBetweenLines>(pPrForProps)
+                ?? paraChain.Select(p => Child<WpSpacingBetweenLines>(p))
+                    .FirstOrDefault(x => x is not null);
+            var indent = Child<WpIndentation>(pPrForProps)
+                ?? paraChain.Select(p => Child<WpIndentation>(p))
+                    .FirstOrDefault(x => x is not null);
+            static int Twips(string? s) => int.TryParse(s, out var v) ? v : 0;
+            static int SpacingAttr(WpSpacingBetweenLines? sp, string name)
+            {
+                if (sp is null) return 0;
+                foreach (var a in sp.GetAttributes())
+                    if (a.LocalName == name) return Twips(a.Value);
+                return 0;
+            }
+            var before = SpacingAttr(spacing, "before") / 15.0;
+            var after = SpacingAttr(spacing, "after") / 15.0;
+            var indLeft = Twips(indent?.Left?.InnerText) / 15.0;
+            var indRight = Twips(indent?.Right?.InnerText) / 15.0;
+            var firstLine = Twips(indent?.FirstLine?.InnerText) / 15.0;
+            var hanging = Twips(indent?.Hanging?.InnerText) / 15.0;
+            if (before > 0 || after > 0 || indLeft > 0 || indRight > 0)
+                paragraph.Margin = new Thickness(indLeft, before, indRight, after);
+            if (firstLine > 0) paragraph.TextIndent = firstLine;
+            else if (hanging > 0) paragraph.TextIndent = -hanging;
 
             // Real Word list membership
             var numId = wp.ParagraphProperties?.NumberingProperties?.NumberingId?.Val?.Value;
@@ -1356,7 +1499,7 @@ namespace WriterForge.Editor.Services
                 state.ParaNums[paragraph] = (numId.Value, ilvl);
             }
 
-            ImportInlineChildren(wp, paragraph.Inlines, paragraph, state);
+            ImportInlineChildren(wp, paragraph.Inlines, paragraph, state, runFallbacks: runFallbacks);
             return paragraph;
         }
 
@@ -1366,33 +1509,34 @@ namespace WriterForge.Editor.Services
         /// </summary>
         private static void ImportInlineChildren(
             OpenXmlElement parent, InlineCollection inlines, Paragraph host,
-            ImportState state, bool deleted = false)
+            ImportState state, bool deleted = false,
+            IReadOnlyList<OpenXmlElement>? runFallbacks = null)
         {
             foreach (var el in parent.ChildElements)
             {
                 switch (el)
                 {
                     case WpRun wpRun:
-                        var run = ImportRun(wpRun, deleted);
+                        var run = ImportRun(wpRun, deleted, state, runFallbacks);
                         if (run is not null) inlines.Add(run);
                         break;
                     case WpHyperlink wpLink:
-                        ImportHyperlink(wpLink, inlines, host, state, deleted);
+                        ImportHyperlink(wpLink, inlines, host, state, deleted, runFallbacks);
                         break;
                     case WpSdtRun sdtRun:
                         ImportSdtRun(sdtRun, inlines);
                         break;
                     case WpInsRun ins:
-                        ImportInlineChildren(ins, inlines, host, state, deleted);
+                        ImportInlineChildren(ins, inlines, host, state, deleted, runFallbacks);
                         break;
                     case WpDelRun del:
-                        ImportInlineChildren(del, inlines, host, state, true);
+                        ImportInlineChildren(del, inlines, host, state, true, runFallbacks);
                         break;
                     case WpMoveFromRun mf:
-                        ImportInlineChildren(mf, inlines, host, state, true);
+                        ImportInlineChildren(mf, inlines, host, state, true, runFallbacks);
                         break;
                     case WpMoveToRun mt:
-                        ImportInlineChildren(mt, inlines, host, state, deleted);
+                        ImportInlineChildren(mt, inlines, host, state, deleted, runFallbacks);
                         break;
                     case WpCommentRangeStart crs:
                         if (crs.Id?.Value is { } cid)
@@ -1413,7 +1557,8 @@ namespace WriterForge.Editor.Services
 
         private static void ImportHyperlink(
             WpHyperlink wpLink, InlineCollection inlines, Paragraph host,
-            ImportState state, bool deleted)
+            ImportState state, bool deleted,
+            IReadOnlyList<OpenXmlElement>? runFallbacks = null)
         {
             Hyperlink? link = null;
             var url = wpLink.Anchor?.Value;
@@ -1424,7 +1569,7 @@ namespace WriterForge.Editor.Services
                 link = new Hyperlink { NavigateUri = uri };
 
             var target = link is not null ? link.Inlines : inlines;
-            ImportInlineChildren(wpLink, target, host, state, deleted);
+            ImportInlineChildren(wpLink, target, host, state, deleted, runFallbacks);
             if (link is not null) inlines.Add(link);
         }
 
@@ -1477,7 +1622,8 @@ namespace WriterForge.Editor.Services
                 .Select(li => li.DisplayText?.Value ?? li.Value?.ToString() ?? "")
                 .Where(s => s.Length > 0));
 
-        private static Run? ImportRun(WpRun wpRun, bool deleted = false)
+        private static Run? ImportRun(WpRun wpRun, bool deleted, ImportState state,
+            IReadOnlyList<OpenXmlElement>? runFallbacks)
         {
             var sb = new System.Text.StringBuilder();
             foreach (var node in wpRun.ChildElements)
@@ -1508,50 +1654,65 @@ namespace WriterForge.Editor.Services
             }
 
             var content = sb.ToString();
-            if (content.Length == 0 && wpRun.RunProperties is null) return null;
+
+            // rPr cascade: direct → character style (w:rStyle chain) →
+            // paragraph style chain → docDefaults. First source wins per
+            // property, matching Word's cascade.
+            var sources = new List<OpenXmlElement?>(8) { wpRun.RunProperties };
+            if (Child<WpRStyle>(wpRun.RunProperties) is { } rs &&
+                rs.Val?.Value is { Length: > 0 } rsId)
+                foreach (var s in StyleChain(state, rsId))
+                    if (Child<WpStyleRunProperties>(s) is { } crp) sources.Add(crp);
+            if (runFallbacks is not null) sources.AddRange(runFallbacks);
+
+            if (content.Length == 0 && sources.All(s => s is null)) return null;
 
             var run = new Run { Text = content };
-            var rPr = wpRun.RunProperties;
-            if (rPr is null)
-            {
-                if (content.Length == 0) return null;
-                if (deleted)
-                {
-                    var dc = new TextDecorationCollection();
-                    foreach (var d in TextDecorations.Strikethrough) dc.Add(d);
-                    run.SetValue(Inline.TextDecorationsProperty, dc);
-                }
-                return run;
-            }
+            T? First<T>() where T : OpenXmlElement =>
+                sources.Select(s => Child<T>(s)).FirstOrDefault(e => e is not null);
 
-            if (rPr.Bold is not null) run.FontWeight = FontWeights.Bold;
-            if (rPr.Italic is not null) run.FontStyle = FontStyles.Italic;
+            if (First<WpBold>() is not null) run.FontWeight = FontWeights.Bold;
+            if (First<WpItalic>() is not null) run.FontStyle = FontStyles.Italic;
 
             var decorations = new TextDecorationCollection();
-            if (rPr.Underline is not null)
+            if (First<WpUnderline>() is not null)
                 foreach (var d in TextDecorations.Underline) decorations.Add(d);
-            if (rPr.Strike is not null || rPr.DoubleStrike is not null)
+            if (First<WpStrike>() is not null || First<WpDoubleStrike>() is not null)
                 foreach (var d in TextDecorations.Strikethrough) decorations.Add(d);
             if (deleted)
                 foreach (var d in TextDecorations.Strikethrough) decorations.Add(d);
             if (decorations.Count > 0) run.SetValue(Inline.TextDecorationsProperty, decorations);
 
-            var vAlign = rPr.VerticalTextAlignment?.Val?.ToString();
+            var vAlign = First<WpVerticalTextAlignment>()?.Val?.ToString();
             run.BaselineAlignment = vAlign == "superscript" ? BaselineAlignment.Superscript
                 : vAlign == "subscript" ? BaselineAlignment.Subscript
                 : BaselineAlignment.Baseline;
 
-            var fontSize = rPr.FontSize?.Val?.Value;
+            var fontSize = First<WpFontSize>()?.Val?.Value;
             if (fontSize is not null && int.TryParse(fontSize, out var halfPoints) && halfPoints > 0)
                 run.FontSize = halfPoints / 2.0;
 
-            var font = rPr.RunFonts?.Ascii?.Value ?? rPr.RunFonts?.HighAnsi?.Value;
+            var fonts = First<WpRunFonts>();
+            var font = fonts?.Ascii?.Value ?? fonts?.HighAnsi?.Value;
+            if (string.IsNullOrEmpty(font) && fonts is not null)
+            {
+                // Theme-referenced fonts (majorHAnsi/minorHAnsi/…): resolve
+                // through theme1.xml's major/minor typefaces.
+                var themeAttr = fonts.AsciiTheme?.InnerText ?? fonts.HighAnsiTheme?.InnerText
+                    ?? fonts.EastAsiaTheme?.InnerText ?? fonts.ComplexScriptTheme?.InnerText;
+                if (themeAttr is { Length: > 0 })
+                {
+                    var slot = themeAttr.StartsWith("major", StringComparison.OrdinalIgnoreCase)
+                        ? "major" : "minor";
+                    if (state.ThemeFonts.TryGetValue(slot, out var tf)) font = tf;
+                }
+            }
             if (!string.IsNullOrEmpty(font))
             {
                 try { run.FontFamily = new FontFamily(font); } catch { /* unknown font name */ }
             }
 
-            var color = rPr.Color?.Val?.Value;
+            var color = First<WpColor>()?.Val?.Value;
             if (!string.IsNullOrEmpty(color) && color != "auto")
             {
                 try
