@@ -35,6 +35,10 @@ namespace WriterForge.Editor.Controls
         private readonly DispatcherTimer _proofTimer;
         private readonly DispatcherTimer _pageTimer;
         private readonly DispatcherTimer _pageEditTimer;
+        private readonly DispatcherTimer _statusTimer = new()
+        {
+            Interval = TimeSpan.FromMilliseconds(700),
+        };
         private bool _pageViewEditable;
         private bool _previewRebuilding;
         private readonly DispatcherTimer _tabReexpTimer = new()
@@ -129,6 +133,7 @@ namespace WriterForge.Editor.Controls
 
             _pageTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1200) };
             _pageTimer.Tick += (_, _) => { _pageTimer.Stop(); UpdatePageCount(); };
+            _statusTimer.Tick += (_, _) => { _statusTimer.Stop(); UpdateStatusCounts(); };
             Ruler.SizeChanged += (_, _) => { if (_ruler) DrawRuler(); };
 
             _pageEditTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
@@ -572,10 +577,7 @@ namespace WriterForge.Editor.Controls
 
             var caret = Document.CaretPosition;
             if (caret is null) return;
-            Paragraph? para = null;
-            foreach (var p in BlockTree.AllParagraphs(Document.Document))
-                if (caret.CompareTo(p.ContentStart) >= 0 && caret.CompareTo(p.ContentEnd) <= 0)
-                { para = p; break; }
+            var para = caret.Paragraph;
             if (para is null) return;
 
             var offset = para.ContentStart.GetOffsetToPosition(caret);
@@ -724,13 +726,21 @@ namespace WriterForge.Editor.Controls
 
         private void UpdateStatus()
         {
+            PlaceholderText.Visibility = Visibility.Collapsed;
+            _pageTimer.Stop();
+            _pageTimer.Start();
+            // Word/char/paragraph counts scan the whole document — debounce
+            // so typing doesn't pay O(document) per keystroke.
+            _statusTimer.Stop();
+            _statusTimer.Start();
+        }
+
+        private void UpdateStatusCounts()
+        {
             var text = new TextRange(Document.Document.ContentStart, Document.Document.ContentEnd).Text;
             var words = WordPattern.Matches(text).Count;
             var chars = text.TrimEnd('\r', '\n').Length;
             StatusText.Text = $"Words: {words}    Characters: {chars}    Paragraphs: {CountParagraphs()}";
-            PlaceholderText.Visibility = Visibility.Collapsed;
-            _pageTimer.Stop();
-            _pageTimer.Start();
         }
 
         /// <summary>Paragraph count for the status bar: all paragraphs minus a trailing empty one.</summary>
