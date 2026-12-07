@@ -113,6 +113,8 @@ namespace WriterForge.Editor.Controls
             Document.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
             Document.PreviewTextInput += Document_PreviewTextInput;
             Document.PreviewMouseLeftButtonDown += Document_PreviewMouseLeftButtonDown;
+            Document.PreviewMouseMove += Document_PreviewMouseMove;
+            Document.PreviewMouseLeftButtonUp += Document_PreviewMouseLeftButtonUp;
             PreviewKeyDown += EditorControl_PreviewKeyDown;
             // Attach at control level (not just Document) so Copy/Cut executed
             // inside page-view slices also reach the Office Clipboard recorder.
@@ -507,7 +509,8 @@ namespace WriterForge.Editor.Controls
         private void UpdateMiniToolbar()
         {
             var sel = Document.Selection;
-            if (!_showMiniToolbar || sel.IsEmpty || _pageView || _outlineView)
+            if (!_showMiniToolbar || sel.IsEmpty || _pageView || _outlineView
+                || IsObjectSelection(sel))
             {
                 MiniToolbar.Visibility = Visibility.Collapsed;
                 return;
@@ -526,6 +529,25 @@ namespace WriterForge.Editor.Controls
                 MiniToolbar.Visibility = Visibility.Visible;
             }
             catch { MiniToolbar.Visibility = Visibility.Collapsed; }
+        }
+
+        /// <summary>True when the selection covers only embedded objects
+        /// (images, equations) — text-formatting buttons don't apply.</summary>
+        private static bool IsObjectSelection(TextSelection sel)
+        {
+            var t = sel.Text;
+            if (t.Length > 0 && t.All(c => c == '\uFFFC' || char.IsWhiteSpace(c)))
+                return true;
+            // fall back: both endpoints inside an inline UI container
+            return InsideContainer(sel.Start) && InsideContainer(sel.End);
+
+            static bool InsideContainer(TextPointer tp)
+            {
+                for (var d = tp.Parent as DependencyObject; d is not null;
+                     d = LogicalTreeHelper.GetParent(d) as DependencyObject)
+                    if (d is InlineUIContainer) return true;
+                return false;
+            }
         }
 
         private void MiniBold_Click(object sender, RoutedEventArgs e) => ToggleBold();
@@ -688,8 +710,17 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Options → "select entire word": extend double-click to trailing space.</summary>
+        // ---------- Image drag-resize ----------
+
+        private Image? _resizeImage;
+        private Point _resizeGrab;      // mouse offset from image top-left at drag start
+        private double _resizeStartW;   // rendered width at drag start
+        private double _resizeAspect;   // width / height
+        private bool _resizeActive;
+
         private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (e.ClickCount == 1 && TryBeginImageResize(e)) return;
             if (!_automaticWordSelection || e.ClickCount != 2) return;
             Dispatcher.BeginInvoke(() =>
             {
@@ -706,6 +737,63 @@ namespace WriterForge.Editor.Controls
                 }
                 if (!end.Equals(sel.End)) Document.Selection.Select(sel.Start, end);
             });
+        }
+
+        private static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
+        {
+            for (var cur = d; cur is not null;
+                 cur = System.Windows.Media.VisualTreeHelper.GetParent(cur))
+                if (cur is T t) return t;
+            return null;
+        }
+
+        /// <summary>Begin a corner-drag resize when the click lands in the
+        /// bottom-right grab zone of an image. Returns true if handled.</summary>
+        private bool TryBeginImageResize(MouseButtonEventArgs e)
+        {
+            var src = e.OriginalSource as DependencyObject;
+            var img = FindAncestor<Image>(src) ?? FindDescendant<Image>(src);
+            if (img?.Source is null) return false;
+            var w = img.ActualWidth > 0 ? img.ActualWidth : img.RenderSize.Width;
+            var h = img.ActualHeight > 0 ? img.ActualHeight : img.RenderSize.Height;
+            if (w <= 0 || h <= 0) return false;
+            var p = e.GetPosition(img);
+            const double grab = 14;
+            if (p.X < w - grab || p.Y < h - grab) return false;
+
+            _resizeImage = img;
+            _resizeGrab = p;
+            _resizeStartW = w;
+            _resizeAspect = img.Source is BitmapSource bs && bs.PixelHeight > 0
+                ? bs.PixelWidth / (double)bs.PixelHeight : w / h;
+            // lock the current rendered size and lift any MaxWidth cap so the
+            // drag can grow the image past its insert-time limit
+            img.Width = w;
+            img.Height = h;
+            img.MaxWidth = double.PositiveInfinity;
+            _resizeActive = true;
+            Document.CaptureMouse();
+            e.Handled = true;
+            return true;
+        }
+
+        private void Document_PreviewMouseMove(object sender, MouseEventArgs e)
+        {
+            if (!_resizeActive || _resizeImage is null) return;
+            var p = e.GetPosition(_resizeImage);
+            var newW = Math.Clamp(_resizeStartW + (p.X - _resizeGrab.X), 16, 8192);
+            _resizeImage.Width = newW;
+            _resizeImage.Height = newW / _resizeAspect;
+        }
+
+        private void Document_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+        {
+            if (!_resizeActive) return;
+            _resizeActive = false;
+            if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
+            _resizeImage = null;
+            SetDirty(true);
+            e.Handled = true;
         }
 
         private void Document_SelectionChanged(object sender, RoutedEventArgs e)
