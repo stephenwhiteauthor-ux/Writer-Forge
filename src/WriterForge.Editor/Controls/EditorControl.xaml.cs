@@ -174,6 +174,7 @@ namespace WriterForge.Editor.Controls
                 rtb.PreviewMouseLeftButtonDown += Document_PreviewMouseLeftButtonDown;
                 rtb.PreviewMouseMove += Document_PreviewMouseMove;
                 rtb.PreviewMouseLeftButtonUp += Document_PreviewMouseLeftButtonUp;
+                rtb.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
             };
             _hitImageFilter = HitImageFilter;
             _imgAdorner.Children.Add(_adornerFrame);
@@ -829,14 +830,21 @@ namespace WriterForge.Editor.Controls
         {
             var img = FindAncestor<Image>(src) ?? FindDescendant<Image>(src);
             if (img?.Source is null) return null;
+            var u = ImageUnitFor(img, doc);
+            return u is null ? null : (img, u.Value.Unit, u.Value.IsBlock, u.Value.Para);
+        }
 
+        /// <summary>The movable container (InlineUIContainer or BlockUIContainer)
+        /// holding this image, found via the logical tree or a document scan.</summary>
+        private (object Unit, bool IsBlock, Paragraph? Para)? ImageUnitFor(Image img, FlowDocument doc)
+        {
             // logical walk: image → InlineUIContainer / BlockUIContainer
             for (DependencyObject? d = img; d is not null;
                  d = LogicalTreeHelper.GetParent(d) as DependencyObject)
             {
                 if (d is InlineUIContainer iuc)
-                    return (img, iuc, false, iuc.Parent as Paragraph);
-                if (d is BlockUIContainer buc) return (img, buc, true, null);
+                    return (iuc, false, iuc.Parent as Paragraph);
+                if (d is BlockUIContainer buc) return (buc, true, null);
                 if (d is Paragraph or Section or FlowDocument) break;
             }
 
@@ -845,10 +853,10 @@ namespace WriterForge.Editor.Controls
                 foreach (var inline in p.Inlines)
                     if (inline is InlineUIContainer c &&
                         FindDescendant<Image>(c.Child as DependencyObject) == img)
-                        return (img, c, false, p);
+                        return (c, false, p);
             foreach (var buc in AllBlockUIContainers(doc.Blocks))
                 if (FindDescendant<Image>(buc.Child as DependencyObject) == img)
-                    return (img, buc, true, null);
+                    return (buc, true, null);
             return null;
         }
 
@@ -4514,7 +4522,6 @@ namespace WriterForge.Editor.Controls
                     MaxWidth = 480,
                     Stretch = Stretch.Uniform,
                 };
-                image.ContextMenu = BuildImageMenu(image, bitmap);
                 InsertInlineAtCaret(new InlineUIContainer(image));
                 if (_imagePlaceholders) ApplyImagePlaceholders();
             }
@@ -4522,26 +4529,6 @@ namespace WriterForge.Editor.Controls
             {
                 // Unreadable/unsupported image — ignore.
             }
-        }
-
-        private static ContextMenu BuildImageMenu(Image image, BitmapImage bitmap)
-        {
-            var menu = new ContextMenu();
-            void Add(string header, double? factor)
-            {
-                var item = new MenuItem { Header = header };
-                item.Click += (_, _) =>
-                {
-                    // factor == null restores the natural size.
-                    image.Width = factor is null ? double.NaN : bitmap.Width * factor.Value;
-                };
-                menu.Items.Add(item);
-            }
-            Add($"Original size ({bitmap.Width:F0} px)", null);
-            Add("75% width", 0.75);
-            Add("50% width", 0.5);
-            Add("25% width", 0.25);
-            return menu;
         }
 
         private void InsertInlineAtCaret(Inline container)
@@ -10806,6 +10793,26 @@ namespace WriterForge.Editor.Controls
 
         private void Document_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
+            var rtb = sender as RichTextBox ?? Document;
+
+            // Image under the cursor → the unified image menu (all editors).
+            _hitImg = null;
+            _hitRtb = null;
+            try
+            {
+                VisualTreeHelper.HitTest(this, null, _hitImageFilter,
+                    new PointHitTestParameters(e.GetPosition(this)));
+            }
+            catch { }
+            if (_hitImg?.Source is not null)
+            {
+                ShowImageContextMenu(_hitRtb ?? rtb, _hitImg);
+                e.Handled = true;
+                return;
+            }
+
+            if (!ReferenceEquals(rtb, Document)) return;
+
             var point = e.GetPosition(Document);
             var pointer = Document.GetPositionFromPoint(point, true);
             if (pointer is null) return;
@@ -10868,6 +10875,149 @@ namespace WriterForge.Editor.Controls
             if (!added) return;
             e.Handled = true;
             menu.IsOpen = true;
+        }
+
+        // ---------- Image context menu ----------
+
+        /// <summary>
+        /// Unified right-click menu for images: edit commands, size presets,
+        /// and (main document, inline images only) Arrange submenus. Arrange
+        /// restructures blocks, which page-slice merges can't round-trip.
+        /// </summary>
+        private void ShowImageContextMenu(RichTextBox rtb, Image img)
+        {
+            var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
+            var isDoc = ReferenceEquals(rtb, Document);
+            var unit = ImageUnitFor(img, rtb.Document);
+
+            void SelectUnit()
+            {
+                if (unit is { IsBlock: false, Unit: InlineUIContainer c })
+                    try { rtb.Selection.Select(c.ContentStart, c.ContentEnd); } catch { }
+            }
+
+            menu.Items.Add(ActionItem("Cut", () =>
+            {
+                if (unit is { IsBlock: true })
+                {
+                    // block units aren't text-selectable — stash pixels, then remove
+                    if (img.Source is BitmapSource bmp) ClipboardWrites.SetImage(bmp);
+                    DeleteImageUnit(rtb, unit.Value);
+                }
+                else { SelectUnit(); rtb.Cut(); }
+            }));
+            menu.Items.Add(ActionItem("Copy", () =>
+            {
+                if (unit is { IsBlock: true })
+                {
+                    if (img.Source is BitmapSource bmp) ClipboardWrites.SetImage(bmp);
+                }
+                else { SelectUnit(); rtb.Copy(); }
+            }));
+            menu.Items.Add(ActionItem("Paste", () => rtb.Paste()));
+            var canDelete = unit is { IsBlock: false } || isDoc;
+            if (canDelete && unit is not null)
+                menu.Items.Add(ActionItem("Delete", () => DeleteImageUnit(rtb, unit.Value)));
+            menu.Items.Add(new Separator());
+
+            if (img.Source is BitmapSource { PixelWidth: > 0 } bs)
+            {
+                void SizeItem(string header, double? factor)
+                {
+                    var item = new MenuItem { Header = header };
+                    item.Click += (_, _) =>
+                    {
+                        img.Width = factor is null ? double.NaN : bs.PixelWidth * factor.Value;
+                        img.Height = double.NaN;   // let aspect drive the height
+                        if (isDoc) SetDirty(true); else NoteSliceImageEdit(rtb);
+                    };
+                    menu.Items.Add(item);
+                }
+                SizeItem($"Original size ({bs.PixelWidth} px)", null);
+                SizeItem("75% width", 0.75);
+                SizeItem("50% width", 0.5);
+                SizeItem("25% width", 0.25);
+                menu.Items.Add(new Separator());
+            }
+
+            if (isDoc && unit is { IsBlock: false, Unit: InlineUIContainer c, Para: not null })
+            {
+                MenuItem Arrange(string header, string kind, string arg)
+                {
+                    var item = new MenuItem { Header = header };
+                    item.Click += (_, _) =>
+                    {
+                        // select the object so the caret-based arrange ops find it
+                        try { rtb.Selection.Select(c.ContentStart, c.ContentEnd); } catch { }
+                        switch (kind)
+                        {
+                            case "pos": SetImagePosition(arg); break;
+                            case "wrap": SetImageWrap(arg); break;
+                            case "align": AlignCaretImage(arg); break;
+                        }
+                    };
+                    return item;
+                }
+
+                var pos = new MenuItem { Header = "Position" };
+                pos.Items.Add(Arrange("In Line with Text", "pos", "inline"));
+                pos.Items.Add(Arrange("Top and Bottom", "pos", "topbottom"));
+                menu.Items.Add(pos);
+
+                var wrap = new MenuItem { Header = "Wrap Text" };
+                wrap.Items.Add(Arrange("In Line with Text", "wrap", "inline"));
+                wrap.Items.Add(Arrange("Left", "wrap", "left"));
+                wrap.Items.Add(Arrange("Right", "wrap", "right"));
+                menu.Items.Add(wrap);
+
+                var align = new MenuItem { Header = "Align" };
+                align.Items.Add(Arrange("Left", "align", "left"));
+                align.Items.Add(Arrange("Center", "align", "center"));
+                align.Items.Add(Arrange("Right", "align", "right"));
+                menu.Items.Add(align);
+            }
+            else if (isDoc && unit is { IsBlock: true })
+            {
+                // block images: direct alignment on the Image element
+                var align = new MenuItem { Header = "Align" };
+                foreach (var (header, value) in new[]
+                {
+                    ("Left", HorizontalAlignment.Left),
+                    ("Center", HorizontalAlignment.Center),
+                    ("Right", HorizontalAlignment.Right),
+                })
+                {
+                    var item = new MenuItem { Header = header };
+                    item.Click += (_, _) =>
+                    {
+                        img.HorizontalAlignment = value;
+                        NoteStructureChanged();
+                    };
+                    align.Items.Add(item);
+                }
+                menu.Items.Add(align);
+            }
+
+            menu.IsOpen = true;
+        }
+
+        /// <summary>Remove an image's container from its document.</summary>
+        private void DeleteImageUnit(RichTextBox rtb, (object Unit, bool IsBlock, Paragraph? Para) unit)
+        {
+            if (unit.IsBlock && unit.Unit is BlockUIContainer buc)
+            {
+                var (coll, list) = SiblingSnapshot(buc);
+                if (!list.Remove(buc)) return;
+                WriteSiblings(coll, list);
+            }
+            else if (!unit.IsBlock && unit.Unit is InlineUIContainer c && unit.Para is not null)
+            {
+                unit.Para.Inlines.Remove(c);
+            }
+            else return;
+
+            if (ReferenceEquals(rtb, Document)) NoteStructureChanged();
+            else NoteSliceImageEdit(rtb);
         }
 
         private List<GrammarIssue>? _grammarIssues;
