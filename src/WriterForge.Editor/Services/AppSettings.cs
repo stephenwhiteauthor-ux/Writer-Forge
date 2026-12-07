@@ -60,6 +60,8 @@ namespace WriterForge.Editor.Services
         public bool ShowStartScreen { get; set; } = true;
         public bool OpenNewDocumentAtStartup { get; set; }
         public bool CheckForUpdates { get; set; } = true;
+        /// <summary>Last time the GitHub releases feed was polled (update notify baseline).</summary>
+        public DateTimeOffset? LastUpdateCheckUtc { get; set; }
         public bool EnableLivePreview { get; set; } = true;
         public bool ShowMiniToolbarOnSelection { get; set; } = true;
 
@@ -157,7 +159,9 @@ namespace WriterForge.Editor.Services
         // ---- Trust Center ----
         /// <summary>disable-all | notify | signed-only | enable-all</summary>
         public string MacroSecurityLevel { get; set; } = "notify";
-        public bool TrustVbaProjectAccess { get; set; }
+        /// <summary>Allow VB macros (.vbmacro / VB editor) to execute. Default on so the
+        /// built-in macro feature works; untick to block all VB execution.</summary>
+        public bool TrustVbaProjectAccess { get; set; } = true;
 
         // ---- Fonts (user font library) ----
         /// <summary>Folder scanned for user-installed fonts.</summary>

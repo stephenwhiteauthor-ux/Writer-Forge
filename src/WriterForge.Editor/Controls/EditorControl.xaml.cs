@@ -58,6 +58,7 @@ namespace WriterForge.Editor.Controls
         private bool _showMarks;
         private bool _showSpaceMarks = true;
         private bool _showTabMarks = true;
+        private bool _showBookmarks;
         private ScrollViewer? _docScrollViewer;
         private readonly DispatcherTimer _marksTimer = new()
         {
@@ -77,6 +78,8 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Enable/disable live grammar checking.</summary>
         public bool GrammarCheckEnabled { get; set; } = true;
+        private bool _hideSpellingErrors;
+        private bool _grammarAsYouType = true;
 
         /// <summary>Raised when the dirty state changes (text edited, loaded, or saved).</summary>
         public event EventHandler? DirtyChanged;
@@ -104,6 +107,8 @@ namespace WriterForge.Editor.Controls
             Document.TextChanged += Document_TextChanged;
             Document.SelectionChanged += Document_SelectionChanged;
             Document.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
+            Document.PreviewTextInput += Document_PreviewTextInput;
+            Document.PreviewMouseLeftButtonDown += Document_PreviewMouseLeftButtonDown;
             PreviewKeyDown += EditorControl_PreviewKeyDown;
             // Attach at control level (not just Document) so Copy/Cut executed
             // inside page-view slices also reach the Office Clipboard recorder.
@@ -225,6 +230,7 @@ namespace WriterForge.Editor.Controls
             try
             {
                 Document.Document = new FlowDocument(new Paragraph());
+            _lastDocPositions = -1;
             }
             finally
             {
@@ -287,6 +293,7 @@ namespace WriterForge.Editor.Controls
                     DocumentAnnotations.Apply(document, metadata);
                     RestoreCustomStyles(metadata);
                     Document.Document = document;
+            _lastDocPositions = -1;
                     Metadata = metadata;
                     if (metadata.PageWidth is > 0 && metadata.PageHeight is > 0)
                     {
@@ -307,12 +314,14 @@ namespace WriterForge.Editor.Controls
                 else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
                 {
                     Document.Document = DocxService.Import(path, Metadata);
+            _lastDocPositions = -1;
                     ApplyImportedStyles();
                 }
                 else if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
                          path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase))
                 {
                     Document.Document = MarkdownService.Import(File.ReadAllText(path));
+            _lastDocPositions = -1;
                     ApplyImportedStyles();
                 }
                 else
@@ -378,7 +387,8 @@ namespace WriterForge.Editor.Controls
                 Metadata.Bookmarks = _bookmarks.Count > 0
                     ? new List<BookmarkRecord>(_bookmarks)
                     : null;
-                WforgePackage.Save(path, Document.Document, Metadata);
+                WforgePackage.Save(path, Document.Document, Metadata,
+                    recordVersions: AppSettings.Load().VersionRecovery);
             }
             else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
             {
@@ -434,6 +444,12 @@ namespace WriterForge.Editor.Controls
         /// <summary>Capture the selection's text ahead of Copy/Cut for clipboard previews.</summary>
         private void OnDocumentPreviewCommand(object sender, ExecutedRoutedEventArgs e)
         {
+            if (e.Command == ApplicationCommands.Paste && _defaultPasteOption != "keep-source")
+            {
+                e.Handled = true;
+                PasteWithOption();
+                return;
+            }
             if (e.Command != ApplicationCommands.Copy && e.Command != ApplicationCommands.Cut) return;
             var rtb = ActiveBodyEditor;
             _clipboardPreviewFallback = rtb.Selection.IsEmpty ? null : rtb.Selection.Text;
@@ -447,13 +463,87 @@ namespace WriterForge.Editor.Controls
         /// <summary>Record clipboard history after Copy/Cut executes.</summary>
         private void OnDocumentCommandExecuted(object sender, ExecutedRoutedEventArgs e)
         {
-            if (e.Command == ApplicationCommands.Copy || e.Command == ApplicationCommands.Cut)
+            if (_officeClipboard &&
+                (e.Command == ApplicationCommands.Copy || e.Command == ApplicationCommands.Cut))
                 OfficeClipboard.Record(ClipboardSourceName, ClipboardSourcePath,
                     previewFallback: _clipboardPreviewFallback);
         }
 
+        private AppSettings? _acSettings;
+        private bool _inAutoCorrect;
+
+        /// <summary>Apply Options → AutoCorrect settings (toggles + entries).</summary>
+        public void ApplyAutoCorrectSettings(AppSettings s) => _acSettings = s;
+
+        // ---------- Options → Advanced editing behaviors ----------
+
+        private bool _officeClipboard = true;
+        private string _defaultPasteOption = "keep-source";
+        private bool _replaceSelectionWhenTyping = true;
+        private bool _automaticWordSelection = true;
+        private bool _smartCursoring = true;
+        private bool _showMiniToolbar = true;
+
+        /// <summary>Apply Options → Advanced editing/cut-copy-paste settings.</summary>
+        public void ApplyEditingSettings(AppSettings s)
+        {
+            _officeClipboard = s.OfficeClipboardBehavior;
+            _defaultPasteOption = s.DefaultPasteOption;
+            _replaceSelectionWhenTyping = s.ReplaceSelectionWhenTyping;
+            _automaticWordSelection = s.AutomaticWordSelection;
+            _smartCursoring = s.SmartCursoring;
+            _showMiniToolbar = s.ShowMiniToolbarOnSelection;
+            Document.AllowDrop = s.DragAndDropEditing;
+            UpdateMiniToolbar();
+        }
+
+        // ---------- Mini toolbar on selection ----------
+
+        private void UpdateMiniToolbar()
+        {
+            var sel = Document.Selection;
+            if (!_showMiniToolbar || sel.IsEmpty || _pageView || _outlineView)
+            {
+                MiniToolbar.Visibility = Visibility.Collapsed;
+                return;
+            }
+            try
+            {
+                var rect = sel.Start.GetCharacterRect(LogicalDirection.Forward);
+                if (rect.IsEmpty) { MiniToolbar.Visibility = Visibility.Collapsed; return; }
+                var pt = Document.TransformToVisual(OverlayCanvas).Transform(rect.TopLeft);
+                MiniToolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                var x = Math.Clamp(pt.X, 0, Math.Max(0, ActualWidth - MiniToolbar.DesiredSize.Width));
+                var y = pt.Y - MiniToolbar.DesiredSize.Height - 6;
+                if (y < 0) y = pt.Y + rect.Height + 6;
+                Canvas.SetLeft(MiniToolbar, x);
+                Canvas.SetTop(MiniToolbar, y);
+                MiniToolbar.Visibility = Visibility.Visible;
+            }
+            catch { MiniToolbar.Visibility = Visibility.Collapsed; }
+        }
+
+        private void MiniBold_Click(object sender, RoutedEventArgs e) => ToggleBold();
+        private void MiniItalic_Click(object sender, RoutedEventArgs e) => ToggleItalic();
+        private void MiniUnderline_Click(object sender, RoutedEventArgs e) => ToggleUnderline();
+
+        /// <summary>Paste honoring DefaultPasteOption: keep-text/merge paste as plain text.</summary>
+        private void PasteWithOption()
+        {
+            var rtb = ActiveBodyEditor;
+            if (_defaultPasteOption == "keep-source") { rtb.Paste(); return; }
+            string? text = null;
+            try { text = Clipboard.GetText(); } catch { }
+            if (text is null) return;
+            rtb.Selection.Text = text;
+        }
+
         private void Document_TextChanged(object sender, TextChangedEventArgs e)
         {
+            var pos = Document.Document.ContentStart.GetOffsetToPosition(Document.Document.ContentEnd);
+            var delta = _lastDocPositions < 0 ? int.MinValue : pos - _lastDocPositions;
+            _lastDocPositions = pos;
+            if (delta == 1 && !_inAutoCorrect) TryAutoCorrect();
             if (!_suspendDirty) SetDirty(true);
             if (_showMarks)
             {
@@ -463,6 +553,157 @@ namespace WriterForge.Editor.Controls
             UpdateStatus();
             _proofTimer.Stop();
             _proofTimer.Start();
+        }
+
+        // ---------- AutoCorrect (Options → AutoCorrect) ----------
+
+        private int _lastDocPositions = -1;
+
+        /// <summary>
+        /// Word-style replace-as-you-type. Runs on single-character inserts:
+        /// quote smartening, sentence-start capitalization, two-initial-capital
+        /// fixing, ordinal superscripting, and user entries.
+        /// </summary>
+        private void TryAutoCorrect()
+        {
+            var s = _acSettings;
+            if (s is null || Document.Document is null) return;
+            if (Document.Selection is { IsEmpty: false }) return;
+
+            var caret = Document.CaretPosition;
+            if (caret is null) return;
+            Paragraph? para = null;
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+                if (caret.CompareTo(p.ContentStart) >= 0 && caret.CompareTo(p.ContentEnd) <= 0)
+                { para = p; break; }
+            if (para is null) return;
+
+            var offset = para.ContentStart.GetOffsetToPosition(caret);
+            var text = PlainText(para);
+            if (offset < 1 || offset > text.Length) return;
+            var typed = text[offset - 1];
+
+            // Smart quotes: straight ' and " become curly on insertion.
+            if (s.AutoCorrectReplaceQuotes && (typed == '"' || typed == '\''))
+            {
+                var prev = offset >= 2 ? text[offset - 2] : '\0';
+                var open = prev == '\0' || char.IsWhiteSpace(prev) || prev is '(' or '[' or '{' or '<' or '—' or '–' or '-';
+                var rep = typed == '"' ? (open ? "“" : "”") : (open ? "‘" : "’");
+                ReplaceTextRange(para, offset - 1, offset, rep);
+                return;
+            }
+
+            // Capitalize first letter of a sentence.
+            if (s.AutoCorrectCapitalizeFirst && char.IsLower(typed))
+            {
+                var i = offset - 2;
+                while (i >= 0 && char.IsWhiteSpace(text[i])) i--;
+                if (i < 0 || text[i] is '.' or '!' or '?' or '…')
+                {
+                    ReplaceTextRange(para, offset - 1, offset, char.ToUpperInvariant(typed).ToString());
+                    return;
+                }
+            }
+
+            // Word-level rules fire when a delimiter completes the word.
+            if (!" ,.!.?:;".Contains(typed) && typed != '\t') return;
+            var end = offset - 1;
+            var start = end;
+            while (start > 0 && (char.IsLetterOrDigit(text[start - 1]) || text[start - 1] == '\'')) start--;
+            var word = text[start..end];
+            if (word.Length < 2) return;
+
+            var entry = s.AutoCorrectEntries?.FirstOrDefault(e =>
+                !string.IsNullOrWhiteSpace(e.Trigger) &&
+                string.Equals(e.Trigger.Trim(), word, StringComparison.OrdinalIgnoreCase));
+            if (entry is not null && !string.IsNullOrEmpty(entry.Replacement))
+            {
+                ReplaceTextRange(para, start, end, MatchWordCase(word, entry.Replacement));
+                return;
+            }
+
+            if (s.AutoCorrectTwoInitialCapitals && word.Length > 2 &&
+                char.IsUpper(word[0]) && char.IsUpper(word[1]) && word.Skip(2).Any(char.IsLower))
+            {
+                ReplaceTextRange(para, start, end,
+                    char.ToUpperInvariant(word[0]) + word[1..].ToLowerInvariant());
+                return;
+            }
+
+            if (s.AutoCorrectOrdinalNumbers && OrdinalPattern.IsMatch(word))
+            {
+                var suffixStart = end - 2;
+                var range = TextRangeBetween(para, suffixStart, end);
+                if (range is not null)
+                {
+                    _inAutoCorrect = true;
+                    try { range.ApplyPropertyValue(Typography.VariantsProperty, FontVariants.Ordinal); }
+                    finally { _inAutoCorrect = false; }
+                    SetDirty(true);
+                }
+            }
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex OrdinalPattern = new(
+            @"^\d+(st|nd|rd|th)$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static string MatchWordCase(string original, string replacement)
+        {
+            if (original.Length == 0 || replacement.Length == 0) return replacement;
+            if (original.All(char.IsUpper)) return replacement.ToUpperInvariant();
+            if (char.IsUpper(original[0]))
+                return char.ToUpperInvariant(replacement[0]) + replacement[1..];
+            return replacement;
+        }
+
+        private void ReplaceTextRange(Paragraph para, int start, int end, string replacement)
+        {
+            var range = TextRangeBetween(para, start, end);
+            if (range is null) return;
+            _inAutoCorrect = true;
+            try
+            {
+                range.Text = replacement;
+                SetDirty(true);
+            }
+            finally { _inAutoCorrect = false; }
+        }
+
+        private static TextRange? TextRangeBetween(Paragraph para, int start, int end)
+        {
+            var s = para.ContentStart.GetPositionAtOffset(start);
+            var e = para.ContentStart.GetPositionAtOffset(end);
+            return s is null || e is null ? null : new TextRange(s, e);
+        }
+
+        /// <summary>Options → "type overwrites selection": off = insert at caret.</summary>
+        private void Document_PreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            if (_replaceSelectionWhenTyping || Document.Selection.IsEmpty) return;
+            Document.CaretPosition = Document.Selection.End;
+        }
+
+        /// <summary>Options → "select entire word": extend double-click to trailing space.</summary>
+        private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (!_automaticWordSelection || e.ClickCount != 2) return;
+            Dispatcher.BeginInvoke(() =>
+            {
+                var sel = Document.Selection;
+                if (sel.IsEmpty) return;
+                var end = sel.End;
+                for (var i = 0; i < 8; i++)
+                {
+                    var next = end.GetPositionAtOffset(1, LogicalDirection.Forward);
+                    if (next is null) break;
+                    var t = new TextRange(end, next).Text;
+                    if (t != " ") break;
+                    end = next;
+                }
+                if (!end.Equals(sel.End)) Document.Selection.Select(sel.Start, end);
+            });
         }
 
         private void Document_SelectionChanged(object sender, RoutedEventArgs e)
@@ -476,6 +717,7 @@ namespace WriterForge.Editor.Controls
             NotifyCaretParagraph();
             if (_inspectorVisible) RefreshInspector();
             RefreshActiveStyleHighlight();
+            UpdateMiniToolbar();
         }
 
         // ---------- Status ----------
@@ -549,7 +791,7 @@ namespace WriterForge.Editor.Controls
             Document.Visibility = (on || _outlineView) ? Visibility.Collapsed : Visibility.Visible;
             PagePreview.Visibility = on && !_outlineView ? Visibility.Visible : Visibility.Collapsed;
             Ruler.Visibility = (on || _outlineView) || !_ruler ? Visibility.Collapsed : Visibility.Visible;
-            if (_showMarks) RefreshMarks();
+            if (_showMarks || _showBookmarks) RefreshMarks();
             if (on) UpdatePageCount();
             else
             {
@@ -570,7 +812,7 @@ namespace WriterForge.Editor.Controls
             Document.Visibility = (on || _pageView) ? Visibility.Collapsed : Visibility.Visible;
             PagePreview.Visibility = _pageView && !on ? Visibility.Visible : Visibility.Collapsed;
             Ruler.Visibility = (on || _pageView) || !_ruler ? Visibility.Collapsed : Visibility.Visible;
-            if (_showMarks) RefreshMarks();
+            if (_showMarks || _showBookmarks) RefreshMarks();
             OutlineViewChanged?.Invoke(on);
             if (on) RefreshOutline();
             else if (_ruler && !_pageView) DrawRuler();
@@ -655,7 +897,109 @@ namespace WriterForge.Editor.Controls
             if (_showSpaceMarks == spaces && _showTabMarks == tabs) return;
             _showSpaceMarks = spaces;
             _showTabMarks = tabs;
-            if (_showMarks) RefreshMarks();
+            if (_showMarks || _showBookmarks) RefreshMarks();
+        }
+
+        /// <summary>Apply Options → Display/Advanced view settings.</summary>
+        public void ApplyViewSettings(AppSettings s)
+        {
+            _showBookmarks = s.ShowBookmarks;
+            PagePreview.ShowPageGaps = s.ShowWhiteSpaceBetweenPages;
+            PagePreview.ShowBackgroundColors = s.ShowBackgroundColors;
+            PagePreview.ShowLayoutGuides = s.ShowLayoutGuides;
+            PagePreview.ShowFieldCodes = s.ShowFieldCodes;
+            PagePreview.ShowTextBoundaries = s.ShowTextBoundaries;
+            if (_pageView) UpdatePageCount();
+            if (_showMarks || _showBookmarks) RefreshMarks();
+            else ClearMarks();
+            _imagePlaceholders = s.ShowImagePlaceholders;
+            ApplyImagePlaceholders();
+        }
+
+        // ---------- Options → Display: image placeholders ----------
+
+        private bool _imagePlaceholders;
+        private const string ImagePhTag = "WFImgPH";
+
+        /// <summary>
+        /// Word's "show placeholders for images": swap each inline Image for a
+        /// labeled box (the Image element is kept, just hidden).
+        /// </summary>
+        private void ApplyImagePlaceholders()
+        {
+            foreach (var para in BlockTree.AllParagraphs(Document.Document))
+                foreach (var inline in para.Inlines)
+                    WrapInlinePlaceholders(inline);
+        }
+
+        private void WrapInlinePlaceholders(Inline inline)
+        {
+            switch (inline)
+            {
+                case InlineUIContainer c:
+                    if (c.Child is Image img)
+                    {
+                        var grid = new Grid();
+                        var ph = new TextBlock
+                        {
+                            Text = "🖼 Picture",
+                            Foreground = Brushes.Gray,
+                            FontSize = 12,
+                            HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center,
+                        };
+                        grid.Children.Add(img);
+                        grid.Children.Add(ph);
+                        ph.Tag = ImagePhTag + "T";
+                        grid.Tag = ImagePhTag;
+                        img.Visibility = _imagePlaceholders ? Visibility.Collapsed : Visibility.Visible;
+                        ph.Visibility = _imagePlaceholders ? Visibility.Visible : Visibility.Collapsed;
+                        c.Child = grid;
+                    }
+                    else if (c.Child is Grid g)
+                    {
+                        if (g.Tag as string == ImagePhTag)
+                        {
+                            var inner = g.Children.OfType<Image>().FirstOrDefault();
+                            var ph = g.Children.OfType<TextBlock>().FirstOrDefault(t => t.Tag as string == ImagePhTag + "T");
+                            if (inner is not null && ph is not null)
+                            {
+                                inner.Visibility = _imagePlaceholders ? Visibility.Collapsed : Visibility.Visible;
+                                ph.Visibility = _imagePlaceholders ? Visibility.Visible : Visibility.Collapsed;
+                            }
+                        }
+                        else
+                        {
+                            // Picture content-control chrome: toggle its Image child.
+                            var inner = g.Children.OfType<Image>().FirstOrDefault();
+                            if (inner is not null)
+                            {
+                                var ph = g.Children.OfType<TextBlock>()
+                                    .FirstOrDefault(t => t.Tag as string == ImagePhTag + "T");
+                                if (ph is null)
+                                {
+                                    ph = new TextBlock
+                                    {
+                                        Text = "🖼 Picture",
+                                        Foreground = Brushes.Gray,
+                                        FontSize = 12,
+                                        HorizontalAlignment = HorizontalAlignment.Center,
+                                        VerticalAlignment = VerticalAlignment.Center,
+                                        Tag = ImagePhTag + "T",
+                                        IsHitTestVisible = false,
+                                    };
+                                    g.Children.Add(ph);
+                                }
+                                inner.Visibility = _imagePlaceholders ? Visibility.Collapsed : Visibility.Visible;
+                                ph.Visibility = _imagePlaceholders ? Visibility.Visible : Visibility.Collapsed;
+                            }
+                        }
+                    }
+                    break;
+                case Span span:
+                    foreach (var child in span.Inlines) WrapInlinePlaceholders(child);
+                    break;
+            }
         }
 
         private void ClearMarks()
@@ -691,7 +1035,7 @@ namespace WriterForge.Editor.Controls
         /// <summary>Redraw the ¶/·/→ overlay for the currently visible draft viewport.</summary>
         private void RefreshMarks()
         {
-            if (!_showMarks || _pageView || _outlineView || Document.Document is null)
+            if ((!_showMarks && !_showBookmarks) || _pageView || _outlineView || Document.Document is null)
             {
                 ClearMarks();
                 return;
@@ -710,7 +1054,10 @@ namespace WriterForge.Editor.Controls
                 Math.Max(1, sv.ViewportWidth),
                 Math.Max(1, sv.ViewportHeight));
             var marks = FormattingMarksService.Collect(
-                Document.Document, visible, _showSpaceMarks, _showTabMarks);
+                Document.Document, visible,
+                _showMarks && _showSpaceMarks, _showMarks && _showTabMarks,
+                _showBookmarks ? _bookmarks : null,
+                _showMarks);
 
             MarksCanvas.Children.Clear();
             if (marks.Count == 0)
@@ -1296,6 +1643,7 @@ namespace WriterForge.Editor.Controls
                 "code" => ReviewMode.Code,
                 _ => ReviewMode.Spelling,
             };
+            if (_reviewMode == ReviewMode.Grammar) RequestGrammarCheck();
             ReviewModeBox.SelectedIndex = _reviewMode switch
             {
                 ReviewMode.Grammar => 1,
@@ -2132,6 +2480,7 @@ namespace WriterForge.Editor.Controls
             try
             {
                 Document.Document = merged;
+            _lastDocPositions = -1;
             }
             finally
             {
@@ -2611,6 +2960,15 @@ namespace WriterForge.Editor.Controls
 
         private double PageWidth => Document.Document.PageWidth > 0 ? Document.Document.PageWidth : 816;
 
+        private string _measurementUnit = "in";
+
+        /// <summary>Options → Advanced → Measurement unit: ruler tick spacing.</summary>
+        public void SetMeasurementUnit(string unit)
+        {
+            _measurementUnit = string.IsNullOrWhiteSpace(unit) ? "in" : unit;
+            if (_ruler) DrawRuler();
+        }
+
         private void DrawRuler()
         {
             if (Ruler.ActualWidth <= 0) return;
@@ -2620,10 +2978,20 @@ namespace WriterForge.Editor.Controls
             var scale = Ruler.ActualWidth / pageW;
             var pad = Document.Document.PagePadding;
 
-            // Minor ticks every 1/8 inch (12px at 96dpi), major every 1/2 inch.
-            for (var x = 0.0; x <= pageW; x += 12)
+            // Tick step per Options measurement unit (96dpi): minor = unit/8,
+            // major = one whole unit.
+            var unitPx = _measurementUnit switch
             {
-                var major = Math.Abs(x % 48) < 0.01;
+                "cm" => 96.0 / 2.54,
+                "mm" => 96.0 / 25.4,
+                "pt" => 96.0 / 72.0,
+                _ => 96.0,
+            };
+            var minor = unitPx / 8;
+            var majorEvery = unitPx;
+            for (var x = 0.0; x <= pageW; x += minor)
+            {
+                var major = Math.Abs(x % majorEvery) < minor * 0.5;
                 Ruler.Children.Add(new System.Windows.Shapes.Line
                 {
                     X1 = x * scale, X2 = x * scale,
@@ -3622,6 +3990,7 @@ namespace WriterForge.Editor.Controls
                 };
                 image.ContextMenu = BuildImageMenu(image, bitmap);
                 InsertInlineAtCaret(new InlineUIContainer(image));
+                if (_imagePlaceholders) ApplyImagePlaceholders();
             }
             catch
             {
@@ -4423,6 +4792,15 @@ namespace WriterForge.Editor.Controls
                 e.Handled = true;
                 return;
             }
+            // Options → Smart cursoring: Ctrl+←/→ jump by whole words.
+            if (_smartCursoring && Keyboard.Modifiers == ModifierKeys.Control &&
+                (e.Key == Key.Left || e.Key == Key.Right) &&
+                Keyboard.FocusedElement is RichTextBox navRtb)
+            {
+                MoveCaretWord(navRtb, e.Key == Key.Right);
+                e.Handled = true;
+                return;
+            }
             // Tab in any RichTextBox descendant — the master Document AND the
             // paged page-slice editors. Document_KeyDown only sees the master
             // RTB, so slice keystrokes are handled here where PreviewKeyDown
@@ -4460,6 +4838,30 @@ namespace WriterForge.Editor.Controls
                         DispatcherPriority.Input);
                 }
             }
+        }
+
+        /// <summary>Ctrl+arrow word-wise caret move (Smart cursoring option).</summary>
+        private static void MoveCaretWord(RichTextBox rtb, bool forward)
+        {
+            var caret = rtb.CaretPosition;
+            var para = caret?.Paragraph;
+            if (para is null) return;
+            var offset = para.ContentStart.GetOffsetToPosition(caret!);
+            var text = PlainText(para);
+            if (offset > text.Length) offset = text.Length;
+            var i = offset;
+            if (forward)
+            {
+                while (i < text.Length && char.IsWhiteSpace(text[i])) i++;
+                while (i < text.Length && !char.IsWhiteSpace(text[i])) i++;
+            }
+            else
+            {
+                while (i > 0 && char.IsWhiteSpace(text[i - 1])) i--;
+                while (i > 0 && !char.IsWhiteSpace(text[i - 1])) i--;
+            }
+            var target = para.ContentStart.GetPositionAtOffset(i);
+            if (target is not null) rtb.CaretPosition = target;
         }
 
         private void ApplyRecordedBrush(DependencyProperty property, string hex)
@@ -4969,12 +5371,17 @@ namespace WriterForge.Editor.Controls
         private FindReplaceDialog? _findDialog;
 
         /// <summary>Apply spell/grammar check toggles from user settings.</summary>
-        public void ApplyProofingSettings(bool spellCheck, bool grammarCheck)
+        /// <param name="hideSpellingErrors">Show no red squiggles (checks still run).</param>
+        /// <param name="grammarAsYouType">False = grammar only via the review pane.</param>
+        public void ApplyProofingSettings(bool spellCheck, bool grammarCheck,
+            bool hideSpellingErrors = false, bool grammarAsYouType = true)
         {
             SpellCheckEnabled = spellCheck;
             GrammarCheckEnabled = grammarCheck;
-            if (!spellCheck) ClearProofDecorations(ProofDecorations.SpellBrush);
-            if (!grammarCheck)
+            _hideSpellingErrors = hideSpellingErrors;
+            _grammarAsYouType = grammarAsYouType;
+            if (!spellCheck || hideSpellingErrors) ClearProofDecorations(ProofDecorations.SpellBrush);
+            if (!grammarCheck || !grammarAsYouType)
             {
                 ClearProofDecorations(ProofDecorations.GrammarBrush);
                 _grammarIssues = new List<GrammarIssue>();
@@ -4990,6 +5397,19 @@ namespace WriterForge.Editor.Controls
             {
                 _proofTimer.Stop();
             }
+        }
+
+        /// <summary>Force a grammar pass now (review pane) regardless of as-you-type.</summary>
+        public void RequestGrammarCheck()
+        {
+            if (!GrammarCheckEnabled || Document.Document is null) return;
+            try
+            {
+                var map = DocumentTextMap.Build(Document.Document);
+                _proofText = map.Text;
+                QueueGrammarCheck(map);
+            }
+            catch { }
         }
 
         /// <summary>Show the find/replace dialog (reuses a single instance).</summary>
@@ -5045,8 +5465,8 @@ namespace WriterForge.Editor.Controls
             if (map.Text == _proofText) return;
             _proofText = map.Text;
 
-            if (SpellCheckEnabled) CheckSpelling();
-            if (GrammarCheckEnabled) QueueGrammarCheck(map);
+            if (SpellCheckEnabled && !_hideSpellingErrors) CheckSpelling();
+            if (GrammarCheckEnabled && _grammarAsYouType) QueueGrammarCheck(map);
         }
 
         private bool IsKnownWord(string word)
@@ -9569,6 +9989,7 @@ namespace WriterForge.Editor.Controls
         /// </summary>
         public void BeginStylePreview(string key)
         {
+            if (!_showStylePreviews) return;
             EndStylePreview();
             if (IsCharacterStyle(key) || IsTableStyle(key)) return;
             var style = _builtInStyles.TryGetValue(key, out var s) ? s : FindResource(key) as Style;
@@ -9730,8 +10151,16 @@ namespace WriterForge.Editor.Controls
 
         private void StylePreviewToggle_Click(object sender, RoutedEventArgs e)
         {
-            _showStylePreviews = StylePreviewToggle.IsChecked == true;
+            SetLivePreview(StylePreviewToggle.IsChecked == true);
             RefreshStylesPane();
+        }
+
+        /// <summary>Options → General → Enable live preview (style hover previews).</summary>
+        public void SetLivePreview(bool on)
+        {
+            _showStylePreviews = on;
+            if (StylePreviewToggle.IsChecked != on) StylePreviewToggle.IsChecked = on;
+            if (!on) EndStylePreview();
         }
 
         private void StyleInspectorToggle_Click(object sender, RoutedEventArgs e)

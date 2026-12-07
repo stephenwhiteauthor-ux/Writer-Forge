@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using WriterForge.Editor.Documents;
 using WriterForge.Editor.Services;
 
@@ -73,6 +74,33 @@ namespace WriterForge.Editor.Controls
 
         /// <summary>Print/PDF mode: no screen affordances (shadow, gray border, page gaps).</summary>
         public bool PrintMode { get; set; }
+
+        // ---------- Options → Display / Advanced view settings ----------
+        /// <summary>Gray gap between sheets on screen (Word's "white space between pages").</summary>
+        public bool ShowPageGaps
+        {
+            get => _showPageGaps;
+            set
+            {
+                _showPageGaps = value;
+                Background = value
+                    ? new SolidColorBrush(Color.FromRgb(0x5A, 0x5A, 0x5A))
+                    : Brushes.White;
+            }
+        }
+        private bool _showPageGaps = true;
+
+        /// <summary>Paragraph/run shading in page view (screen only; print uses PrintFilter).</summary>
+        public bool ShowBackgroundColors { get; set; } = true;
+
+        /// <summary>Faint column-boundary guides in multi-column layouts.</summary>
+        public bool ShowLayoutGuides { get; set; } = true;
+
+        /// <summary>Show raw {PAGE}/{DATE}-style field codes instead of resolved values.</summary>
+        public bool ShowFieldCodes { get; set; }
+
+        /// <summary>Dotted outline around the body text area (Word's text boundaries).</summary>
+        public bool ShowTextBoundaries { get; set; }
 
         /// <summary>Optional transform applied to each page's slice document (print settings).</summary>
         public Func<FlowDocument, FlowDocument>? PrintFilter { get; set; }
@@ -249,7 +277,7 @@ namespace WriterForge.Editor.Controls
                 Background = PageColor ?? Brushes.White,
                 BorderBrush = PrintMode ? Brushes.Transparent : new SolidColorBrush(Color.FromRgb(0xCC, 0xCC, 0xCC)),
                 BorderThickness = new Thickness(PrintMode ? 0 : 1),
-                Margin = new Thickness(0, 0, 0, PrintMode ? 0 : 28),
+                Margin = new Thickness(0, 0, 0, PrintMode || !_showPageGaps ? 0 : 28),
                 SnapsToDevicePixels = true,
                 Effect = PrintMode ? null : new System.Windows.Media.Effects.DropShadowEffect
                 {
@@ -282,7 +310,9 @@ namespace WriterForge.Editor.Controls
             headerBox.TextChanged += HeaderBox_TextChanged;
             _headerBoxes.Add((headerBox, slot));
             _suppressHfEvents = true;
-            headerBox.Text = ResolveFields(_headerBySlot.TryGetValue(slot, out var hv2) ? hv2 : "", sheetNo, totalSheets);
+            var headerTemplate = _headerBySlot.TryGetValue(slot, out var hv2) ? hv2 : "";
+            headerBox.Text = ShowFieldCodes ? headerTemplate
+                : ResolveFields(headerTemplate, sheetNo, totalSheets);
             _suppressHfEvents = false;
             Grid.SetRow(headerBox, 0);
             grid.Children.Add(headerBox);
@@ -322,7 +352,9 @@ namespace WriterForge.Editor.Controls
             footerBox.TextChanged += FooterBox_TextChanged;
             _footerBoxes.Add((footerBox, slot));
             _suppressHfEvents = true;
-            footerBox.Text = ResolveFields(_footerBySlot.TryGetValue(slot, out var fv2) ? fv2 : "", sheetNo, totalSheets);
+            var footerTemplate = _footerBySlot.TryGetValue(slot, out var fv2) ? fv2 : "";
+            footerBox.Text = ShowFieldCodes ? footerTemplate
+                : ResolveFields(footerTemplate, sheetNo, totalSheets);
             _suppressHfEvents = false;
             footerPanel.Children.Add(footerBox);
             if (PageNumberPosition is null)
@@ -346,24 +378,38 @@ namespace WriterForge.Editor.Controls
                 pageGrid.Children.Add(BuildWatermark(first));
             pageGrid.Children.Add(grid);
 
-            // Per-column line numbers + column rules.
+            // Per-column line numbers + column rules (+ faint layout guides).
+            var wantGuides = ShowLayoutGuides && columns.Count > 1 && !PrintMode;
             var overlay = new Canvas { IsHitTestVisible = false };
-            if (LineNumberingMode is not null || columns.Any(c => c.DrawColumnRule))
+            if (LineNumberingMode is not null || columns.Any(c => c.DrawColumnRule) || wantGuides)
             {
                 if (LineNumberingMode == "restart-page") _lineCounter = 0;
                 foreach (var cp in columns)
                 {
                     if (LineNumberingMode is not null)
                         AddLineNumbers(overlay, cp, first.SheetPadding);
+                    // Rule/guides sit mid-gutter: column text ends, ~14px gap, next column.
+                    var rx = cp.Padding.Left + cp.ContentWidth + 14 - first.SheetPadding.Left;
                     if (cp.DrawColumnRule)
                     {
-                        // Rule sits mid-gutter: column text ends, ~14px gap, next column.
-                        var rx = cp.Padding.Left + cp.ContentWidth + 14 - first.SheetPadding.Left;
                         overlay.Children.Add(new System.Windows.Shapes.Rectangle
                         {
                             Width = 1,
                             Height = size.Height - first.SheetPadding.Top - first.SheetPadding.Bottom,
                             Fill = Brushes.LightGray,
+                        }.Also(r =>
+                        {
+                            Canvas.SetLeft(r, rx);
+                            Canvas.SetTop(r, first.SheetPadding.Top);
+                        }));
+                    }
+                    else if (wantGuides)
+                    {
+                        overlay.Children.Add(new System.Windows.Shapes.Rectangle
+                        {
+                            Width = 1,
+                            Height = size.Height - first.SheetPadding.Top - first.SheetPadding.Bottom,
+                            Fill = new SolidColorBrush(Color.FromRgb(0xDD, 0xDD, 0xDD)),
                         }.Also(r =>
                         {
                             Canvas.SetLeft(r, rx);
@@ -378,6 +424,18 @@ namespace WriterForge.Editor.Controls
             if (pageNum is not null) pageGrid.Children.Add(pageNum);
             if (PageBorderBrush is not null && PageBorderThickness > 0)
                 pageGrid.Children.Add(BuildPageBorder());
+            if (ShowTextBoundaries && !PrintMode)
+                pageGrid.Children.Add(new Rectangle
+                {
+                    Stroke = new SolidColorBrush(Color.FromRgb(0xBB, 0xBB, 0xBB)),
+                    StrokeThickness = 1,
+                    StrokeDashArray = new DoubleCollection { 3, 3 },
+                    Fill = Brushes.Transparent,
+                    Margin = new Thickness(
+                        first.SheetPadding.Left, first.SheetPadding.Top + 22,
+                        first.SheetPadding.Right, first.SheetPadding.Bottom + 22),
+                    IsHitTestVisible = false,
+                });
 
             border.Child = pageGrid;
             return border;
@@ -390,8 +448,15 @@ namespace WriterForge.Editor.Controls
             var sliceDoc = _source is null
                 ? new FlowDocument()
                 : PageSlicer.SliceBody(cp, _source, ordinals);
-            if (!_editable && PrintFilter is not null)
-                sliceDoc = PrintFilter(sliceDoc);
+            if (PrintMode)
+            {
+                if (!_editable && PrintFilter is not null)
+                    sliceDoc = PrintFilter(sliceDoc);
+            }
+            else if (!ShowBackgroundColors)
+            {
+                sliceDoc = Services.PrintFilter.StripShading(sliceDoc);
+            }
 
             var cell = new Grid();
             cell.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });

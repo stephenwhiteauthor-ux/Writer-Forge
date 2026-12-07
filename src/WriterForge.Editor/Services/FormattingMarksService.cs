@@ -23,7 +23,9 @@ namespace WriterForge.Editor.Services
         /// <paramref name="visibleRect"/> (document-layout coordinates).
         /// </summary>
         public static List<Mark> Collect(
-            FlowDocument doc, Rect visibleRect, bool showSpaces = true, bool showTabs = true)
+            FlowDocument doc, Rect visibleRect, bool showSpaces = true, bool showTabs = true,
+            IReadOnlyList<WriterForge.Editor.Documents.BookmarkRecord>? bookmarks = null,
+            bool showPilcrows = true)
         {
             var marks = new List<Mark>();
             var view = visibleRect;
@@ -41,9 +43,28 @@ namespace WriterForge.Editor.Services
                 if (paraRect.Height < 4) paraRect.Height = 20;
                 if (!view.IntersectsWith(paraRect)) continue;
 
-                CollectCharMarks(para, marks, showSpaces, showTabs);
-                var end = para.ContentEnd.GetCharacterRect(LogicalDirection.Forward);
-                marks.Add(new Mark(end.Right + 2, end.Top, "¶"));
+                if (showPilcrows)
+                {
+                    CollectCharMarks(para, marks, showSpaces, showTabs);
+                    var end = para.ContentEnd.GetCharacterRect(LogicalDirection.Forward);
+                    marks.Add(new Mark(end.Right + 2, end.Top, "¶"));
+                }
+            }
+
+            if (bookmarks is { Count: > 0 })
+            {
+                var paras = BlockTree.AllParagraphs(doc).ToList();
+                foreach (var bm in bookmarks)
+                {
+                    if (bm.ParagraphIndex < 0 || bm.ParagraphIndex >= paras.Count) continue;
+                    var para = paras[bm.ParagraphIndex];
+                    var pos = para.ContentStart.GetPositionAtOffset(bm.Offset);
+                    if (pos is null) continue;
+                    var rect = pos.GetCharacterRect(LogicalDirection.Forward);
+                    if (rect.IsEmpty) continue;
+                    if (!view.IntersectsWith(new Rect(rect.Left, rect.Top, 12, Math.Max(rect.Height, 10)))) continue;
+                    marks.Add(new Mark(rect.Left - 9, rect.Top, "⚑"));
+                }
             }
             return marks;
         }

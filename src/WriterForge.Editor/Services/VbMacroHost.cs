@@ -105,6 +105,10 @@ namespace WriterForge.Editor.Services
         /// <summary>Run VB source. Returns (success, message). Must be called on the UI thread.</summary>
         public static (bool Ok, string Message) Run(string code, MacroApi api, string? entryName = null)
         {
+            // Options → Trust Center → "Trust access to the VBA project":
+            // VB macros are arbitrary code, so execution requires trust.
+            if (!AppSettings.Load().TrustVbaProjectAccess)
+                return (false, "VBA project access is not trusted. Enable it under Options → Trust Center.");
             try
             {
                 var compilation = CreateCompilation(code);

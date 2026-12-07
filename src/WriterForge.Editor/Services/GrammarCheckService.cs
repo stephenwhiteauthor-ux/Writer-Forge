@@ -33,6 +33,9 @@ namespace WriterForge.Editor.Services
         /// <summary>LanguageTool language code for grammar checks ("en-US", "en-GB"…).</summary>
         public static string Language { get; set; } = "en-US";
 
+        /// <summary>Options → Proofing → Contextual grammar: LanguageTool "picky" level.</summary>
+        public static bool Contextual { get; set; }
+
         private static LanguageToolClient? client;
         private static bool preferRestFallback;
         private static bool? isAvailable;
@@ -116,7 +119,13 @@ namespace WriterForge.Editor.Services
 
         private static List<GrammarIssue> CheckWithClient(string text)
         {
-            var request = Task.Run(() => GetClient().CheckPlainTextAsync(text, Language, false));
+            var request = Task.Run(() => GetClient().CheckPlainTextAsync(
+                text,
+                new PleOps.LanguageTool.Client.TextCheck.TextCheckParameters
+                {
+                    Language = Language,
+                    Picky = Contextual,
+                }));
 
             var finished = Task.WhenAny(request, Task.Delay(TimeSpan.FromSeconds(15))).GetAwaiter().GetResult();
             if (!ReferenceEquals(finished, request))
@@ -152,6 +161,7 @@ namespace WriterForge.Editor.Services
                 ["text"] = text,
                 ["language"] = Language,
             };
+            if (Contextual) form["level"] = "picky";
             using var content = new FormUrlEncodedContent(form);
             using var response = http.PostAsync(BaseAddress.TrimEnd('/') + "/check", content).GetAwaiter().GetResult();
             response.EnsureSuccessStatusCode();

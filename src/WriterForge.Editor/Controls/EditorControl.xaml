@@ -392,5 +392,26 @@
                 <TextBlock x:Name="PageCountText" Text="" FontSize="11"/>
             </StatusBarItem>
         </StatusBar>
+
+        <!-- Mini toolbar on selection (Options → General) -->
+        <Canvas x:Name="OverlayCanvas" Grid.RowSpan="2">
+            <Border x:Name="MiniToolbar" Visibility="Collapsed" Padding="3"
+                    Background="White" BorderBrush="#FFBBBBBB" BorderThickness="1"
+                    CornerRadius="3" SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.3"/>
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="MiniBold" Content="B" FontWeight="Bold" Padding="7,2" Margin="1"
+                            BorderThickness="0" Background="Transparent" Click="MiniBold_Click"/>
+                    <Button x:Name="MiniItalic" Content="I" FontStyle="Italic" Padding="7,2" Margin="1"
+                            BorderThickness="0" Background="Transparent" Click="MiniItalic_Click"/>
+                    <Button x:Name="MiniUnderline" Padding="7,2" Margin="1"
+                            BorderThickness="0" Background="Transparent" Click="MiniUnderline_Click">
+                        <TextBlock Text="U" TextDecorations="Underline"/>
+                    </Button>
+                </StackPanel>
+            </Border>
+        </Canvas>
     </Grid>
 </UserControl>

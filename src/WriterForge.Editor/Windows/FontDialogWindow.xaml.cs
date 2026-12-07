@@ -56,6 +56,7 @@ namespace WriterForge.Editor.Windows
         {
             var names = Fonts.SystemFontFamilies
                 .Select(f => f.Source)
+                .Where(FontManager.IsFontEnabled)
                 .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
                 .ToList();
             // Recently used fonts first, deduplicated.

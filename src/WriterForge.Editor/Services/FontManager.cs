@@ -43,6 +43,16 @@ namespace WriterForge.Editor.Services
             catch { return new List<string>(); }
         }
 
+        /// <summary>Options → Fonts: user-disabled families are hidden from pickers.</summary>
+        public static bool IsFontEnabled(string familyName)
+        {
+            try
+            {
+                return !AppSettings.Load().DisabledFonts.Contains(familyName, StringComparer.OrdinalIgnoreCase);
+            }
+            catch { return true; }
+        }
+
         /// <summary>Family names resolvable from the library folder.</summary>
         public static List<string> GetFontFamilies(string? configuredPath = null)
         {

@@ -62,6 +62,7 @@ namespace WriterForge.Editor.Windows
         {
             foreach (var f in Fonts.SystemFontFamilies
                          .Select(f => f.Source)
+                         .Where(FontManager.IsFontEnabled)
                          .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase))
                 FamilyBox.Items.Add(f);
         }

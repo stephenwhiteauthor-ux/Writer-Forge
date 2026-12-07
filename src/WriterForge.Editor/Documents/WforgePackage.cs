@@ -380,13 +380,16 @@ namespace WriterForge.Editor.Documents
 
         private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-        public static void Save(string path, FlowDocument document, DocumentMetadata metadata)
+        /// <param name="recordVersions">When false, no version snapshot is taken
+        /// and existing embedded versions are not carried forward.</param>
+        public static void Save(string path, FlowDocument document, DocumentMetadata metadata,
+            bool recordVersions = true)
         {
             metadata.ModifiedUtc = DateTimeOffset.UtcNow;
 
             // Snapshot the outgoing file and carry its version entries forward
             // before the archive is truncated.
-            byte[]? previous = File.Exists(path) ? File.ReadAllBytes(path) : null;
+            byte[]? previous = recordVersions && File.Exists(path) ? File.ReadAllBytes(path) : null;
             var carried = new List<(string Name, byte[] Bytes)>();
             if (previous is not null)
             {

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.IO;
+using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -77,12 +78,17 @@ public partial class MainWindow : RibbonWindow
         MainRibbon.ApplicationMenu = null;
 
         // Open maximized on the File backstage (Word-style): fullscreen file
-        // picker first, then the normal windowed editor on Home.
+        // picker first, then the normal windowed editor on Home — unless the
+        // user disabled the start screen or asked for a fresh document.
         Loaded += (_, _) =>
         {
             WindowState = WindowState.Maximized;
             _backstageArmed = true;
-            MainRibbon.SelectedItem = FileTab;
+            if (_settings.ShowStartScreen && !_settings.OpenNewDocumentAtStartup)
+                MainRibbon.SelectedItem = FileTab;
+            else if (_settings.OpenNewDocumentAtStartup)
+                Editor.NewDocument(null);
+            _ = CheckForAppUpdatesAsync();
         };
         PreviewKeyDown += Window_PreviewKeyDown;
         PreviewMouseMove += Window_PreviewMouseMove;
@@ -90,7 +96,6 @@ public partial class MainWindow : RibbonWindow
 
         _autosaveTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _autosaveTimer.Tick += Autosave_Tick;
-        _autosaveTimer.Start();
     }
 
     // ---------- Backstage (File tab) ----------
@@ -530,11 +535,7 @@ public partial class MainWindow : RibbonWindow
 
     private void InitFontBox()
     {
-        _allFonts = Fonts.SystemFontFamilies
-            .Select(f => f.Source)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        RefreshFontList();
         RebuildFontItems("");
         // The editable part of an editable ComboBox is a TextBox named
         // PART_EditableTextBox once the template is applied.
@@ -543,6 +544,17 @@ public partial class MainWindow : RibbonWindow
             if (FontBox.Template?.FindName("PART_EditableTextBox", FontBox) is TextBox tb)
                 tb.TextChanged += FontFilter_TextChanged;
         };
+    }
+
+    /// <summary>Rescan installed fonts (Options → Fonts → AutoUpdateFonts).</summary>
+    private void RefreshFontList()
+    {
+        _allFonts = Fonts.SystemFontFamilies
+            .Select(f => f.Source)
+            .Where(FontManager.IsFontEnabled)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
     }
 
     private void RebuildFontItems(string filter)
@@ -868,7 +880,7 @@ public partial class MainWindow : RibbonWindow
         }
         try
         {
-            BackupExisting(_filePath);
+            if (_settings.BackupCopies) BackupExisting(_filePath);
             Editor.SaveDocument(_filePath);
             WritingStatsService.RecordSave(_filePath, Editor.WordCount);
         }
@@ -888,16 +900,59 @@ public partial class MainWindow : RibbonWindow
     private void Autosave_Tick(object? sender, EventArgs e)
     {
         if (_filePath is null || !Editor.IsDirty) return;
+        if (!_settings.EnableAutosave || !_settings.SaveRecoveryInformation) return;
         try
         {
             Editor.SaveDocument(_filePath);
             WritingStatsService.RecordSave(_filePath, Editor.WordCount);
+            WriteRecoveryCopy();
             UpdateTitle();
         }
         catch
         {
             // Autosave failures are silent — the next tick will retry.
         }
+    }
+
+    /// <summary>
+    /// Options → General → Check for updates: poll the GitHub releases feed and
+    /// notify once when a release newer than the last check appears.
+    /// </summary>
+    private async Task CheckForAppUpdatesAsync()
+    {
+        if (!_settings.CheckForUpdates) return;
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("WriterForge");
+            var json = await http.GetStringAsync(
+                "https://api.github.com/repos/stephenwhiteauthor-ux/Writer-Forge/releases/latest");
+            using var doc = System.Text.Json.JsonDocument.Parse(json);
+            var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
+            var published = doc.RootElement.TryGetProperty("published_at", out var p) &&
+                p.TryGetDateTimeOffset(out var dto) ? dto : (DateTimeOffset?)null;
+            var last = _settings.LastUpdateCheckUtc;
+            _settings.LastUpdateCheckUtc = DateTimeOffset.UtcNow;
+            _settings.Save();
+            if (tag is not null && published is not null && last is not null && published > last)
+                MessageBox.Show($"WriterForge {tag} is available.\n\nYou are running an older build — download it from the project page.",
+                    "Update available", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch { /* offline or rate-limited — update checks are best-effort */ }
+    }
+
+    /// <summary>Optional extra autorecover copy in the user-chosen folder.</summary>
+    private void WriteRecoveryCopy()
+    {
+        var dir = _settings.RecoveryLocation;
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return;
+        try
+        {
+            var name = Path.GetFileNameWithoutExtension(_filePath);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            File.Copy(_filePath, Path.Combine(dir, $"{name} - recovery {stamp}.wforge"), overwrite: true);
+        }
+        catch { /* recovery copy is best-effort */ }
     }
 
     private void ExportPdf_Click(object sender, RoutedEventArgs e)
@@ -968,14 +1023,26 @@ public partial class MainWindow : RibbonWindow
 
     private bool SaveWithDialog()
     {
+        // Options → Save: default format + location.
+        var (defExt, defFilter) = _settings.DefaultSaveFormat?.ToLowerInvariant() switch
+        {
+            "docx" => (".docx", "Word document (*.docx)|*.docx"),
+            "rtf" => (".rtf", "Rich Text (*.rtf)|*.rtf"),
+            "txt" => (".txt", "Plain Text (*.txt)|*.txt"),
+            "md" or "markdown" => (".md", "Markdown (*.md)|*.md"),
+            _ => (".wforge", "WriterForge document (*.wforge)|*.wforge"),
+        };
         var dialog = new SaveFileDialog
         {
             Title = "Save Document",
             Filter = "WriterForge document (*.wforge)|*.wforge|Word document (*.docx)|*.docx|Markdown (*.md)|*.md|Rich Text (*.rtf)|*.rtf|Plain Text (*.txt)|*.txt",
-            DefaultExt = ".wforge",
+            DefaultExt = defExt,
             AddExtension = true,
-            FileName = _filePath is null ? "Untitled.wforge" : Path.GetFileName(_filePath),
+            FileName = _filePath is null ? "Untitled" + defExt : Path.GetFileName(_filePath),
         };
+        if (!string.IsNullOrWhiteSpace(_settings.DefaultSaveLocation) &&
+            Directory.Exists(_settings.DefaultSaveLocation))
+            dialog.InitialDirectory = _settings.DefaultSaveLocation;
         if (dialog.ShowDialog(this) != true) return false;
 
         try
@@ -1905,14 +1972,48 @@ public partial class MainWindow : RibbonWindow
         GrammarCheckService.BaseAddress = string.IsNullOrWhiteSpace(_settings.LanguageToolUrl)
             ? GrammarCheckService.PublicApi
             : _settings.LanguageToolUrl.Trim().TrimEnd('/');
-        Editor.ApplyProofingSettings(_settings.SpellCheckEnabled, _settings.GrammarCheckEnabled);
+        Editor.ApplyProofingSettings(_settings.SpellCheckEnabled, _settings.GrammarCheckEnabled,
+            _settings.HideSpellingErrors, _settings.CheckGrammarAsYouType);
         Editor.SetShowMarks(_settings.ShowParagraphMarks);
         Editor.SetMarkKinds(_settings.ShowSpaces, _settings.ShowTabs);
+        Editor.ApplyViewSettings(_settings);
+        Editor.ApplyAutoCorrectSettings(_settings);
+        Editor.ApplyEditingSettings(_settings);
+        Editor.SetMeasurementUnit(_settings.MeasurementUnit);
+        Editor.SetLivePreview(_settings.EnableLivePreview);
+        ToolTipService.SetIsEnabled(this, _settings.ShowScreenTips);
+        // Options → Fonts → AutoUpdateFonts: pick up newly installed fonts
+        // and disabled-font changes without restarting.
+        if (_settings.AutoUpdateFonts)
+        {
+            RefreshFontList();
+            RebuildFontItems(FontBox.Text ?? "");
+        }
         SpellCheckService.Instance.SetLanguage(_settings.SpellCheckLanguage);
-        GrammarCheckService.Language = _settings.SpellCheckLanguage;
+        SpellCheckService.Instance.Multilingual = _settings.MultilingualProofing;
+        SpellCheckService.Instance.SetCustomDictionaries(_settings.CustomDictionaries);
+        GrammarCheckService.Language = string.IsNullOrWhiteSpace(_settings.ProofingLanguage)
+            ? _settings.SpellCheckLanguage
+            : _settings.ProofingLanguage;
+        GrammarCheckService.Contextual = _settings.ContextualGrammar;
+        // Options → Customize Ribbon → hidden tabs.
+        foreach (var tab in MainRibbon.Items.OfType<RibbonTab>())
+        {
+            // TableTab is contextual (shown only for tables) — leave it alone.
+            if (tab.Name == "TableTab") continue;
+            var hidden = tab.Header is string h &&
+                _settings.HiddenRibbonTabs.Contains(h, StringComparer.OrdinalIgnoreCase);
+            tab.Visibility = hidden ? Visibility.Collapsed : Visibility.Visible;
+        }
         // Map Options values onto existing consumers.
         _settings.MacrosEnabled = _settings.MacroSecurityLevel != "disable-all";
         if (!string.IsNullOrWhiteSpace(_settings.UserName)) _settings.DefaultAuthor = _settings.UserName;
+
+        _autosaveTimer.Interval = TimeSpan.FromSeconds(
+            Math.Clamp(_settings.AutosaveIntervalSeconds, 5, 3600));
+        var autosaveOn = _settings.EnableAutosave && _settings.SaveRecoveryInformation;
+        if (autosaveOn && !_autosaveTimer.IsEnabled) _autosaveTimer.Start();
+        else if (!autosaveOn && _autosaveTimer.IsEnabled) _autosaveTimer.Stop();
     }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => OpenOptions();
@@ -2093,17 +2194,29 @@ public partial class MainWindow : RibbonWindow
 
     private bool MacrosAllowed()
     {
-        if (_settings.MacrosEnabled) return true;
-        MessageBox.Show(this, "Macros are disabled by Macro Security (Developer tab).",
-            "Macros disabled", MessageBoxButton.OK, MessageBoxImage.Information);
-        return false;
+        switch (_settings.MacroSecurityLevel)
+        {
+            case "disable-all":
+                MessageBox.Show(this, "Macros are disabled by Macro Security (Options → Trust Center).",
+                    "Macros disabled", MessageBoxButton.OK, MessageBoxImage.Information);
+                return false;
+            case "notify":
+            case "signed-only":
+                // No signature store exists yet — both levels confirm before running.
+                return MessageBox.Show(this,
+                    "Allow macros to run? (Options → Trust Center → Macro Security)",
+                    "Macro Security", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+            default:
+                return true;
+        }
     }
 
     private void MacroSecurity_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem menuItem)
         {
-            _settings.MacrosEnabled = menuItem.IsChecked == true;
+            _settings.MacroSecurityLevel = menuItem.IsChecked == true ? "enable-all" : "disable-all";
+            _settings.MacrosEnabled = _settings.MacroSecurityLevel != "disable-all";
             _settings.Save();
         }
     }

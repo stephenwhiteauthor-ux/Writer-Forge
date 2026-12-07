@@ -61,6 +61,30 @@ namespace WriterForge.Editor.Services
                         p.SetValue(TextElement.BackgroundProperty, null);
         }
 
+        /// <summary>
+        /// Screen variant of "show background colors" off: strip paragraph/run
+        /// shading but keep comment highlights and track-changes markup.
+        /// </summary>
+        public static FlowDocument StripShading(FlowDocument doc)
+        {
+            var paragraphs = BlockTree.AllParagraphs(doc)
+                .Concat(BlockTree.FlowTables(doc).SelectMany(BlockTree.CellParagraphs));
+            foreach (var p in paragraphs)
+            {
+                if (KeepHighlight(p.GetValue(TextElement.BackgroundProperty) as Brush)) continue;
+                p.SetValue(TextElement.BackgroundProperty, null);
+                foreach (var run in p.Inlines.OfType<Run>())
+                    if (!KeepHighlight(run.GetValue(TextElement.BackgroundProperty) as Brush))
+                        run.SetValue(TextElement.BackgroundProperty, null);
+            }
+            return doc;
+        }
+
+        private static bool KeepHighlight(Brush? brush) =>
+            brush is SolidColorBrush scb &&
+            (scb.Color == Color.FromRgb(0xFF, 0xF2, 0xCC) ||
+             scb.Color == Color.FromRgb(0xE6, 0xF4, 0xEA));
+
         private static bool IsCommentHighlight(Brush? brush) =>
             brush is SolidColorBrush scb &&
             scb.Color == Color.FromRgb(0xFF, 0xF2, 0xCC);

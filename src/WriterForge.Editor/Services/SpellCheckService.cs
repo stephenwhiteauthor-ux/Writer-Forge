@@ -27,6 +27,7 @@ namespace WriterForge.Editor.Services
         private readonly Dictionary<string, WordList?> _lists = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _sessionIgnored = new(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _userDictionary = new(StringComparer.OrdinalIgnoreCase);
+        private readonly HashSet<string> _customWords = new(StringComparer.OrdinalIgnoreCase);
         private readonly string _userDictionaryPath;
         private string _language = "";
 
@@ -35,6 +36,12 @@ namespace WriterForge.Editor.Services
 
         /// <summary>The active dictionary language code.</summary>
         public string CurrentLanguage => _language;
+
+        /// <summary>
+        /// Options → Language → Multilingual proofing: a word counts as correct
+        /// when ANY installed dictionary accepts it (Word's behaviour).
+        /// </summary>
+        public bool Multilingual { get; set; }
 
         public bool IsAvailable => Active is not null;
 
@@ -125,15 +132,45 @@ namespace WriterForge.Editor.Services
             }
         }
 
+        /// <summary>
+        /// Options → Proofing → Custom dictionaries: extra word-list files
+        /// (one word per line) treated as always-correct.
+        /// </summary>
+        public void SetCustomDictionaries(IEnumerable<string> paths)
+        {
+            _customWords.Clear();
+            foreach (var path in paths ?? Enumerable.Empty<string>())
+            {
+                try
+                {
+                    if (!File.Exists(path)) continue;
+                    foreach (var line in File.ReadLines(path))
+                    {
+                        var w = line.Trim();
+                        if (w.Length > 0) _customWords.Add(w);
+                    }
+                }
+                catch { /* unreadable list — skip */ }
+            }
+        }
+
         /// <summary>True when the word should NOT be flagged.</summary>
         public bool Check(string word)
         {
-            if (_sessionIgnored.Contains(word) || _userDictionary.Contains(word)) return true;
+            if (_sessionIgnored.Contains(word) || _userDictionary.Contains(word) || _customWords.Contains(word)) return true;
             var hunspell = Active;
             if (hunspell is null) return false;
             try
             {
-                return hunspell.Check(word);
+                if (hunspell.Check(word)) return true;
+                if (!Multilingual) return false;
+                foreach (var lang in AvailableLanguages)
+                {
+                    if (lang.Equals(_language, StringComparison.OrdinalIgnoreCase)) continue;
+                    var other = Load(lang);
+                    if (other is not null && other.Check(word)) return true;
+                }
+                return false;
             }
             catch
             {
