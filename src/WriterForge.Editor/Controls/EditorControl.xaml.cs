@@ -4714,6 +4714,15 @@ namespace WriterForge.Editor.Controls
                 Metadata.Header, Metadata.Footer);
         }
 
+        /// <summary>Re-render pages after header/footer metadata was changed externally (e.g. the Header/Footer dialog).</summary>
+        public void HeaderFooterChanged()
+        {
+            SyncPageChrome();
+            SetDirty(true);
+            _pageTimer.Stop();
+            _pageTimer.Start();
+        }
+
         /// <summary>Toggle different odd/even and first-page headers/footers.</summary>
         public void SetHeaderFooterVariants(bool differentOddEven, bool differentFirstPage)
         {

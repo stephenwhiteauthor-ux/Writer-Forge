@@ -1041,6 +1041,20 @@ public partial class MainWindow : RibbonWindow
         MessageBox.Show(this, "Click the footer text at the bottom of any page to edit it (the page-number part stays automatic).",
             "Footer", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+    private void HeaderOptions_Click(object sender, RoutedEventArgs e) =>
+        ShowHeaderFooterDialog(isHeader: true);
+
+    private void FooterOptions_Click(object sender, RoutedEventArgs e) =>
+        ShowHeaderFooterDialog(isHeader: false);
+
+    private void ShowHeaderFooterDialog(bool isHeader)
+    {
+        PrintLayoutToggle.IsChecked = true;
+        var dialog = new HeaderFooterWindow(isHeader, Editor.Metadata) { Owner = this };
+        if (dialog.ShowDialog() == true)
+            Editor.HeaderFooterChanged();
+    }
+
     private void RemoveHeader_Click(object sender, RoutedEventArgs e) => Editor.RemoveHeaderFooter(true);
     private void RemoveFooter_Click(object sender, RoutedEventArgs e) => Editor.RemoveHeaderFooter(false);
     private void DateTime_Click(object sender, RoutedEventArgs e)

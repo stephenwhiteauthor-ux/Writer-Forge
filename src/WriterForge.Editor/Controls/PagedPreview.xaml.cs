@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
@@ -24,6 +25,8 @@ namespace WriterForge.Editor.Controls
         private readonly Dictionary<string, string> _footerBySlot = new();
         private bool _editable;
         private bool _hfSync;
+        private bool _suppressHfEvents;
+        private string? _docTitle;
         private int _lineCounter;
         private RichTextBox? _lastFocusedBody;
 
@@ -126,6 +129,7 @@ namespace WriterForge.Editor.Controls
             FooterFirst = meta.FooterFirst;
             DifferentOddEven = meta.DifferentOddEven;
             DifferentFirstPage = meta.DifferentFirstPage;
+            _docTitle = meta.Title;
         }
 
         public PagedPreview()
@@ -262,9 +266,11 @@ namespace WriterForge.Editor.Controls
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });   // footer
 
             var sheetContentWidth = size.Width - first.SheetPadding.Left - first.SheetPadding.Right;
+            var sheetNo = sheetIndex + PageNumberOffset + 1;
+            var totalSheets = PageCountOverride ?? sheetCount;
             var headerBox = new TextBox
             {
-                Text = _headerBySlot.TryGetValue(slot, out var hv) ? hv : "",
+                Text = "",
                 FontSize = 10,
                 Foreground = Brushes.Gray,
                 Background = Brushes.Transparent,
@@ -275,6 +281,9 @@ namespace WriterForge.Editor.Controls
             };
             headerBox.TextChanged += HeaderBox_TextChanged;
             _headerBoxes.Add((headerBox, slot));
+            _suppressHfEvents = true;
+            headerBox.Text = ResolveFields(_headerBySlot.TryGetValue(slot, out var hv2) ? hv2 : "", sheetNo, totalSheets);
+            _suppressHfEvents = false;
             Grid.SetRow(headerBox, 0);
             grid.Children.Add(headerBox);
 
@@ -312,6 +321,9 @@ namespace WriterForge.Editor.Controls
             };
             footerBox.TextChanged += FooterBox_TextChanged;
             _footerBoxes.Add((footerBox, slot));
+            _suppressHfEvents = true;
+            footerBox.Text = ResolveFields(_footerBySlot.TryGetValue(slot, out var fv2) ? fv2 : "", sheetNo, totalSheets);
+            _suppressHfEvents = false;
             footerPanel.Children.Add(footerBox);
             if (PageNumberPosition is null)
             {
@@ -555,12 +567,40 @@ namespace WriterForge.Editor.Controls
             };
         }
 
+        private static readonly Regex FieldToken = new(
+            @"\{(PAGE|PAGES|NUMPAGES|DATE|TIME|TITLE)(?::([A-Za-z]+))?\}",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        /// <summary>
+        /// Resolve {PAGE}/{PAGES}/{DATE}/{TIME}/{TITLE} field tokens in a
+        /// header/footer template for one sheet. {PAGE:fmt} overrides the
+        /// document page-number format (decimal|upperLetter|lowerLetter|upperRoman|lowerRoman).
+        /// </summary>
+        private string ResolveFields(string? template, int sheetNo, int totalSheets)
+        {
+            if (string.IsNullOrEmpty(template) || template.IndexOf('{') < 0) return template ?? "";
+            return FieldToken.Replace(template, m =>
+            {
+                var name = m.Groups[1].Value.ToUpperInvariant();
+                var fmt = m.Groups[2].Success ? m.Groups[2].Value : null;
+                return name switch
+                {
+                    "PAGE" => PageNumbers.Format(sheetNo, fmt ?? PageNumberFormat),
+                    "PAGES" or "NUMPAGES" => PageNumbers.Format(totalSheets, fmt ?? PageNumberFormat),
+                    "DATE" => DateTime.Now.ToShortDateString(),
+                    "TIME" => DateTime.Now.ToShortTimeString(),
+                    "TITLE" => _docTitle ?? "",
+                    _ => m.Value,
+                };
+            });
+        }
+
         private static string? Norm(string? s) =>
             string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
         private void HeaderBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (_hfSync || sender is not TextBox box) return;
+            if (_hfSync || _suppressHfEvents || sender is not TextBox box) return;
             var slot = _headerBoxes.FirstOrDefault(h => ReferenceEquals(h.Box, box)).Slot ?? "odd";
             _headerBySlot[slot] = box.Text;
             _hfSync = true;
@@ -574,7 +614,7 @@ namespace WriterForge.Editor.Controls
 
         private void FooterBox_TextChanged(object sender, TextChangedEventArgs e)
         {
-            if (_hfSync || sender is not TextBox box) return;
+            if (_hfSync || _suppressHfEvents || sender is not TextBox box) return;
             var slot = _footerBoxes.FirstOrDefault(f => ReferenceEquals(f.Box, box)).Slot ?? "odd";
             _footerBySlot[slot] = box.Text;
             _hfSync = true;

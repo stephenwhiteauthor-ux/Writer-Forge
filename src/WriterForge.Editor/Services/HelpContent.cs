@@ -90,6 +90,7 @@ namespace WriterForge.Editor.Services
             new("Headers, footers, and page numbers", "Insert",
             [
                 "Insert → Header/Footer opens an editable area at the top or bottom of each page.",
+                "Header/Footer → Options opens a style gallery plus field insert buttons. Fields: {PAGE} and {PAGES} (page numbers, {PAGE:lowerRoman} for a style), {DATE}, {TIME}, {TITLE}.",
                 "Insert → Page Number places numbers top/bottom with format options.",
                 "Different first page and odd/even options live under Header & Footer Tools.",
             ]),

@@ -541,10 +541,12 @@
     </RibbonGroup.GroupSizeDefinitions>
 
                     <local:MenuButton Label="Header" ToolTip="Document header" SmallImageSource="pack://application:,,,/assets/icons/header.png" LargeImageSource="pack://application:,,,/assets/icons/header.png">
+                        <MenuItem Header="Header Options..." ToolTip="Style, fields and page numbers for the header" Click="HeaderOptions_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/edit-header.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                         <MenuItem Header="Edit Header" ToolTip="Switch to Print Layout and click the header" Click="EditHeader_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/edit-header.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                         <MenuItem Header="Remove Header" Click="RemoveHeader_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/remove-header.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                     </local:MenuButton>
                     <local:MenuButton Label="Footer" ToolTip="Document footer" SmallImageSource="pack://application:,,,/assets/icons/footer.png" LargeImageSource="pack://application:,,,/assets/icons/footer.png">
+                        <MenuItem Header="Footer Options..." ToolTip="Style, fields and page numbers for the footer" Click="FooterOptions_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/edit-footer.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                         <MenuItem Header="Edit Footer" ToolTip="Switch to Print Layout and click the footer" Click="EditFooter_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/edit-footer.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                         <MenuItem Header="Remove Footer" Click="RemoveFooter_Click"><MenuItem.Icon><Image Source="pack://application:,,,/assets/icons/remove-footer.png" Width="16" Height="16" Stretch="Uniform"/></MenuItem.Icon></MenuItem>
                     </local:MenuButton>
