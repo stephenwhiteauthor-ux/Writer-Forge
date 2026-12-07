@@ -395,7 +395,7 @@ namespace WriterForge.Editor.Services
             return records;
         }
 
-        private static FrameworkElement? FindRoot(DependencyObject? d)
+        internal static FrameworkElement? FindRoot(DependencyObject? d)
         {
             for (var cur = d; cur is not null; cur = System.Windows.Media.VisualTreeHelper.GetParent(cur))
             {

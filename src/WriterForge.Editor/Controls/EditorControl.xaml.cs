@@ -304,7 +304,7 @@ namespace WriterForge.Editor.Controls
                 }
                 else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
                 {
-                    Document.Document = DocxService.Import(path);
+                    Document.Document = DocxService.Import(path, Metadata);
                     ApplyImportedStyles();
                 }
                 else if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
@@ -380,7 +380,7 @@ namespace WriterForge.Editor.Controls
             }
             else if (path.EndsWith(".docx", StringComparison.OrdinalIgnoreCase))
             {
-                DocxService.Export(path, Document.Document);
+                DocxService.Export(path, Document.Document, Metadata);
             }
             else if (path.EndsWith(".md", StringComparison.OrdinalIgnoreCase) ||
                      path.EndsWith(".markdown", StringComparison.OrdinalIgnoreCase))
