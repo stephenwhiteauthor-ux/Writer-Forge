@@ -136,7 +136,7 @@ namespace WriterForge.Editor.Services
                 "File → Print opens a range picker: all pages, current page, selection, or a page range — then the system print dialog.",
                 "File → Print Preview shows the same paginated output without printing.",
                 "Export as PDF writes a PDF copy; Export as Tagged PDF adds accessibility structure.",
-                "Options → Print controls what reaches paper: background shading, comment highlights, and drawing objects (code blocks print as text when objects are off).",
+                "Options → Print controls what reaches paper: background shading, comment highlights, track-changes markup, and drawing objects (code blocks print as text when objects are off).",
                 "View → Print Layout shows the paginated result.",
             ]),
             new("Quick Parts and snippets", "Insert",

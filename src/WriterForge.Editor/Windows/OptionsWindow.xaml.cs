@@ -130,8 +130,6 @@ namespace WriterForge.Editor.Windows
             CropMarksBox.IsChecked = s.ShowCropMarks;
             LayoutGuidesBox.IsChecked = s.ShowLayoutGuides;
             PrintBgBox.IsChecked = s.PrintBackgroundColors;
-            PrintHiddenBox.IsChecked = s.PrintHiddenText;
-            PrintFieldsBox.IsChecked = s.PrintFieldCodes;
             PrintObjectsBox.IsChecked = s.PrintDrawingObjects;
             PrintCommentsBox.IsChecked = s.PrintComments;
             PrintMarkupBox.IsChecked = s.PrintMarkup;
@@ -252,8 +250,6 @@ namespace WriterForge.Editor.Windows
             s.ShowCropMarks = CropMarksBox.IsChecked == true;
             s.ShowLayoutGuides = LayoutGuidesBox.IsChecked == true;
             s.PrintBackgroundColors = PrintBgBox.IsChecked == true;
-            s.PrintHiddenText = PrintHiddenBox.IsChecked == true;
-            s.PrintFieldCodes = PrintFieldsBox.IsChecked == true;
             s.PrintDrawingObjects = PrintObjectsBox.IsChecked == true;
             s.PrintComments = PrintCommentsBox.IsChecked == true;
             s.PrintMarkup = PrintMarkupBox.IsChecked == true;

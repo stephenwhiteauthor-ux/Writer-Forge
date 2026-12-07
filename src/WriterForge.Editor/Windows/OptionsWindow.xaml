@@ -348,8 +348,6 @@
                     <GroupBox Header="Print" Padding="10" Margin="0,0,0,12">
                         <WrapPanel>
                             <CheckBox x:Name="PrintBgBox" Content="Background colours" Margin="0,2,18,2"/>
-                            <CheckBox x:Name="PrintHiddenBox" Content="Hidden text" Margin="0,2,18,2"/>
-                            <CheckBox x:Name="PrintFieldsBox" Content="Field codes" Margin="0,2,18,2"/>
                             <CheckBox x:Name="PrintObjectsBox" Content="Drawing objects" Margin="0,2,18,2"/>
                             <CheckBox x:Name="PrintCommentsBox" Content="Comments" Margin="0,2,18,2"/>
                             <CheckBox x:Name="PrintMarkupBox" Content="Markup" Margin="0,2"/>

@@ -137,8 +137,6 @@ namespace WriterForge.Editor.Services
 
         // ---- Advanced: print ----
         public bool PrintBackgroundColors { get; set; }
-        public bool PrintHiddenText { get; set; }
-        public bool PrintFieldCodes { get; set; }
         public bool PrintDrawingObjects { get; set; } = true;
         public bool PrintComments { get; set; } = true;
         public bool PrintMarkup { get; set; }

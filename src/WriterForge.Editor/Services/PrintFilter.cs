@@ -18,7 +18,7 @@ namespace WriterForge.Editor.Services
 
         public static FlowDocument Apply(FlowDocument doc, AppSettings settings)
         {
-            if (!settings.PrintBackgroundColors || !settings.PrintComments)
+            if (!settings.PrintBackgroundColors || !settings.PrintComments || !settings.PrintMarkup)
                 ApplyBackgroundRules(doc, settings);
             if (!settings.PrintDrawingObjects)
                 ReplaceDrawingObjects(doc);
@@ -52,11 +52,22 @@ namespace WriterForge.Editor.Services
             if (settings.PrintComments && !settings.PrintBackgroundColors)
                 foreach (var p in commented)
                     p.SetValue(TextElement.BackgroundProperty, CommentHighlight);
+
+            // Track-changes markup (green added-paragraph highlight) prints
+            // only when markup printing is enabled.
+            if (!settings.PrintMarkup)
+                foreach (var p in paragraphs)
+                    if (IsTrackMarkup(p.GetValue(TextElement.BackgroundProperty) as Brush))
+                        p.SetValue(TextElement.BackgroundProperty, null);
         }
 
         private static bool IsCommentHighlight(Brush? brush) =>
             brush is SolidColorBrush scb &&
             scb.Color == Color.FromRgb(0xFF, 0xF2, 0xCC);
+
+        private static bool IsTrackMarkup(Brush? brush) =>
+            brush is SolidColorBrush scb &&
+            scb.Color == Color.FromRgb(0xE6, 0xF4, 0xEA);
 
         /// <summary>
         /// Swap block-level UI objects for plain monospace text so code
