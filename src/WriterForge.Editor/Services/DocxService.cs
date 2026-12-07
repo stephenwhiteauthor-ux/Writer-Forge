@@ -88,6 +88,20 @@ using WpSdtBlock = DocumentFormat.OpenXml.Wordprocessing.SdtBlock;
 using WpSectPr = DocumentFormat.OpenXml.Wordprocessing.SectionProperties;
 using WpPgSz = DocumentFormat.OpenXml.Wordprocessing.PageSize;
 using WpPgMar = DocumentFormat.OpenXml.Wordprocessing.PageMargin;
+using WpHeaderReference = DocumentFormat.OpenXml.Wordprocessing.HeaderReference;
+using WpFooterReference = DocumentFormat.OpenXml.Wordprocessing.FooterReference;
+using WpHeaderPart = DocumentFormat.OpenXml.Packaging.HeaderPart;
+using WpFooterPart = DocumentFormat.OpenXml.Packaging.FooterPart;
+using WpHeader = DocumentFormat.OpenXml.Wordprocessing.Header;
+using WpFooter = DocumentFormat.OpenXml.Wordprocessing.Footer;
+using WpSimpleField = DocumentFormat.OpenXml.Wordprocessing.SimpleField;
+using WpFieldChar = DocumentFormat.OpenXml.Wordprocessing.FieldChar;
+using WpFieldCode = DocumentFormat.OpenXml.Wordprocessing.FieldCode;
+using WpFieldCharValues = DocumentFormat.OpenXml.Wordprocessing.FieldCharValues;
+using WpTitlePage = DocumentFormat.OpenXml.Wordprocessing.TitlePage;
+using WpEvenAndOddHeaders = DocumentFormat.OpenXml.Wordprocessing.EvenAndOddHeaders;
+using WpTab = DocumentFormat.OpenXml.Wordprocessing.TabChar;
+using WpHeaderFooterValues = DocumentFormat.OpenXml.Wordprocessing.HeaderFooterValues;
 using WFDoc = WriterForge.Editor.Documents.DocumentMetadata;
 using WFTable = System.Windows.Documents.Table;
 using WFTableRow = System.Windows.Documents.TableRow;
@@ -110,21 +124,206 @@ namespace WriterForge.Editor.Services
 
         public static void Export(string path, FlowDocument document, WFDoc? meta = null)
         {
-            using var wordDoc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document);
-            var mainPart = wordDoc.AddMainDocumentPart();
-            mainPart.Document = new WpDocument();
-            var body = mainPart.Document.AppendChild(new WpBody());
+            using (var wordDoc = WordprocessingDocument.Create(path, WordprocessingDocumentType.Document))
+            {
+                var mainPart = wordDoc.AddMainDocumentPart();
+                mainPart.Document = new WpDocument();
+                var body = mainPart.Document.AppendChild(new WpBody());
 
-            var state = new NumberingState(mainPart);
-            state.CommentIds = meta?.Comments is { Count: > 0 } comments
-                ? WriteCommentsPart(mainPart, document, comments)
-                : null;
+                var state = new NumberingState(mainPart);
+                state.CommentIds = meta?.Comments is { Count: > 0 } comments
+                    ? WriteCommentsPart(mainPart, document, comments)
+                    : null;
 
-            foreach (var block in document.Blocks)
-                ExportBlock(block, body, state);
-            state.CommitNumbering();
+                foreach (var block in document.Blocks)
+                    ExportBlock(block, body, state);
+                state.CommitNumbering();
 
-            mainPart.Document.Save();
+                WriteHeaderFooters(mainPart, document, meta);
+
+                mainPart.Document.Save();
+            }
+
+            // settings.xml (evenAndOddHeaders) isn't reachable through the
+            // typed SDK API — inject it at the package level instead.
+            if (meta?.DifferentOddEven == true) EnsureSettingsPart(path);
+        }
+
+        /// <summary>Add word/settings.xml with w:evenAndOddHeaders if absent.</summary>
+        private static void EnsureSettingsPart(string path)
+        {
+            using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Update);
+            if (zip.GetEntry("word/settings.xml") is not null) return;
+
+            var settings = zip.CreateEntry("word/settings.xml");
+            using (var w = new StreamWriter(settings.Open()))
+                w.Write("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>" +
+                    "<w:settings xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">" +
+                    "<w:evenAndOddHeaders/></w:settings>");
+
+            PatchXmlEntry(zip, "[Content_Types].xml",
+                "<Override PartName=\"/word/settings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml\"/>",
+                "</Types>");
+            PatchXmlEntry(zip, "_rels/.rels",
+                "<Relationship Id=\"rIdWFSettings\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings\" Target=\"word/settings.xml\"/>",
+                "</Relationships>");
+        }
+
+        private static void PatchXmlEntry(
+            System.IO.Compression.ZipArchive zip, string name, string insert, string closingTag)
+        {
+            var entry = zip.GetEntry(name);
+            if (entry is null) return;
+            string xml;
+            using (var r = new StreamReader(entry.Open())) xml = r.ReadToEnd();
+            if (xml.Contains(insert)) return;
+            xml = xml.Replace(closingTag, insert + closingTag);
+            entry.Delete();
+            var replacement = zip.CreateEntry(name);
+            using var w = new StreamWriter(replacement.Open());
+            w.Write(xml);
+        }
+
+        // ---------- Header/footer export ----------
+
+        /// <summary>
+        /// Emit word/header*.xml and word/footer*.xml parts plus the sectPr
+        /// references that bind them (default/even/first). WF {…} field
+        /// tokens become real Word fields; {TITLE} becomes literal text.
+        /// </summary>
+        private static void WriteHeaderFooters(
+            MainDocumentPart mainPart, FlowDocument document, WFDoc? meta)
+        {
+            var sectPr = new WpSectPr();
+
+            void Emit(bool isHeader, string? text, string type)
+            {
+                if (string.IsNullOrEmpty(text)) return;
+                var lines = text.Replace("\r\n", "\n").Split('\n');
+                if (isHeader)
+                {
+                    var part = mainPart.AddNewPart<WpHeaderPart>();
+                    var header = new WpHeader();
+                    foreach (var line in lines) header.Append(HeaderFooterParagraph(line, meta));
+                    part.Header = header;
+                    var relId = mainPart.Parts
+                        .Where(p => ReferenceEquals(p.OpenXmlPart, part))
+                        .Select(p => p.RelationshipId).FirstOrDefault();
+                    sectPr.Append(new WpHeaderReference
+                    {
+                        Type = type switch
+                        {
+                            "even" => WpHeaderFooterValues.Even,
+                            "first" => WpHeaderFooterValues.First,
+                            _ => WpHeaderFooterValues.Default,
+                        },
+                        Id = relId,
+                    });
+                }
+                else
+                {
+                    var part = mainPart.AddNewPart<WpFooterPart>();
+                    var footer = new WpFooter();
+                    foreach (var line in lines) footer.Append(HeaderFooterParagraph(line, meta));
+                    part.Footer = footer;
+                    var relId = mainPart.Parts
+                        .Where(p => ReferenceEquals(p.OpenXmlPart, part))
+                        .Select(p => p.RelationshipId).FirstOrDefault();
+                    sectPr.Append(new WpFooterReference
+                    {
+                        Type = type switch
+                        {
+                            "even" => WpHeaderFooterValues.Even,
+                            "first" => WpHeaderFooterValues.First,
+                            _ => WpHeaderFooterValues.Default,
+                        },
+                        Id = relId,
+                    });
+                }
+            }
+
+            if (meta is not null)
+            {
+                Emit(true, meta.Header, "odd");
+                Emit(true, meta.HeaderEven, "even");
+                Emit(true, meta.HeaderFirst, "first");
+                Emit(false, meta.Footer, "odd");
+                Emit(false, meta.FooterEven, "even");
+                Emit(false, meta.FooterFirst, "first");
+            }
+
+            // Page geometry (DIPs → twips) so the section round-trips too.
+            var w = document.PageWidth > 0 ? document.PageWidth : 816;
+            var h = document.PageHeight > 0 ? document.PageHeight : 1056;
+            var pad = document.PagePadding;
+            static int Twips(double dips, double fallback = 96) =>
+                (int)Math.Round((double.IsNaN(dips) || dips <= 0 ? fallback : dips) * 15);
+            sectPr.Append(new WpPgSz { Width = (uint)(w * 15), Height = (uint)(h * 15) });
+            sectPr.Append(new WpPgMar
+            {
+                Top = Twips(pad.Top), Bottom = Twips(pad.Bottom),
+                Left = (uint)Twips(pad.Left), Right = (uint)Twips(pad.Right),
+                Header = (uint)720, Footer = (uint)720, Gutter = 0,
+            });
+            if (meta?.DifferentFirstPage == true) sectPr.Append(new WpTitlePage());
+
+            if (sectPr.HasChildren) mainPart.Document.Body!.Append(sectPr);
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex HfToken = new(
+            @"\{(PAGE|PAGES|NUMPAGES|DATE|TIME|TITLE)(?::([A-Za-z]+))?\}",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>One header/footer line → w:p with literal runs and w:fldSimple fields.</summary>
+        private static WpParagraph HeaderFooterParagraph(string line, WFDoc? meta)
+        {
+            var para = new WpParagraph();
+            var pos = 0;
+            foreach (System.Text.RegularExpressions.Match m in HfToken.Matches(line))
+            {
+                if (m.Index > pos) para.Append(HfTextRun(line[pos..m.Index]));
+                para.Append(HfField(m, meta));
+                pos = m.Index + m.Length;
+            }
+            if (pos < line.Length) para.Append(HfTextRun(line[pos..]));
+            if (!para.HasChildren) para.Append(new WpRun(new WpText(" ")));
+            return para;
+        }
+
+        private static WpRun HfTextRun(string text) =>
+            new(new WpText(text) { Space = SpaceProcessingModeValues.Preserve });
+
+        private static OpenXmlElement HfField(System.Text.RegularExpressions.Match m, WFDoc? meta)
+        {
+            var name = m.Groups[1].Value.ToUpperInvariant();
+            var fmt = m.Groups[2].Success ? m.Groups[2].Value : null;
+            return name switch
+            {
+                "TITLE" => HfTextRun(meta?.Title ?? ""),
+                _ => new WpSimpleField { Instruction = HfInstruction(name, fmt) },
+            };
+        }
+
+        private static string HfInstruction(string name, string? fmt)
+        {
+            var instr = name switch
+            {
+                "PAGE" => " PAGE ",
+                "PAGES" or "NUMPAGES" => " NUMPAGES ",
+                "DATE" => " DATE ",
+                "TIME" => " TIME ",
+                _ => $" {name} ",
+            };
+            var sw = fmt?.ToLowerInvariant() switch
+            {
+                "lowerroman" => " \\* roman",
+                "upperroman" => " \\* ROMAN",
+                "lowerletter" => " \\* alphabetic",
+                "upperletter" => " \\* ALPHABETIC",
+                _ => "",
+            };
+            return instr.TrimEnd() + sw + " ";
         }
 
         /// <summary>
@@ -681,7 +880,169 @@ namespace WriterForge.Editor.Services
                 section.Blocks.Add(block);
 
             ApplyImportedComments(document, state, meta);
+            if (meta is not null) ImportHeaderFooters(wordDoc, mainPart, body, meta);
             return document;
+        }
+
+        // ---------- Header/footer import ----------
+
+        /// <summary>
+        /// Read header/footer parts referenced by the body sectPr back into
+        /// metadata templates ({PAGE}/{PAGES}/{DATE}/{TIME} tokens), plus the
+        /// even/odd and first-page variant flags.
+        /// </summary>
+        private static void ImportHeaderFooters(
+            WordprocessingDocument wordDoc, MainDocumentPart mainPart,
+            OpenXmlCompositeElement body, WFDoc meta)
+        {
+            var sectPr = body.Elements<WpSectPr>().LastOrDefault();
+            if (sectPr is not null)
+            {
+                foreach (var hr in sectPr.Elements<WpHeaderReference>())
+                {
+                    var hp = mainPart.Parts
+                        .Where(p => p.RelationshipId == hr.Id?.Value)
+                        .Select(p => p.OpenXmlPart).OfType<WpHeaderPart>().FirstOrDefault();
+                    if (hp?.Header is { } h)
+                        SetHeaderSlot(meta, HfSlotName(hr.Type?.InnerText), true, HeaderFooterText(h));
+                }
+                foreach (var fr in sectPr.Elements<WpFooterReference>())
+                {
+                    var fp = mainPart.Parts
+                        .Where(p => p.RelationshipId == fr.Id?.Value)
+                        .Select(p => p.OpenXmlPart).OfType<WpFooterPart>().FirstOrDefault();
+                    if (fp?.Footer is { } f)
+                        SetHeaderSlot(meta, HfSlotName(fr.Type?.InnerText), false, HeaderFooterText(f));
+                }
+                if (sectPr.Elements<WpTitlePage>().Any()) meta.DifferentFirstPage = true;
+            }
+
+            var settings = wordDoc.Parts
+                .Select(p => p.OpenXmlPart)
+                .OfType<DocumentSettingsPart>()
+                .FirstOrDefault()?.Settings;
+            if (settings?.Elements<WpEvenAndOddHeaders>().Any() == true)
+                meta.DifferentOddEven = true;
+        }
+
+        private static string HfSlotName(string? type) => type?.ToLowerInvariant() switch
+        {
+            "even" => "even",
+            "first" => "first",
+            _ => "odd",
+        };
+
+        private static void SetHeaderSlot(WFDoc meta, string slot, bool isHeader, string text)
+        {
+            if (isHeader)
+            {
+                if (slot == "even") meta.HeaderEven = text;
+                else if (slot == "first") meta.HeaderFirst = text;
+                else meta.Header = text;
+            }
+            else
+            {
+                if (slot == "even") meta.FooterEven = text;
+                else if (slot == "first") meta.FooterFirst = text;
+                else meta.Footer = text;
+            }
+        }
+
+        /// <summary>Flatten a header/footer part into a WF template with {…} field tokens.</summary>
+        private static string HeaderFooterText(OpenXmlElement root)
+        {
+            var sb = new System.Text.StringBuilder();
+            var first = true;
+            foreach (var para in root.Elements<WpParagraph>())
+            {
+                if (!first) sb.Append('\n');
+                first = false;
+                var state = new HfParseState();
+                CollectHfInline(para, state);
+                sb.Append(state.Text.ToString().TrimEnd());
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>Field-parse state for one header/footer paragraph.</summary>
+        private sealed class HfParseState
+        {
+            public readonly System.Text.StringBuilder Text = new();
+            public readonly System.Text.StringBuilder Instr = new();
+            public readonly System.Text.StringBuilder Result = new();
+            public bool InField, CollectingInstr, SkippingResult;
+        }
+
+        private static void CollectHfInline(OpenXmlElement el, HfParseState s)
+        {
+            foreach (var child in el.ChildElements)
+            {
+                switch (child)
+                {
+                    case WpText t:
+                        (s.SkippingResult ? s.Result : s.Text).Append(t.Text);
+                        break;
+                    case WpTab _:
+                        (s.SkippingResult ? s.Result : s.Text).Append('\t');
+                        break;
+                    case WpSimpleField sf:
+                        if (HfInstrToToken(sf.Instruction?.Value) is { } tok) s.Text.Append(tok);
+                        else s.Text.Append(sf.InnerText);
+                        break;
+                    case WpFieldChar fc:
+                        switch (fc.FieldCharType?.Value.ToString())
+                        {
+                            case "begin":
+                                s.InField = true; s.CollectingInstr = true;
+                                s.Instr.Clear(); s.Result.Clear();
+                                break;
+                            case "separate":
+                                s.CollectingInstr = false; s.SkippingResult = true;
+                                break;
+                            case "end":
+                                var tok2 = HfInstrToToken(s.Instr.ToString());
+                                s.Text.Append(tok2 ?? s.Result.ToString());
+                                s.InField = false; s.SkippingResult = false;
+                                break;
+                        }
+                        break;
+                    case WpFieldCode code when s.CollectingInstr:
+                        s.Instr.Append(code.Text);
+                        break;
+                    default:
+                        CollectHfInline(child, s);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>Word field instruction → WF token; null = unmapped (caller keeps cached result).</summary>
+        private static string? HfInstrToToken(string? instr)
+        {
+            if (string.IsNullOrWhiteSpace(instr)) return null;
+            var parts = instr.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return null;
+            var name = parts[0].ToUpperInvariant();
+            var fmtSwitch = parts.Skip(1)
+                .Select((p, i) => (p, i))
+                .Where(x => x.p.StartsWith("\\*", StringComparison.Ordinal))
+                .Select(x => parts.ElementAtOrDefault(x.i + 1))
+                .FirstOrDefault();
+            return name switch
+            {
+                "NUMPAGES" => "{PAGES}",
+                "PAGE" => fmtSwitch switch
+                {
+                    "roman" => "{PAGE:lowerRoman}",
+                    "ROMAN" => "{PAGE:upperRoman}",
+                    "alphabetic" => "{PAGE:lowerLetter}",
+                    "ALPHABETIC" => "{PAGE:upperLetter}",
+                    _ => "{PAGE}",
+                },
+                "DATE" => "{DATE}",
+                "TIME" => "{TIME}",
+                _ => null,
+            };
         }
 
         /// <summary>Import block-level children (paragraphs, tables, sdt wrappers) in order.</summary>
