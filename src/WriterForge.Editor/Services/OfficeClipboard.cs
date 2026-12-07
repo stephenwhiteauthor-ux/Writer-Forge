@@ -28,6 +28,32 @@ namespace WriterForge.Editor.Services
     }
 
     /// <summary>
+    /// Clipboard writes with retry — WPF throws CLIPBRD_E_CANT_CLOSE when
+    /// another app briefly holds the clipboard open.
+    /// </summary>
+    public static class ClipboardWrites
+    {
+        public static void SetText(string text) => Retry(() => Clipboard.SetText(text));
+
+        public static void SetDataObject(object data) => Retry(() => Clipboard.SetDataObject(data));
+
+        public static void SetImage(System.Windows.Media.Imaging.BitmapSource image) =>
+            Retry(() => Clipboard.SetImage(image));
+
+        private static void Retry(Action set)
+        {
+            for (var i = 0; i < 10; i++)
+            {
+                try { set(); return; }
+                catch (System.Runtime.InteropServices.COMException) when (i < 9)
+                {
+                    System.Threading.Thread.Sleep(50);
+                }
+            }
+        }
+    }
+
+    /// <summary>
     /// In-memory clipboard history mirroring Word's Office Clipboard.
     /// Entries capture whatever the clipboard held right after a Copy/Cut,
     /// stamped with the source document known to the editor at that moment.
@@ -119,7 +145,7 @@ namespace WriterForge.Editor.Services
                 if (item.Rtf is not null) { data.SetData(RtfFormat, item.Rtf); has = true; }
                 if (item.Text is not null) { data.SetData(DataFormats.UnicodeText, item.Text); has = true; }
                 if (!has) return false;
-                Clipboard.SetDataObject(data, true);
+                ClipboardWrites.SetDataObject(data);
                 return true;
             }
             catch

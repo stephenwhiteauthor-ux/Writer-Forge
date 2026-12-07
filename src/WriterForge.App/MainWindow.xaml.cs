@@ -2823,7 +2823,7 @@ public partial class MainWindow : RibbonWindow
     {
         if (sender is not MenuItem { Tag: string format }) return;
         if (format == "tree" && Editor.ActiveTreeText is { } treeText)
-            Clipboard.SetText(treeText);
+            ClipboardWrites.SetText(treeText);
         else
             Editor.CopyActiveCodeAs(format);
     }

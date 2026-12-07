@@ -4523,13 +4523,13 @@ namespace WriterForge.Editor.Controls
             switch (format)
             {
                 case "raw":
-                    Clipboard.SetText(c.FullText);
+                    ClipboardWrites.SetText(c.FullText);
                     break;
                 case "markdown":
-                    Clipboard.SetText($"```{c.LanguageId}\n{c.FullText}\n```");
+                    ClipboardWrites.SetText($"```{c.LanguageId}\n{c.FullText}\n```");
                     break;
                 case "svg":
-                    Clipboard.SetText(CodeBlockSvg.Export(c));
+                    ClipboardWrites.SetText(CodeBlockSvg.Export(c));
                     break;
                 case "png":
                     try
@@ -4545,9 +4545,9 @@ namespace WriterForge.Editor.Controls
                         enc.Frames.Add(BitmapFrame.Create(rtb));
                         using var ms = new MemoryStream();
                         enc.Save(ms);
-                        Clipboard.SetImage(rtb);
+                        ClipboardWrites.SetImage(rtb);
                     }
-                    catch { Clipboard.SetText(c.Text); }
+                    catch { ClipboardWrites.SetText(c.Text); }
                     break;
             }
         }
@@ -6185,12 +6185,12 @@ namespace WriterForge.Editor.Controls
             var text = Clipboard.GetText();
             try
             {
-                Clipboard.SetText(text);
+                ClipboardWrites.SetText(text);
                 Document.Paste();
             }
             finally
             {
-                if (original is not null) Clipboard.SetDataObject(original);
+                if (original is not null) ClipboardWrites.SetDataObject(original);
             }
         }
 

@@ -50,7 +50,7 @@ namespace WriterForge.Editor.Windows
         private void Copy_Click(object sender, RoutedEventArgs e)
         {
             if (_report.Length == 0) Diagnostics_Click(sender, e);
-            Clipboard.SetText($"Issue:\n{IssueBox.Text}\n\n{_report}");
+            ClipboardWrites.SetText($"Issue:\n{IssueBox.Text}\n\n{_report}");
             MessageBox.Show("Diagnostics copied to the clipboard.", "WriterForge",
                 MessageBoxButton.OK, MessageBoxImage.Information);
         }
