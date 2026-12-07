@@ -56,6 +56,8 @@ namespace WriterForge.Editor.Controls
         private bool _outlineView;
         private readonly HashSet<Paragraph> _outlineCollapsed = new();
         private bool _showMarks;
+        private bool _showSpaceMarks = true;
+        private bool _showTabMarks = true;
         private ScrollViewer? _docScrollViewer;
         private readonly DispatcherTimer _marksTimer = new()
         {
@@ -647,6 +649,15 @@ namespace WriterForge.Editor.Controls
             SyncToolbar();
         }
 
+        /// <summary>Which mark kinds the ¶ overlay draws (spaces ·, tabs →).</summary>
+        public void SetMarkKinds(bool spaces, bool tabs)
+        {
+            if (_showSpaceMarks == spaces && _showTabMarks == tabs) return;
+            _showSpaceMarks = spaces;
+            _showTabMarks = tabs;
+            if (_showMarks) RefreshMarks();
+        }
+
         private void ClearMarks()
         {
             MarksCanvas.Children.Clear();
@@ -698,7 +709,8 @@ namespace WriterForge.Editor.Controls
                 sv.VerticalOffset - pad.Top,
                 Math.Max(1, sv.ViewportWidth),
                 Math.Max(1, sv.ViewportHeight));
-            var marks = FormattingMarksService.Collect(Document.Document, visible);
+            var marks = FormattingMarksService.Collect(
+                Document.Document, visible, _showSpaceMarks, _showTabMarks);
 
             MarksCanvas.Children.Clear();
             if (marks.Count == 0)

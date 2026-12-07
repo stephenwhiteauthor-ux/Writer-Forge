@@ -267,8 +267,12 @@ public partial class MainWindow : RibbonWindow
     private void AlignCenter_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Center);
     private void AlignRight_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Right);
     private void AlignJustify_Click(object sender, RoutedEventArgs e) => Editor.SetAlignment(TextAlignment.Justify);
-    private void MarksToggle_Click(object sender, RoutedEventArgs e) =>
+    private void MarksToggle_Click(object sender, RoutedEventArgs e)
+    {
         Editor.SetShowMarks(MarksToggle.IsChecked == true);
+        _settings.ShowParagraphMarks = MarksToggle.IsChecked == true;
+        _settings.Save();
+    }
 
     private void WordArtPreset_Click(object sender, RoutedEventArgs e)
     {
@@ -1902,6 +1906,8 @@ public partial class MainWindow : RibbonWindow
             ? GrammarCheckService.PublicApi
             : _settings.LanguageToolUrl.Trim().TrimEnd('/');
         Editor.ApplyProofingSettings(_settings.SpellCheckEnabled, _settings.GrammarCheckEnabled);
+        Editor.SetShowMarks(_settings.ShowParagraphMarks);
+        Editor.SetMarkKinds(_settings.ShowSpaces, _settings.ShowTabs);
         SpellCheckService.Instance.SetLanguage(_settings.SpellCheckLanguage);
         GrammarCheckService.Language = _settings.SpellCheckLanguage;
         // Map Options values onto existing consumers.

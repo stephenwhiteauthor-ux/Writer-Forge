@@ -22,7 +22,8 @@ namespace WriterForge.Editor.Services
         /// Collect marks for <paramref name="doc"/> intersecting
         /// <paramref name="visibleRect"/> (document-layout coordinates).
         /// </summary>
-        public static List<Mark> Collect(FlowDocument doc, Rect visibleRect)
+        public static List<Mark> Collect(
+            FlowDocument doc, Rect visibleRect, bool showSpaces = true, bool showTabs = true)
         {
             var marks = new List<Mark>();
             var view = visibleRect;
@@ -40,19 +41,20 @@ namespace WriterForge.Editor.Services
                 if (paraRect.Height < 4) paraRect.Height = 20;
                 if (!view.IntersectsWith(paraRect)) continue;
 
-                CollectCharMarks(para, marks);
+                CollectCharMarks(para, marks, showSpaces, showTabs);
                 var end = para.ContentEnd.GetCharacterRect(LogicalDirection.Forward);
                 marks.Add(new Mark(end.Right + 2, end.Top, "¶"));
             }
             return marks;
         }
 
-        private static void CollectCharMarks(Paragraph para, List<Mark> marks)
+        private static void CollectCharMarks(
+            Paragraph para, List<Mark> marks, bool showSpaces, bool showTabs)
         {
             var ptr = para.ContentStart;
             foreach (var c in ParagraphChars(para))
             {
-                if (c == ' ' || c == '\t')
+                if ((c == ' ' && showSpaces) || (c == '\t' && showTabs))
                 {
                     var rect = ptr.GetCharacterRect(LogicalDirection.Forward);
                     marks.Add(c == ' '
