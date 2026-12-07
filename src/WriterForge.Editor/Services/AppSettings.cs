@@ -72,8 +72,6 @@ namespace WriterForge.Editor.Services
         public bool ShowParagraphMarks { get; set; }
         public bool ShowTabs { get; set; }
         public bool ShowSpaces { get; set; }
-        public bool ShowHiddenText { get; set; }
-        public bool ShowObjectAnchors { get; set; }
         /// <summary>in | cm | mm | pt</summary>
         public string MeasurementUnit { get; set; } = "in";
         public bool HardwareAcceleration { get; set; } = true;
@@ -82,8 +80,6 @@ namespace WriterForge.Editor.Services
         public bool HideSpellingErrors { get; set; }
         public bool CheckGrammarAsYouType { get; set; } = true;
         public bool ContextualGrammar { get; set; }
-        /// <summary>formal | casual | technical</summary>
-        public string WritingStyle { get; set; } = "formal";
         public List<string> CustomDictionaries { get; set; } = new();
 
         /// <summary>AutoCorrect "replace as you type" entries (trigger → replacement).</summary>
@@ -105,8 +101,6 @@ namespace WriterForge.Editor.Services
         public bool VersionRecovery { get; set; } = true;
 
         // ---- Language ----
-        public string DisplayLanguage { get; set; } = "";
-        public string AuthoringLanguage { get; set; } = "en-US";
         public string ProofingLanguage { get; set; } = "en-US";
         public bool MultilingualProofing { get; set; }
 
@@ -115,7 +109,6 @@ namespace WriterForge.Editor.Services
         public bool DragAndDropEditing { get; set; } = true;
         public bool AutomaticWordSelection { get; set; } = true;
         public bool SmartCutAndPaste { get; set; } = true;
-        public int CursorWidth { get; set; } = 2;
         public bool SmartCursoring { get; set; } = true;
 
         // ---- Advanced: cut/copy/paste ----
@@ -123,18 +116,10 @@ namespace WriterForge.Editor.Services
         public string DefaultPasteOption { get; set; } = "keep-source";
         public bool OfficeClipboardBehavior { get; set; } = true;
 
-        // ---- Advanced: images ----
-        public int DefaultImageResolutionDpi { get; set; } = 300;
-        public bool CompressImages { get; set; } = true;
-        public int MaxImageSizeMb { get; set; } = 10;
-        public bool PreserveOriginalImages { get; set; }
-        public bool DiscardCroppedData { get; set; }
-
         // ---- Advanced: document display ----
         public bool ShowFieldCodes { get; set; }
         public bool ShowBookmarks { get; set; }
         public bool ShowTextBoundaries { get; set; }
-        public bool ShowCropMarks { get; set; }
         public bool ShowLayoutGuides { get; set; } = true;
 
         // ---- Advanced: print ----
@@ -143,18 +128,8 @@ namespace WriterForge.Editor.Services
         public bool PrintComments { get; set; } = true;
         public bool PrintMarkup { get; set; }
 
-        // ---- Advanced: compatibility ----
-        /// <summary>current | word2016 | word2013 | word2010 | odf</summary>
-        public string CompatibilityMode { get; set; } = "current";
-
-        // ---- Customize Ribbon / QAT ----
+        // ---- Customize Ribbon ----
         public List<string> HiddenRibbonTabs { get; set; } = new();
-        public List<QatCommand> QuickAccessCommands { get; set; } = new();
-        /// <summary>above | below</summary>
-        public string QatPosition { get; set; } = "above";
-
-        // ---- Add-Ins ----
-        public List<AddInInfo> AddIns { get; set; } = new();
 
         // ---- Trust Center ----
         /// <summary>disable-all | notify | signed-only | enable-all</summary>
@@ -219,19 +194,4 @@ namespace WriterForge.Editor.Services
         public string Replacement { get; set; } = "";
     }
 
-    /// <summary>A command pinned to the Quick Access Toolbar.</summary>
-    public sealed class QatCommand
-    {
-        public string Name { get; set; } = "";
-        public string Label { get; set; } = "";
-    }
-
-    /// <summary>A registered add-in entry (no plugin system yet — stored for the Add-Ins page).</summary>
-    public sealed class AddInInfo
-    {
-        public string Name { get; set; } = "";
-        public string Vendor { get; set; } = "";
-        public string Version { get; set; } = "";
-        public bool Enabled { get; set; } = true;
-    }
 }

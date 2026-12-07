@@ -30,8 +30,6 @@
                     <ListBoxItem Content="Advanced" Tag="Advanced"/>
                     <ListBoxItem Content="Fonts" Tag="Fonts"/>
                     <ListBoxItem Content="Customize Ribbon" Tag="Ribbon"/>
-                    <ListBoxItem Content="Quick Access Toolbar" Tag="Qat"/>
-                    <ListBoxItem Content="Add-Ins" Tag="AddIns"/>
                     <ListBoxItem Content="Trust Center" Tag="Trust"/>
                 </ListBox>
             </DockPanel>
@@ -104,8 +102,6 @@
                             <CheckBox x:Name="ParaMarksBox" Content="Paragraph marks" Margin="0,2,18,2"/>
                             <CheckBox x:Name="TabsMarkBox" Content="Tabs" Margin="0,2,18,2"/>
                             <CheckBox x:Name="SpacesMarkBox" Content="Spaces" Margin="0,2,18,2"/>
-                            <CheckBox x:Name="HiddenTextBox" Content="Hidden text" Margin="0,2,18,2"/>
-                            <CheckBox x:Name="ObjectAnchorsBox" Content="Object anchors" Margin="0,2"/>
                         </WrapPanel>
                     </GroupBox>
                     <GroupBox Header="Measurement Units" Padding="10" Margin="0,0,0,12">
@@ -142,16 +138,7 @@
                         <StackPanel>
                             <CheckBox x:Name="GrammarCheckBox" Content="Check grammar as you type" Margin="0,2"/>
                             <CheckBox x:Name="ContextualGrammarBox" Content="Contextual grammar" Margin="0,2"/>
-                        </StackPanel>
-                    </GroupBox>
-                    <GroupBox Header="Writing Style" Padding="10" Margin="0,0,0,12">
-                        <StackPanel Orientation="Horizontal">
-                            <ComboBox x:Name="WritingStyleBox" Width="160">
-                                <ComboBoxItem Content="Formal" Tag="formal"/>
-                                <ComboBoxItem Content="Casual" Tag="casual"/>
-                                <ComboBoxItem Content="Technical" Tag="technical"/>
-                            </ComboBox>
-                            <Button Content="AutoCorrect Options…" Margin="12,0,0,0" Click="GotoAutoCorrect_Click"/>
+                            <Button Content="AutoCorrect Options…" HorizontalAlignment="Left" Margin="0,6,0,0" Click="GotoAutoCorrect_Click"/>
                         </StackPanel>
                     </GroupBox>
                     <GroupBox Header="Dictionaries" Padding="10" Margin="0,0,0,12">
@@ -263,19 +250,8 @@
             <!-- LANGUAGE -->
             <ScrollViewer x:Name="PageLanguage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="16">
-                    <GroupBox Header="Display language" Padding="10" Margin="0,0,0,12">
-                        <ComboBox x:Name="DisplayLanguageBox" Width="220" HorizontalAlignment="Left">
-                            <ComboBoxItem Content="English (US)" Tag="en-US"/>
-                            <ComboBoxItem Content="English (UK)" Tag="en-GB"/>
-                        </ComboBox>
-                    </GroupBox>
                     <GroupBox Header="Authoring &amp; proofing" Padding="10" Margin="0,0,0,12">
                         <StackPanel Width="260">
-                            <TextBlock Text="Authoring language:" Margin="0,0,0,2"/>
-                            <ComboBox x:Name="AuthoringLanguageBox" Margin="0,0,0,8">
-                                <ComboBoxItem Content="English (US)" Tag="en-US"/>
-                                <ComboBoxItem Content="English (UK)" Tag="en-GB"/>
-                            </ComboBox>
                             <TextBlock Text="Proofing language:" Margin="0,0,0,2"/>
                             <ComboBox x:Name="ProofingLanguageBox">
                                 <ComboBoxItem Content="English (US)" Tag="en-US"/>
@@ -303,10 +279,6 @@
                             <CheckBox x:Name="DragDropBox" Content="Drag and drop editing" Margin="0,2"/>
                             <CheckBox x:Name="WordSelectBox" Content="Automatic word selection" Margin="0,2"/>
                             <CheckBox x:Name="SmartCutPasteBox" Content="Use smart cut and paste" Margin="0,2"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                <TextBlock Text="Cursor width (px):" Width="140" VerticalAlignment="Center"/>
-                                <TextBox x:Name="CursorWidthBox" Width="50"/>
-                            </StackPanel>
                             <CheckBox x:Name="SmartCursoringBox" Content="Smart cursoring" Margin="0,8,0,2"/>
                         </StackPanel>
                     </GroupBox>
@@ -321,28 +293,12 @@
                             <CheckBox x:Name="OfficeClipboardBox" Content="System clipboard behaviour" Margin="0,2"/>
                         </StackPanel>
                     </GroupBox>
-                    <GroupBox Header="Image handling" Padding="10" Margin="0,0,0,12">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <TextBlock Text="Default resolution (DPI):" Width="170" VerticalAlignment="Center"/>
-                                <TextBox x:Name="ImageDpiBox" Width="60"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,2">
-                                <TextBlock Text="Maximum image size (MB):" Width="170" VerticalAlignment="Center"/>
-                                <TextBox x:Name="ImageMaxMbBox" Width="60"/>
-                            </StackPanel>
-                            <CheckBox x:Name="CompressImagesBox" Content="Compress images on save" Margin="0,4,0,2"/>
-                            <CheckBox x:Name="PreserveImagesBox" Content="Preserve original images" Margin="0,2"/>
-                            <CheckBox x:Name="DiscardCroppedBox" Content="Discard cropped image data" Margin="0,2"/>
-                        </StackPanel>
-                    </GroupBox>
                     <GroupBox Header="Document display" Padding="10" Margin="0,0,0,12">
                         <WrapPanel>
                             <CheckBox x:Name="FieldCodesBox" Content="Field codes" Margin="0,2,18,2"/>
                             <CheckBox x:Name="ShowBookmarksBox" Content="Bookmarks" Margin="0,2,18,2"/>
                             <CheckBox x:Name="TextBoundariesBox" Content="Text boundaries" Margin="0,2,18,2"/>
-                            <CheckBox x:Name="CropMarksBox" Content="Crop marks" Margin="0,2,18,2"/>
-                            <CheckBox x:Name="LayoutGuidesBox" Content="Layout guides" Margin="0,2"/>
+                            <CheckBox x:Name="LayoutGuidesBox" Content="Layout guides" Margin="0,2,18,2"/>
                         </WrapPanel>
                     </GroupBox>
                     <GroupBox Header="Print" Padding="10" Margin="0,0,0,12">
@@ -352,18 +308,6 @@
                             <CheckBox x:Name="PrintCommentsBox" Content="Comments" Margin="0,2,18,2"/>
                             <CheckBox x:Name="PrintMarkupBox" Content="Markup" Margin="0,2"/>
                         </WrapPanel>
-                    </GroupBox>
-                    <GroupBox Header="Compatibility" Padding="10">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Compatibility mode:" VerticalAlignment="Center" Width="150"/>
-                            <ComboBox x:Name="CompatModeBox" Width="200">
-                                <ComboBoxItem Content="Current version" Tag="current"/>
-                                <ComboBoxItem Content="Word 2016 mode" Tag="word2016"/>
-                                <ComboBoxItem Content="Word 2013 mode" Tag="word2013"/>
-                                <ComboBoxItem Content="Word 2010 mode" Tag="word2010"/>
-                                <ComboBoxItem Content="OpenDocument mode" Tag="odf"/>
-                            </ComboBox>
-                        </StackPanel>
                     </GroupBox>
                 </StackPanel>
             </ScrollViewer>
@@ -428,55 +372,6 @@
             </ScrollViewer>
 
             <!-- QAT -->
-            <ScrollViewer x:Name="PageQat" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="16">
-                    <GroupBox Header="Quick Access Toolbar" Padding="10" Margin="0,0,0,12">
-                        <StackPanel>
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <ComboBox x:Name="QatAvailableBox" Width="280" DisplayMemberPath="Label"/>
-                                <Button Content="Add →" Width="70" Margin="8,0,0,0" Click="QatAdd_Click"/>
-                            </StackPanel>
-                            <ListBox x:Name="QatList" Height="200" DisplayMemberPath="Label"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button Content="Remove" Width="80" Click="QatRemove_Click"/>
-                                <Button Content="Move Up" Width="80" Margin="8,0,0,0" Click="QatUp_Click"/>
-                                <Button Content="Move Down" Width="90" Margin="8,0,0,0" Click="QatDown_Click"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </GroupBox>
-                    <GroupBox Header="Position" Padding="10">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="QatAbove" Content="Above the ribbon" GroupName="qatpos" Margin="0,2,18,2"/>
-                            <RadioButton x:Name="QatBelow" Content="Below the ribbon" GroupName="qatpos" Margin="0,2"/>
-                        </StackPanel>
-                    </GroupBox>
-                </StackPanel>
-            </ScrollViewer>
-
-            <!-- ADD-INS -->
-            <ScrollViewer x:Name="PageAddIns" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="16">
-                    <GroupBox Header="Installed add-ins" Padding="10" Margin="0,0,0,12">
-                        <StackPanel>
-                            <DataGrid x:Name="AddInGrid" Height="240" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="*"/>
-                                    <DataGridTextColumn Header="Vendor" Binding="{Binding Vendor}" Width="140"/>
-                                    <DataGridTextColumn Header="Version" Binding="{Binding Version}" Width="80"/>
-                                    <DataGridCheckBoxColumn Header="Enabled" Binding="{Binding Enabled}" Width="70"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button Content="Enable" Width="80" Click="AddInEnable_Click"/>
-                                <Button Content="Disable" Width="80" Margin="6,0,0,0" Click="AddInDisable_Click"/>
-                                <Button Content="Remove" Width="80" Margin="6,0,0,0" Click="AddInRemove_Click"/>
-                                <Button Content="Refresh" Width="80" Margin="18,0,0,0" Click="AddInRefresh_Click"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </GroupBox>
-                </StackPanel>
-            </ScrollViewer>
-
             <!-- TRUST CENTER -->
             <ScrollViewer x:Name="PageTrust" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="16">

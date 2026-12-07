@@ -25,21 +25,6 @@ namespace WriterForge.Editor.Windows
             "View", "Developer", "Mathematics", "Coding", "Help",
         };
 
-        /// <summary>Commands offered on the QAT picker.</summary>
-        private static readonly (string Key, string Label)[] QatCatalog =
-        {
-            ("save", "Save"), ("open", "Open"), ("new", "New"),
-            ("undo", "Undo"), ("redo", "Redo"), ("print", "Print"),
-            ("find", "Find"), ("replace", "Replace"), ("paste", "Paste"),
-            ("cut", "Cut"), ("copy", "Copy"), ("bold", "Bold"),
-            ("italic", "Italic"), ("underline", "Underline"),
-            ("spell", "Spelling"), ("stats", "Word Count"),
-            ("equation", "Insert Equation"), ("picture", "Insert Picture"),
-            ("table", "Insert Table"), ("link", "Insert Link"),
-            ("comment", "New Comment"), ("track", "Track Changes"),
-            ("pdf", "Export as PDF"), ("template", "Save as Template"),
-        };
-
         public OptionsWindow(AppSettings settings, Action<AppSettings>? onApply = null)
         {
             InitializeComponent();
@@ -73,8 +58,6 @@ namespace WriterForge.Editor.Windows
             ParaMarksBox.IsChecked = s.ShowParagraphMarks;
             TabsMarkBox.IsChecked = s.ShowTabs;
             SpacesMarkBox.IsChecked = s.ShowSpaces;
-            HiddenTextBox.IsChecked = s.ShowHiddenText;
-            ObjectAnchorsBox.IsChecked = s.ShowObjectAnchors;
             UnitIn.IsChecked = s.MeasurementUnit == "in";
             UnitCm.IsChecked = s.MeasurementUnit == "cm";
             UnitMm.IsChecked = s.MeasurementUnit == "mm";
@@ -86,7 +69,6 @@ namespace WriterForge.Editor.Windows
             PopulateSpellLanguages(s.SpellCheckLanguage);
             GrammarCheckBox.IsChecked = s.GrammarCheckEnabled;
             ContextualGrammarBox.IsChecked = s.ContextualGrammar;
-            SelectByTag(WritingStyleBox, s.WritingStyle);
             LanguageToolBox.Text = s.LanguageToolUrl;
             DictList.ItemsSource = s.CustomDictionaries.ToList();
 
@@ -106,8 +88,6 @@ namespace WriterForge.Editor.Windows
             BackupCopiesBox.IsChecked = s.BackupCopies;
             VersionRecoveryBox.IsChecked = s.VersionRecovery;
 
-            SelectByTag(DisplayLanguageBox, s.DisplayLanguage);
-            SelectByTag(AuthoringLanguageBox, s.AuthoringLanguage);
             SelectByTag(ProofingLanguageBox, s.ProofingLanguage);
             MultilingualBox.IsChecked = s.MultilingualProofing;
 
@@ -115,25 +95,17 @@ namespace WriterForge.Editor.Windows
             DragDropBox.IsChecked = s.DragAndDropEditing;
             WordSelectBox.IsChecked = s.AutomaticWordSelection;
             SmartCutPasteBox.IsChecked = s.SmartCutAndPaste;
-            CursorWidthBox.Text = s.CursorWidth.ToString();
             SmartCursoringBox.IsChecked = s.SmartCursoring;
             SelectByTag(PasteDefaultBox, s.DefaultPasteOption);
             OfficeClipboardBox.IsChecked = s.OfficeClipboardBehavior;
-            ImageDpiBox.Text = s.DefaultImageResolutionDpi.ToString();
-            ImageMaxMbBox.Text = s.MaxImageSizeMb.ToString();
-            CompressImagesBox.IsChecked = s.CompressImages;
-            PreserveImagesBox.IsChecked = s.PreserveOriginalImages;
-            DiscardCroppedBox.IsChecked = s.DiscardCroppedData;
             FieldCodesBox.IsChecked = s.ShowFieldCodes;
             ShowBookmarksBox.IsChecked = s.ShowBookmarks;
             TextBoundariesBox.IsChecked = s.ShowTextBoundaries;
-            CropMarksBox.IsChecked = s.ShowCropMarks;
             LayoutGuidesBox.IsChecked = s.ShowLayoutGuides;
             PrintBgBox.IsChecked = s.PrintBackgroundColors;
             PrintObjectsBox.IsChecked = s.PrintDrawingObjects;
             PrintCommentsBox.IsChecked = s.PrintComments;
             PrintMarkupBox.IsChecked = s.PrintMarkup;
-            SelectByTag(CompatModeBox, s.CompatibilityMode);
 
             FontPathBox.Text = FontManager.FontDirectory(s.FontLibraryPath);
             AutoUpdateFontsBox.IsChecked = s.AutoUpdateFonts;
@@ -151,16 +123,6 @@ namespace WriterForge.Editor.Windows
                 };
                 RibbonTabPanel.Children.Add(cb);
             }
-
-            QatAbove.IsChecked = s.QatPosition != "below";
-            QatBelow.IsChecked = s.QatPosition == "below";
-            QatAvailableBox.ItemsSource = QatCatalog
-                .Where(c => !s.QuickAccessCommands.Any(q => q.Name == c.Key))
-                .Select(c => new QatCommand { Name = c.Key, Label = c.Label })
-                .ToList();
-            QatList.ItemsSource = s.QuickAccessCommands;
-
-            AddInGrid.ItemsSource = s.AddIns;
 
             SelectByTag(MacroSecurityBox, s.MacroSecurityLevel);
             VbaAccessBox.IsChecked = s.TrustVbaProjectAccess;
@@ -198,8 +160,6 @@ namespace WriterForge.Editor.Windows
             s.ShowParagraphMarks = ParaMarksBox.IsChecked == true;
             s.ShowTabs = TabsMarkBox.IsChecked == true;
             s.ShowSpaces = SpacesMarkBox.IsChecked == true;
-            s.ShowHiddenText = HiddenTextBox.IsChecked == true;
-            s.ShowObjectAnchors = ObjectAnchorsBox.IsChecked == true;
             s.MeasurementUnit = UnitCm.IsChecked == true ? "cm" : UnitMm.IsChecked == true ? "mm" : UnitPt.IsChecked == true ? "pt" : "in";
             s.HardwareAcceleration = HwAccelBox.IsChecked == true;
 
@@ -208,7 +168,6 @@ namespace WriterForge.Editor.Windows
             s.SpellCheckLanguage = TagOf(SpellLangBox) is { Length: > 0 } lang ? lang : "en-US";
             s.GrammarCheckEnabled = GrammarCheckBox.IsChecked == true;
             s.ContextualGrammar = ContextualGrammarBox.IsChecked == true;
-            s.WritingStyle = TagOf(WritingStyleBox);
             s.LanguageToolUrl = LanguageToolBox.Text.Trim();
             s.CustomDictionaries = DictList.Items.Cast<string>().ToList();
 
@@ -226,8 +185,6 @@ namespace WriterForge.Editor.Windows
             s.BackupCopies = BackupCopiesBox.IsChecked == true;
             s.VersionRecovery = VersionRecoveryBox.IsChecked == true;
 
-            s.DisplayLanguage = TagOf(DisplayLanguageBox);
-            s.AuthoringLanguage = TagOf(AuthoringLanguageBox);
             s.ProofingLanguage = TagOf(ProofingLanguageBox);
             s.MultilingualProofing = MultilingualBox.IsChecked == true;
 
@@ -235,25 +192,17 @@ namespace WriterForge.Editor.Windows
             s.DragAndDropEditing = DragDropBox.IsChecked == true;
             s.AutomaticWordSelection = WordSelectBox.IsChecked == true;
             s.SmartCutAndPaste = SmartCutPasteBox.IsChecked == true;
-            s.CursorWidth = int.TryParse(CursorWidthBox.Text, out var cw) ? Math.Clamp(cw, 1, 8) : 2;
             s.SmartCursoring = SmartCursoringBox.IsChecked == true;
             s.DefaultPasteOption = TagOf(PasteDefaultBox);
             s.OfficeClipboardBehavior = OfficeClipboardBox.IsChecked == true;
-            s.DefaultImageResolutionDpi = int.TryParse(ImageDpiBox.Text, out var dpi) ? Math.Clamp(dpi, 72, 1200) : 300;
-            s.MaxImageSizeMb = int.TryParse(ImageMaxMbBox.Text, out var mb) ? Math.Clamp(mb, 1, 500) : 10;
-            s.CompressImages = CompressImagesBox.IsChecked == true;
-            s.PreserveOriginalImages = PreserveImagesBox.IsChecked == true;
-            s.DiscardCroppedData = DiscardCroppedBox.IsChecked == true;
             s.ShowFieldCodes = FieldCodesBox.IsChecked == true;
             s.ShowBookmarks = ShowBookmarksBox.IsChecked == true;
             s.ShowTextBoundaries = TextBoundariesBox.IsChecked == true;
-            s.ShowCropMarks = CropMarksBox.IsChecked == true;
             s.ShowLayoutGuides = LayoutGuidesBox.IsChecked == true;
             s.PrintBackgroundColors = PrintBgBox.IsChecked == true;
             s.PrintDrawingObjects = PrintObjectsBox.IsChecked == true;
             s.PrintComments = PrintCommentsBox.IsChecked == true;
             s.PrintMarkup = PrintMarkupBox.IsChecked == true;
-            s.CompatibilityMode = TagOf(CompatModeBox);
 
             s.FontLibraryPath = FontManager.FontDirectory(FontPathBox.Text);
             s.AutoUpdateFonts = AutoUpdateFontsBox.IsChecked == true;
@@ -265,9 +214,6 @@ namespace WriterForge.Editor.Windows
             s.HiddenRibbonTabs = RibbonTabPanel.Children.OfType<CheckBox>()
                 .Where(cb => cb.IsChecked != true && cb.Tag is string)
                 .Select(cb => (string)cb.Tag!).ToList();
-            s.QuickAccessCommands = QatList.Items.Cast<QatCommand>().ToList();
-            s.QatPosition = QatBelow.IsChecked == true ? "below" : "above";
-
             s.MacroSecurityLevel = TagOf(MacroSecurityBox);
             s.TrustVbaProjectAccess = VbaAccessBox.IsChecked == true;
         }
@@ -299,7 +245,7 @@ namespace WriterForge.Editor.Windows
         private void NavList_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             var tag = (NavList.SelectedItem as ListBoxItem)?.Tag as string ?? "General";
-            foreach (var name in new[] { "General", "Display", "Proofing", "AutoCorrect", "Save", "Language", "Advanced", "Fonts", "Ribbon", "Qat", "AddIns", "Trust" })
+            foreach (var name in new[] { "General", "Display", "Proofing", "AutoCorrect", "Save", "Language", "Advanced", "Fonts", "Ribbon", "Trust" })
             {
                 var page = FindName($"Page{name}") as UIElement;
                 if (page != null) page.Visibility = name == tag ? Visibility.Visible : Visibility.Collapsed;
@@ -636,75 +582,6 @@ namespace WriterForge.Editor.Windows
         private sealed class RibbonLayout
         {
             public List<string> HiddenTabs { get; set; } = new();
-        }
-
-        // ==================== QAT ====================
-
-        private void QatAdd_Click(object sender, RoutedEventArgs e)
-        {
-            if (QatAvailableBox.SelectedItem is not QatCommand cmd) return;
-            _settings.QuickAccessCommands.Add(cmd);
-            RefreshQat();
-        }
-
-        private void QatRemove_Click(object sender, RoutedEventArgs e)
-        {
-            if (QatList.SelectedItem is QatCommand cmd)
-            {
-                _settings.QuickAccessCommands.Remove(cmd);
-                RefreshQat();
-            }
-        }
-
-        private void QatUp_Click(object sender, RoutedEventArgs e) => QatMove(-1);
-        private void QatDown_Click(object sender, RoutedEventArgs e) => QatMove(1);
-
-        private void QatMove(int delta)
-        {
-            var list = _settings.QuickAccessCommands;
-            var idx = QatList.SelectedIndex;
-            var to = idx + delta;
-            if (idx < 0 || to < 0 || to >= list.Count) return;
-            (list[idx], list[to]) = (list[to], list[idx]);
-            RefreshQat();
-            QatList.SelectedIndex = to;
-        }
-
-        private void RefreshQat()
-        {
-            QatList.ItemsSource = null;
-            QatList.ItemsSource = _settings.QuickAccessCommands;
-            QatAvailableBox.ItemsSource = QatCatalog
-                .Where(c => !_settings.QuickAccessCommands.Any(q => q.Name == c.Key))
-                .Select(c => new QatCommand { Name = c.Key, Label = c.Label })
-                .ToList();
-        }
-
-        // ==================== add-ins ====================
-
-        private void AddInEnable_Click(object sender, RoutedEventArgs e)
-        {
-            if (AddInGrid.SelectedItem is AddInInfo a) { a.Enabled = true; AddInGrid.Items.Refresh(); }
-        }
-
-        private void AddInDisable_Click(object sender, RoutedEventArgs e)
-        {
-            if (AddInGrid.SelectedItem is AddInInfo a) { a.Enabled = false; AddInGrid.Items.Refresh(); }
-        }
-
-        private void AddInRemove_Click(object sender, RoutedEventArgs e)
-        {
-            if (AddInGrid.SelectedItem is AddInInfo a)
-            {
-                _settings.AddIns.Remove(a);
-                AddInGrid.Items.Refresh();
-            }
-        }
-
-        private void AddInRefresh_Click(object sender, RoutedEventArgs e)
-        {
-            // No plugin loader yet — rescan is a no-op placeholder.
-            AddInGrid.Items.Refresh();
         }
 
         // ==================== trust center ====================
