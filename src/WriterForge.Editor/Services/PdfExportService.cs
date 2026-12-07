@@ -165,9 +165,32 @@ public static class PdfExportService
         var bold = p.GetValue(TextElement.FontWeightProperty) is System.Windows.FontWeight w && w >= FontWeights.Bold;
         var italic = p.GetValue(TextElement.FontStyleProperty) is FontStyle fs && fs == FontStyles.Italic;
 
+        var images = ParagraphImages(p);
+        if (images.Count > 0)
+        {
+            // Mixed text+images: text keeps its semantic paragraph, each image
+            // becomes a tagged figure beneath (tagged export reflows anyway).
+            var mixed = col.Item();
+            if (EditorTags.GetPageBreakBefore(p)) mixed.PageBreak();
+            mixed.Column(mc =>
+            {
+                var ti = mc.Item();
+                WriteParaText(ti, level, isTitle, isQuote, text, sizePt, bold, italic, p);
+                foreach (var (unit, img) in images)
+                    WriteImage(img, unit, mc);
+            });
+            return;
+        }
+
         var item = col.Item();
         if (EditorTags.GetPageBreakBefore(p)) item.PageBreak();
 
+        WriteParaText(item, level, isTitle, isQuote, text, sizePt, bold, italic, p);
+    }
+
+    private static void WriteParaText(IContainer item, int level, bool isTitle, bool isQuote,
+        string text, float sizePt, bool bold, bool italic, Paragraph p)
+    {
         IContainer tagged = level > 0 || isTitle
             ? (level <= 1 || isTitle ? item.SemanticHeading1() : Heading(item, level))
             : isQuote ? item.SemanticQuote() : item.SemanticParagraph();
@@ -178,6 +201,53 @@ public static class PdfExportService
         if (italic) t.Italic();
         if (p.GetValue(TextElement.FontFamilyProperty) is FontFamily ff)
             t.FontFamily(ff.Source);
+    }
+
+    /// <summary>Image inlines inside a paragraph: (metadata unit, Image) pairs.</summary>
+    private static List<(DependencyObject Unit, System.Windows.Controls.Image Img)> ParagraphImages(Paragraph p)
+    {
+        var list = new List<(DependencyObject, System.Windows.Controls.Image)>();
+        void Walk(IEnumerable<Inline> inlines)
+        {
+            foreach (var inline in inlines)
+            {
+                if (inline is InlineUIContainer c && c.Child is System.Windows.Controls.Image img)
+                    list.Add((c, img));
+                else if (inline is Span s) Walk(s.Inlines);
+                else if (inline is Hyperlink h) Walk(h.Inlines);
+            }
+        }
+        Walk(p.Inlines);
+        return list;
+    }
+
+    /// <summary>Render one image as a tagged figure (alt text) or plain image (decorative).</summary>
+    private static void WriteImage(System.Windows.Controls.Image img, DependencyObject unit, ColumnDescriptor col)
+    {
+        if (img.Source is not System.Windows.Media.Imaging.BitmapSource bmp) return;
+        var png = ImageStore.PngBytes(bmp);
+        if (png is null) return;
+
+        var decorative = EditorTags.GetObjectDecorative(unit);
+        var alt = decorative ? "" : EditorTags.GetObjectAltText(unit) ?? "";
+
+        var item = col.Item();
+        var container = decorative || alt.Length == 0
+            ? item
+            : item.SemanticFigure(alt);
+
+        var wPt = (!double.IsNaN(img.Width) ? img.Width : bmp.PixelWidth) * 0.75;
+        var hPt = (!double.IsNaN(img.Height) ? img.Height : bmp.PixelHeight) * 0.75;
+        if (wPt <= 0 || hPt <= 0 || wPt > 500 || hPt > 500)
+        {
+            var scale = Math.Min(1.0, 500.0 / Math.Max(bmp.PixelWidth, bmp.PixelHeight) * 0.75);
+            wPt = bmp.PixelWidth * 0.75 * scale;
+            hPt = bmp.PixelHeight * 0.75 * scale;
+        }
+        container
+            .Width((float)wPt, Unit.Point)
+            .Height((float)hPt, Unit.Point)
+            .Image(png).FitArea();
     }
 
     private static IContainer Heading(IContainer c, int level) => level switch
@@ -277,7 +347,14 @@ public static class PdfExportService
                 });
                 break;
             default:
-                col.Item().SemanticParagraph().Text("[embedded content]");
+                var img = buc.Child switch
+                {
+                    System.Windows.Controls.Image i => i,
+                    System.Windows.Controls.Border { Child: System.Windows.Controls.Image bi } => bi,
+                    _ => null,
+                };
+                if (img is not null) WriteImage(img, buc, col);
+                else col.Item().SemanticParagraph().Text("[embedded content]");
                 break;
         }
     }
