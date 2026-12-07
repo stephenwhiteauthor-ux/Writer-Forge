@@ -710,7 +710,7 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Options → "select entire word": extend double-click to trailing space.</summary>
-        // ---------- Image drag-resize ----------
+        // ---------- Image drag-resize / drag-move ----------
 
         private Image? _resizeImage;
         private Point _resizeGrab;      // mouse offset from image top-left at drag start
@@ -718,9 +718,32 @@ namespace WriterForge.Editor.Controls
         private double _resizeAspect;   // width / height
         private bool _resizeActive;
 
+        private object? _dragUnit;      // InlineUIContainer or BlockUIContainer being moved
+        private bool _dragIsBlock;
+        private Paragraph? _dragPara;   // source paragraph for inline units
+        private Image? _dragImage;      // for ghost sizing
+        private Point _dragDownPt;      // mouse pos (Document coords) at button-down
+        private bool _dragMoved;
+        private System.Windows.Shapes.Rectangle? _dragGhost;
+
         private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (e.ClickCount == 1 && TryBeginImageResize(e)) return;
+            if (e.ClickCount == 1)
+            {
+                var hit = ImageUnitAt(e.OriginalSource as DependencyObject);
+                if (hit is { } h)
+                {
+                    if (TryBeginImageResize(e, h.Img)) return;
+                    // body click: remember the unit; a drag beyond the threshold
+                    // becomes a move (plain clicks still select the image)
+                    _dragUnit = h.Unit;
+                    _dragIsBlock = h.IsBlock;
+                    _dragPara = h.Para;
+                    _dragImage = h.Img;
+                    _dragMoved = false;
+                    _dragDownPt = e.GetPosition(Document);
+                }
+            }
             if (!_automaticWordSelection || e.ClickCount != 2) return;
             Dispatcher.BeginInvoke(() =>
             {
@@ -741,19 +764,72 @@ namespace WriterForge.Editor.Controls
 
         private static T? FindAncestor<T>(DependencyObject? d) where T : DependencyObject
         {
-            for (var cur = d; cur is not null;
-                 cur = System.Windows.Media.VisualTreeHelper.GetParent(cur))
+            for (var cur = d; cur is not null;)
+            {
                 if (cur is T t) return t;
+                // GetParent throws on non-visuals (FlowDocument, text elements)
+                if (cur is not Visual) return null;
+                cur = System.Windows.Media.VisualTreeHelper.GetParent(cur);
+            }
             return null;
+        }
+
+        /// <summary>The image plus its movable container (inline or block)
+        /// under a mouse source, or null when the click isn't on an image.</summary>
+        private (Image Img, object Unit, bool IsBlock, Paragraph? Para)? ImageUnitAt(DependencyObject? src)
+        {
+            var img = FindAncestor<Image>(src) ?? FindDescendant<Image>(src);
+            if (img?.Source is null) return null;
+
+            // logical walk: image → InlineUIContainer / BlockUIContainer
+            for (DependencyObject? d = img; d is not null;
+                 d = LogicalTreeHelper.GetParent(d) as DependencyObject)
+            {
+                if (d is InlineUIContainer iuc)
+                    return (img, iuc, false, iuc.Parent as Paragraph);
+                if (d is BlockUIContainer buc) return (img, buc, true, null);
+                if (d is Paragraph or Section or FlowDocument) break;
+            }
+
+            // fallback: scan the document for the container holding this image
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+                foreach (var inline in p.Inlines)
+                    if (inline is InlineUIContainer c &&
+                        FindDescendant<Image>(c.Child as DependencyObject) == img)
+                        return (img, c, false, p);
+            foreach (var buc in AllBlockUIContainers(Document.Document.Blocks))
+                if (FindDescendant<Image>(buc.Child as DependencyObject) == img)
+                    return (img, buc, true, null);
+            return null;
+        }
+
+        private static IEnumerable<BlockUIContainer> AllBlockUIContainers(BlockCollection blocks)
+        {
+            foreach (Block b in blocks)
+            {
+                if (b is BlockUIContainer buc) yield return buc;
+                else if (b is Section s)
+                    foreach (var x in AllBlockUIContainers(s.Blocks)) yield return x;
+                else if (b is List l)
+                    foreach (var item in l.ListItems)
+                        foreach (var x in AllBlockUIContainers(item.Blocks)) yield return x;
+                else if (b is Table t)
+                    foreach (var x in AllTableBlockUIContainers(t)) yield return x;
+            }
+        }
+
+        private static IEnumerable<BlockUIContainer> AllTableBlockUIContainers(Table t)
+        {
+            foreach (var rg in t.RowGroups)
+                foreach (var row in rg.Rows)
+                    foreach (var cell in row.Cells)
+                        foreach (var x in AllBlockUIContainers(cell.Blocks)) yield return x;
         }
 
         /// <summary>Begin a corner-drag resize when the click lands in the
         /// bottom-right grab zone of an image. Returns true if handled.</summary>
-        private bool TryBeginImageResize(MouseButtonEventArgs e)
+        private bool TryBeginImageResize(MouseButtonEventArgs e, Image img)
         {
-            var src = e.OriginalSource as DependencyObject;
-            var img = FindAncestor<Image>(src) ?? FindDescendant<Image>(src);
-            if (img?.Source is null) return false;
             var w = img.ActualWidth > 0 ? img.ActualWidth : img.RenderSize.Width;
             var h = img.ActualHeight > 0 ? img.ActualHeight : img.RenderSize.Height;
             if (w <= 0 || h <= 0) return false;
@@ -779,21 +855,165 @@ namespace WriterForge.Editor.Controls
 
         private void Document_PreviewMouseMove(object sender, MouseEventArgs e)
         {
-            if (!_resizeActive || _resizeImage is null) return;
-            var p = e.GetPosition(_resizeImage);
-            var newW = Math.Clamp(_resizeStartW + (p.X - _resizeGrab.X), 16, 8192);
-            _resizeImage.Width = newW;
-            _resizeImage.Height = newW / _resizeAspect;
+            if (_resizeActive && _resizeImage is not null)
+            {
+                var p = e.GetPosition(_resizeImage);
+                var newW = Math.Clamp(_resizeStartW + (p.X - _resizeGrab.X), 16, 8192);
+                _resizeImage.Width = newW;
+                _resizeImage.Height = newW / _resizeAspect;
+                e.Handled = true;
+                return;
+            }
+            if (_dragUnit is null) return;
+            var pt = e.GetPosition(Document);
+            if (!_dragMoved)
+            {
+                if (Math.Abs(pt.X - _dragDownPt.X) < 4 && Math.Abs(pt.Y - _dragDownPt.Y) < 4)
+                    return;
+                _dragMoved = true;
+                Document.CaptureMouse();
+                ShowDragGhost();
+            }
+            MoveDragGhost(pt);
+            e.Handled = true;
         }
 
         private void Document_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            if (!_resizeActive) return;
-            _resizeActive = false;
+            if (_resizeActive)
+            {
+                _resizeActive = false;
+                if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
+                _resizeImage = null;
+                SetDirty(true);
+                e.Handled = true;
+                return;
+            }
+            if (_dragUnit is null) return;
+            var moved = _dragMoved;
+            var pt = e.GetPosition(Document);
+            if (moved) DropImageDrag(pt);
+            HideDragGhost();
             if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
-            _resizeImage = null;
+            _dragUnit = null;
+            _dragIsBlock = false;
+            _dragPara = null;
+            _dragImage = null;
+            _dragMoved = false;
+            if (moved) e.Handled = true;
+        }
+
+        // ---------- Image drag-move drop ----------
+
+        private void ShowDragGhost()
+        {
+            if (_dragGhost is not null || _dragImage is null) return;
+            var w = _dragImage.ActualWidth > 0 ? _dragImage.ActualWidth : _dragImage.RenderSize.Width;
+            var h = _dragImage.ActualHeight > 0 ? _dragImage.ActualHeight : _dragImage.RenderSize.Height;
+            var c = SystemColors.HighlightColor;
+            _dragGhost = new System.Windows.Shapes.Rectangle
+            {
+                Width = w,
+                Height = h,
+                Stroke = new SolidColorBrush(c),
+                StrokeThickness = 1.5,
+                Fill = new SolidColorBrush(Color.FromArgb(60, c.R, c.G, c.B)),
+                IsHitTestVisible = false,
+            };
+            OverlayCanvas.Children.Add(_dragGhost);
+        }
+
+        private void MoveDragGhost(Point ptDoc)
+        {
+            if (_dragGhost is null) return;
+            var o = Document.TransformToVisual(OverlayCanvas).Transform(ptDoc);
+            Canvas.SetLeft(_dragGhost, o.X - _dragGhost.Width / 2);
+            Canvas.SetTop(_dragGhost, o.Y - _dragGhost.Height / 2);
+        }
+
+        private void HideDragGhost()
+        {
+            if (_dragGhost is null) return;
+            OverlayCanvas.Children.Remove(_dragGhost);
+            _dragGhost = null;
+        }
+
+        /// <summary>Esc during a drag abandons the move; the image never left
+        /// its original position.</summary>
+        private void CancelImageDrag()
+        {
+            HideDragGhost();
+            if (Document.IsMouseCaptured) Document.ReleaseMouseCapture();
+            _dragUnit = null;
+            _dragIsBlock = false;
+            _dragPara = null;
+            _dragImage = null;
+            _dragMoved = false;
+        }
+
+        /// <summary>The paragraph whose line is vertically nearest the point.</summary>
+        private Paragraph? NearestParagraph(Point pt)
+        {
+            Paragraph? best = null;
+            var bestD = double.MaxValue;
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                var r = p.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+                if (r.IsEmpty) continue;
+                var d = Math.Abs(pt.Y - (r.Top + r.Height / 2));
+                if (d < bestD) { bestD = d; best = p; }
+            }
+            return best;
+        }
+
+        /// <summary>Insertion pointer inside a paragraph nearest to x —
+        /// before the first inline whose midpoint is right of the point.</summary>
+        private static TextPointer PointerInParagraph(Paragraph para, double x)
+        {
+            foreach (var inline in para.Inlines)
+            {
+                var r = inline.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+                if (r.IsEmpty) continue;
+                if (x < (r.Left + r.Right) / 2) return inline.ContentStart;
+            }
+            return para.ContentEnd;
+        }
+
+        /// <summary>Move the dragged image unit to the drop point.</summary>
+        private void DropImageDrag(Point pt)
+        {
+            var para = NearestParagraph(pt);
+            if (para is null) return;
+
+            if (_dragIsBlock && _dragUnit is BlockUIContainer buc)
+            {
+                var (srcColl, srcList) = SiblingSnapshot(buc);
+                srcList.Remove(buc);
+                WriteSiblings(srcColl, srcList);
+                var (dstColl, dstList) = SiblingSnapshot(para);
+                var idx = dstList.IndexOf(para);
+                if (idx < 0)
+                {
+                    srcList.Add(buc);
+                    WriteSiblings(srcColl, srcList);
+                    return;
+                }
+                var r = para.ContentStart.GetCharacterRect(LogicalDirection.Forward);
+                var after = !r.IsEmpty && pt.Y > r.Top + r.Height / 2;
+                dstList.Insert(after ? idx + 1 : idx, buc);
+                WriteSiblings(dstColl, dstList);
+            }
+            else if (!_dragIsBlock && _dragUnit is InlineUIContainer c)
+            {
+                var pos = PointerInParagraph(para, pt.X);
+                var srcPara = _dragPara ?? c.Parent as Paragraph;
+                if (srcPara is not null) srcPara.Inlines.Remove(c);
+                InsertInlineAtPointer(c, pos);
+            }
+            else return;
+
+            NoteStructureChanged();
             SetDirty(true);
-            e.Handled = true;
         }
 
         private void Document_SelectionChanged(object sender, RoutedEventArgs e)
@@ -4117,16 +4337,21 @@ namespace WriterForge.Editor.Controls
         }
 
         private void InsertInlineAtCaret(Inline container)
+            => InsertInlineAtPointer(container, Document.CaretPosition);
+
+        /// <summary>Insert an inline at an arbitrary text position (used by
+        /// drag-move drops as well as caret inserts).</summary>
+        private void InsertInlineAtPointer(Inline container, TextPointer pos)
         {
-            var caret = Document.CaretPosition;
-            var paragraph = caret.Paragraph;
+            var paragraph = pos.Paragraph;
             if (paragraph is null)
             {
                 paragraph = new Paragraph();
                 Document.Document.Blocks.Add(paragraph);
+                pos = paragraph.ContentStart;
             }
 
-            var offset = paragraph.ContentStart.GetOffsetToPosition(caret);
+            var offset = paragraph.ContentStart.GetOffsetToPosition(pos);
             var acc = 0;
             Inline? before = null;
             Inline? after = null;
@@ -4885,6 +5110,12 @@ namespace WriterForge.Editor.Controls
 
         private void EditorControl_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (_dragMoved && e.Key == Key.Escape)
+            {
+                CancelImageDrag();
+                e.Handled = true;
+                return;
+            }
             if (TryStyleShortcut(e))
             {
                 e.Handled = true;
