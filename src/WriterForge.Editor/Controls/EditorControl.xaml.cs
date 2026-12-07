@@ -9152,6 +9152,8 @@ namespace WriterForge.Editor.Controls
         {
             if (d is null) return null;
             if (d is T t) return t;
+            // text elements (Paragraph, Run…) aren't visuals — GetChildrenCount throws
+            if (d is not Visual) return null;
             for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(d); i++)
             {
                 var r = FindDescendant<T>(System.Windows.Media.VisualTreeHelper.GetChild(d, i));
