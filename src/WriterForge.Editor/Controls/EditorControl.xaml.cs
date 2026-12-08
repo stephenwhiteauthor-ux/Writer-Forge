@@ -1991,11 +1991,77 @@ namespace WriterForge.Editor.Controls
                 ParagraphIndex = index,
                 Author = string.IsNullOrWhiteSpace(author) ? Environment.UserName : author,
                 Text = text,
+                Timestamp = DateTimeOffset.Now,
             };
             CommentList.Add(record);
             RefreshCommentHighlights();
             SetDirty(true);
             return CommentList.Count - 1;
+        }
+
+        /// <summary>
+        /// Add a comment anchored to an embedded object (image, etc.) via its
+        /// stable ObjectId — survives paragraph edits that would break a
+        /// paragraph-ordinal anchor.
+        /// </summary>
+        public int AddObjectComment(DependencyObject unit, string text, string? author = null)
+        {
+            var record = new CommentRecord
+            {
+                ParagraphIndex = -1,
+                ObjectId = EditorTags.EnsureObjectId(unit),
+                Author = string.IsNullOrWhiteSpace(author) ? Environment.UserName : author,
+                Text = text,
+                Timestamp = DateTimeOffset.Now,
+            };
+            CommentList.Add(record);
+            RefreshCommentHighlights();
+            SetDirty(true);
+            return CommentList.Count - 1;
+        }
+
+        /// <summary>Map object ids → (container, nearest paragraph) for comment anchors.</summary>
+        private Dictionary<string, (DependencyObject Unit, Paragraph? Para)> ObjectUnitMap()
+        {
+            var map = new Dictionary<string, (DependencyObject Unit, Paragraph? Para)>();
+            Paragraph? NearestPara(BlockUIContainer buc)
+            {
+                var (_, list) = SiblingSnapshot(buc);
+                return list.OfType<Paragraph>().FirstOrDefault();
+            }
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+                foreach (var inline in p.Inlines) WalkTop(p, inline, map);
+            foreach (var buc in AllBlockUIContainers(Document.Document.Blocks))
+            {
+                var id = EditorTags.GetObjectId(buc);
+                if (id is not null) map[id] = (buc, NearestPara(buc));
+            }
+            return map;
+
+            static void WalkTop(Paragraph p, Inline inline,
+                Dictionary<string, (DependencyObject, Paragraph?)> map)
+            {
+                if (inline is InlineUIContainer c)
+                {
+                    var id = EditorTags.GetObjectId(c);
+                    if (id is not null) map[id] = (c, p);
+                }
+                else if (inline is Span s)
+                    foreach (var child in s.Inlines) WalkTop(p, child, map);
+                else if (inline is Hyperlink h)
+                    foreach (var child in h.Inlines) WalkTop(p, child, map);
+            }
+        }
+
+        /// <summary>Effective paragraph ordinal for a comment (object anchors resolve via ObjectId).</summary>
+        private int EffectiveCommentParagraph(CommentRecord c,
+            Dictionary<string, (DependencyObject Unit, Paragraph? Para)>? map = null)
+        {
+            if (c.ObjectId is null) return c.ParagraphIndex;
+            map ??= ObjectUnitMap();
+            if (!map.TryGetValue(c.ObjectId, out var found) || found.Para is null) return -1;
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            return paras.IndexOf(found.Para);
         }
 
         /// <summary>Remove the comment at the given record index.</summary>
@@ -2023,8 +2089,9 @@ namespace WriterForge.Editor.Controls
         {
             var paras = BlockTree.AllParagraphs(Document.Document).ToList();
             var caretIndex = Document.CaretPosition.Paragraph is { } p ? paras.IndexOf(p) : -1;
+            var objMap = CommentList.Any(c => c.ObjectId is not null) ? ObjectUnitMap() : null;
             var ordered = CommentList
-                .Select(c => c.ParagraphIndex)
+                .Select(c => EffectiveCommentParagraph(c, objMap))
                 .Where(i => i >= 0 && i < paras.Count)
                 .Distinct()
                 .OrderBy(i => i)
@@ -2048,10 +2115,12 @@ namespace WriterForge.Editor.Controls
             foreach (var p in _commentParas) p.ClearValue(TextElement.BackgroundProperty);
             _commentParas.Clear();
             var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var objMap = CommentList.Any(c => c.ObjectId is not null) ? ObjectUnitMap() : null;
             foreach (var c in CommentList)
             {
-                if (c.ParagraphIndex < 0 || c.ParagraphIndex >= paras.Count) continue;
-                var p = paras[c.ParagraphIndex];
+                var pi = EffectiveCommentParagraph(c, objMap);
+                if (pi < 0 || pi >= paras.Count) continue;
+                var p = paras[pi];
                 p.SetValue(TextElement.BackgroundProperty, CommentHighlight);
                 _commentParas.Add(p);
             }
@@ -2150,6 +2219,7 @@ namespace WriterForge.Editor.Controls
             public string Word { get; init; } = "";
             public List<string> Suggestions { get; init; } = new();
             public int CommentIndex { get; init; } = -1;
+            public bool CommentResolved { get; init; }
             public int GlobalOffset { get; init; } = -1;
             /// <summary>Set for code-check findings: the block and 1-based line to jump to.</summary>
             public CodeBlockControl? CodeBlock { get; init; }
@@ -2284,6 +2354,8 @@ namespace WriterForge.Editor.Controls
                     break;
                 case ReviewMode.Comments:
                     Show(ReviewBtnA, "Delete", ReviewDeleteComment_Click);
+                    Show(ReviewBtnB, SelectedReviewItem is { CommentIndex: >= 0, CommentResolved: true }
+                        ? "Reopen" : "Resolve", ReviewResolveComment_Click);
                     break;
                 case ReviewMode.Track:
                     Show(ReviewBtnA, "Accept All", ReviewAcceptAll_Click);
@@ -2423,18 +2495,31 @@ namespace WriterForge.Editor.Controls
         {
             var items = new List<ReviewItem>();
             var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var objMap = CommentList.Any(c => c.ObjectId is not null) ? ObjectUnitMap() : null;
             for (var i = 0; i < CommentList.Count; i++)
             {
                 var c = CommentList[i];
-                var para = c.ParagraphIndex >= 0 && c.ParagraphIndex < paras.Count
-                    ? paras[c.ParagraphIndex] : null;
-                var preview = para is null ? "" : PlainText(para).Trim();
+                var pi = EffectiveCommentParagraph(c, objMap);
+                var para = pi >= 0 && pi < paras.Count ? paras[pi] : null;
+                string preview;
+                if (c.ObjectId is not null)
+                {
+                    preview = objMap is not null && objMap.TryGetValue(c.ObjectId, out var u)
+                        ? (EditorTags.GetObjectAltText(u.Unit) ?? "image")
+                        : "image";
+                }
+                else
+                {
+                    preview = para is null ? "" : PlainText(para).Trim();
+                }
                 if (preview.Length > 60) preview = preview[..60] + "…";
+                var when = c.Timestamp?.ToString("MMM d") ?? "";
                 items.Add(new ReviewItem
                 {
-                    Text = $"{c.Author}: {c.Text}   ({preview})",
+                    Text = $"{(c.Resolved ? "✓ " : "")}{c.Author}{(when.Length > 0 ? $" ({when})" : "")}: {c.Text}   ({preview})",
                     Paragraph = para,
                     CommentIndex = i,
+                    CommentResolved = c.Resolved,
                 });
             }
             return items;
@@ -2590,6 +2675,21 @@ namespace WriterForge.Editor.Controls
                 RemoveComment(item.CommentIndex);
                 RefreshReviewPane();
             }
+        }
+
+        /// <summary>Toggle the resolved flag on a comment record.</summary>
+        public void ToggleCommentResolved(int index)
+        {
+            if (index < 0 || index >= CommentList.Count) return;
+            CommentList[index].Resolved = !CommentList[index].Resolved;
+            SetDirty(true);
+            RefreshReviewPane();
+        }
+
+        private void ReviewResolveComment_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectedReviewItem is { CommentIndex: >= 0 } item)
+                ToggleCommentResolved(item.CommentIndex);
         }
 
         private void ReviewAcceptAll_Click(object sender, RoutedEventArgs e) => AcceptAllChanges();
@@ -7604,8 +7704,9 @@ namespace WriterForge.Editor.Controls
         private List<TextPointer> CommentTargets()
         {
             var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var objMap = CommentList.Any(c => c.ObjectId is not null) ? ObjectUnitMap() : null;
             return CommentList
-                .Select(c => c.ParagraphIndex)
+                .Select(c => EffectiveCommentParagraph(c, objMap))
                 .Where(i => i >= 0 && i < paras.Count)
                 .Distinct()
                 .OrderBy(i => i)
@@ -11025,6 +11126,14 @@ namespace WriterForge.Editor.Controls
                         InsertCaptionForImage(rtb, capUnit, lbl)));
                 }
                 menu.Items.Add(captionMenu);
+
+                menu.Items.Add(ActionItem("Comment", () =>
+                {
+                    var dlg = new Windows.TextInputWindow("Comment on image", "Comment:", "")
+                    { Owner = Window.GetWindow(this) };
+                    if (dlg.ShowDialog() == true && dlg.Value.Length > 0)
+                        AddObjectComment((DependencyObject)capUnit.Unit, dlg.Value);
+                }));
             }
             menu.Items.Add(new Separator());
 

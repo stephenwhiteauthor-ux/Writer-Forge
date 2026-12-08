@@ -351,9 +351,15 @@ namespace WriterForge.Editor.Documents
     /// <summary>A comment anchored to a paragraph (index into AllParagraphs order).</summary>
     public sealed class CommentRecord
     {
+        /// <summary>Paragraph ordinal anchor; -1 when anchored to an object.</summary>
         public int ParagraphIndex { get; set; }
+        /// <summary>Object anchor (EditorTags.ObjectId) for comments on images/tables/etc.</summary>
+        public string? ObjectId { get; set; }
         public string Author { get; set; } = "";
         public string Text { get; set; } = "";
+        public DateTimeOffset? Timestamp { get; set; }
+        /// <summary>Review workflow: resolved comments are dimmed/filterable.</summary>
+        public bool Resolved { get; set; }
     }
 
     /// <summary>A bibliographic source for citations/bibliography.</summary>

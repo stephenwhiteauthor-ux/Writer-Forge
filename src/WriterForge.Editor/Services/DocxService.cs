@@ -363,11 +363,26 @@ namespace WriterForge.Editor.Services
             var wpComments = new WpComments();
             var nextId = 1;
 
+            // Object-anchored comments degrade to their containing paragraph —
+            // Word comment ranges need run-level anchors we can't map cheaply.
+            Dictionary<string, Paragraph>? objParas = null;
+            if (comments.Any(c => c.ObjectId is not null))
+            {
+                objParas = new Dictionary<string, Paragraph>();
+                foreach (var p in paragraphs)
+                    foreach (var inline in p.Inlines)
+                        CollectObjectParas(inline, p, objParas);
+            }
+
             foreach (var c in comments)
             {
-                if (c.ParagraphIndex < 0 || c.ParagraphIndex >= paragraphs.Count) continue;
+                var pi = c.ParagraphIndex;
+                if (pi < 0 && c.ObjectId is not null && objParas is not null &&
+                    objParas.TryGetValue(c.ObjectId, out var op))
+                    pi = paragraphs.IndexOf(op);
+                if (pi < 0 || pi >= paragraphs.Count) continue;
                 var id = nextId++.ToString();
-                var para = paragraphs[c.ParagraphIndex];
+                var para = paragraphs[pi];
                 if (!map.TryGetValue(para, out var ids)) map[para] = ids = new List<string>();
                 ids.Add(id);
 
@@ -382,6 +397,20 @@ namespace WriterForge.Editor.Services
                     wc.Append(wp);
                 }
                 wpComments.Append(wc);
+            }
+
+            static void CollectObjectParas(Inline inline, Paragraph p,
+                Dictionary<string, Paragraph> map)
+            {
+                if (inline is InlineUIContainer c)
+                {
+                    var id = EditorTags.GetObjectId(c);
+                    if (id is not null) map[id] = p;
+                }
+                else if (inline is Span s)
+                    foreach (var child in s.Inlines) CollectObjectParas(child, p, map);
+                else if (inline is Hyperlink h)
+                    foreach (var child in h.Inlines) CollectObjectParas(child, p, map);
             }
 
             if (wpComments.HasChildren == false) return null;
