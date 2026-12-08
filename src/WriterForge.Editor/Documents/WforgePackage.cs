@@ -90,8 +90,9 @@ namespace WriterForge.Editor.Documents
         public string? Align { get; set; }
         public double? Width { get; set; }
         public double? Height { get; set; }
-        public double MaxWidth { get; set; }
-        public double MaxHeight { get; set; }
+        /// <summary>Null = unconstrained (WPF default is +Infinity, not JSON-safe).</summary>
+        public double? MaxWidth { get; set; }
+        public double? MaxHeight { get; set; }
         public string Stretch { get; set; } = "Uniform";
         /// <summary>Base64-encoded PNG of the image pixels.</summary>
         public string? Png { get; set; }

@@ -123,8 +123,8 @@ namespace WriterForge.Editor.Services
             }
             if (!double.IsNaN(img.Width)) rec.Width = img.Width;
             if (!double.IsNaN(img.Height)) rec.Height = img.Height;
-            rec.MaxWidth = img.MaxWidth;
-            rec.MaxHeight = img.MaxHeight;
+            if (double.IsFinite(img.MaxWidth)) rec.MaxWidth = img.MaxWidth;
+            if (double.IsFinite(img.MaxHeight)) rec.MaxHeight = img.MaxHeight;
             rec.Stretch = img.Stretch.ToString();
             if (img.Source is BitmapImage bi && bi.UriSource is { } uri)
             {
@@ -278,6 +278,18 @@ namespace WriterForge.Editor.Services
                 while (pending.Count > 0 && pending.Peek().TextOffset <= offset)
                 {
                     var rec = pending.Dequeue();
+                    // RTF round-trips InlineUIContainer>Image natively — when the
+                    // loader already restored this image, tag it in place instead
+                    // of inserting a duplicate.
+                    if (before is InlineUIContainer bc &&
+                        bc.Child is System.Windows.Controls.Image existing &&
+                        rec.TextOffset == offset)
+                    {
+                        // The switch below counts this container's text unit.
+                        ApplyTags(bc, rec);
+                        ApplyLayout(existing, rec);
+                        continue;
+                    }
                     var bmp = DecodePng(rec.Png);
                     if (bmp is null) continue;
                     var c = new InlineUIContainer(BuildImage(bmp, rec));
@@ -312,9 +324,9 @@ namespace WriterForge.Editor.Services
             var img = new System.Windows.Controls.Image
             {
                 Source = bmp,
-                MaxWidth = rec.MaxWidth,
-                MaxHeight = rec.MaxHeight,
             };
+            if (rec.MaxWidth is { } mw) img.MaxWidth = mw;
+            if (rec.MaxHeight is { } mh) img.MaxHeight = mh;
             if (Enum.TryParse<Stretch>(rec.Stretch, out var st)) img.Stretch = st;
             if (rec.Width is { } w) img.Width = w;
             if (rec.Height is { } h) img.Height = h;
@@ -334,6 +346,16 @@ namespace WriterForge.Editor.Services
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 Child = img,
             };
+        }
+
+        /// <summary>Apply saved layout to an RTF-restored image (tags handled separately).</summary>
+        private static void ApplyLayout(System.Windows.Controls.Image img, ImageRecord rec)
+        {
+            img.Width = rec.Width ?? double.NaN;
+            img.Height = rec.Height ?? double.NaN;
+            img.MaxWidth = rec.MaxWidth ?? double.PositiveInfinity;
+            img.MaxHeight = rec.MaxHeight ?? double.PositiveInfinity;
+            if (Enum.TryParse<Stretch>(rec.Stretch, out var st)) img.Stretch = st;
         }
 
         private static void ApplyTags(DependencyObject container, ImageRecord rec)
