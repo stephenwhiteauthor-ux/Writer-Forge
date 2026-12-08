@@ -563,7 +563,7 @@ namespace WriterForge.Editor.Services
             var colWidth = Math.Max(500, 9360 / colCount);
 
             var tbl = new WpTbl();
-            tbl.Append(new WpTblPr(
+            var tblPr = new WpTblPr(
                 new WpTblWidth { Width = "5000", Type = WpTblWidthUnit.Pct },
                 new WpTblBorders(
                     new DocumentFormat.OpenXml.Wordprocessing.TopBorder { Val = WfBorderValues.Single, Size = 4, Color = "BBBBBB" },
@@ -576,7 +576,15 @@ namespace WriterForge.Editor.Services
                     new DocumentFormat.OpenXml.Wordprocessing.TopMargin { Width = "60", Type = WpTblWidthUnit.Dxa },
                     new DocumentFormat.OpenXml.Wordprocessing.BottomMargin { Width = "60", Type = WpTblWidthUnit.Dxa },
                     new DocumentFormat.OpenXml.Wordprocessing.LeftMargin { Width = "100", Type = WpTblWidthUnit.Dxa },
-                    new DocumentFormat.OpenXml.Wordprocessing.RightMargin { Width = "100", Type = WpTblWidthUnit.Dxa })));
+                    new DocumentFormat.OpenXml.Wordprocessing.RightMargin { Width = "100", Type = WpTblWidthUnit.Dxa }));
+            // Word's table alt-text slot — decorative tables get an empty description.
+            if (!EditorTags.GetObjectDecorative(table))
+            {
+                var desc = EditorTags.GetObjectAltText(table);
+                if (!string.IsNullOrWhiteSpace(desc))
+                    tblPr.Append(new DocumentFormat.OpenXml.Wordprocessing.TableDescription { Val = desc });
+            }
+            tbl.Append(tblPr);
 
             var grid = new WpTblGrid();
             for (var i = 0; i < colCount; i++)
@@ -1233,6 +1241,15 @@ namespace WriterForge.Editor.Services
             if (rows.Count == 0) return null;
 
             var table = new WFTable();
+            // w:tblDescription → object alt text (empty string = decorative in Word).
+            var desc = tbl.GetFirstChild<DocumentFormat.OpenXml.Wordprocessing.TableProperties>()
+                ?.GetFirstChild<DocumentFormat.OpenXml.Wordprocessing.TableDescription>()
+                ?.Val?.Value;
+            if (desc is not null)
+            {
+                EditorTags.SetObjectAltText(table, desc.Length > 0 ? desc : null);
+                EditorTags.SetObjectDecorative(table, desc.Length == 0);
+            }
             var gridCols = tbl.Elements<WpTblGrid>().FirstOrDefault()
                 ?.Elements<WpGridCol>().ToList();
             if (gridCols is { Count: > 0 })

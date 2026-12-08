@@ -97,6 +97,9 @@ namespace WriterForge.Editor.Services
 
             ImageStore.Collect(document, metadata);
 
+            var tableMeta = CollectTableMeta(document);
+            metadata.TableMeta = tableMeta.Count > 0 ? tableMeta : null;
+
             var xml = CustomXmlPart.GetXml(document);
             metadata.CustomXml = xml.Length > 0 ? xml : null;
         }
@@ -185,10 +188,78 @@ namespace WriterForge.Editor.Services
             // first so inline text offsets line up with collect-time records.
             ImageStore.Apply(document, metadata);
 
+            if (metadata.TableMeta is { Count: > 0 } tableMeta
+                && tableMeta.All(t => t.Index >= 0))
+                ApplyTableMeta(document, tableMeta);
+
             if (metadata.CustomXml is { Length: > 0 } xml)
                 CustomXmlPart.SetXml(document, xml);
 
             return true;
+        }
+
+        // ---------- Table object metadata (alt text / decorative / id) ----------
+
+        /// <summary>All Table blocks in document order (pre-order; nested tables included).</summary>
+        private static List<Table> AllTables(FlowDocument doc)
+        {
+            var list = new List<Table>();
+            void Walk(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    switch (b)
+                    {
+                        case Table t:
+                            list.Add(t);
+                            foreach (TableRowGroup g in t.RowGroups)
+                            foreach (TableRow row in g.Rows)
+                            foreach (TableCell cell in row.Cells)
+                                Walk(cell.Blocks);
+                            break;
+                        case Section s: Walk(s.Blocks); break;
+                        case List l:
+                            foreach (ListItem item in l.ListItems) Walk(item.Blocks);
+                            break;
+                    }
+                }
+            }
+            Walk(doc.Blocks);
+            return list;
+        }
+
+        private static List<TableRecord> CollectTableMeta(FlowDocument document)
+        {
+            var records = new List<TableRecord>();
+            var tables = AllTables(document);
+            for (var i = 0; i < tables.Count; i++)
+            {
+                var t = tables[i];
+                var alt = EditorTags.GetObjectAltText(t);
+                var dec = EditorTags.GetObjectDecorative(t);
+                if (alt is null && !dec) continue;
+                records.Add(new TableRecord
+                {
+                    Index = i,
+                    AltText = alt,
+                    Decorative = dec,
+                    Id = EditorTags.EnsureObjectId(t),
+                });
+            }
+            return records;
+        }
+
+        private static void ApplyTableMeta(FlowDocument document, List<TableRecord> records)
+        {
+            var tables = AllTables(document);
+            foreach (var rec in records)
+            {
+                if (rec.Index < 0 || rec.Index >= tables.Count) continue;
+                var t = tables[rec.Index];
+                if (rec.AltText is not null) EditorTags.SetObjectAltText(t, rec.AltText);
+                EditorTags.SetObjectDecorative(t, rec.Decorative);
+                if (rec.Id is not null) EditorTags.SetObjectId(t, rec.Id);
+            }
         }
 
         private static Run? FindRunAt(Paragraph paragraph, TextPointer? pos)

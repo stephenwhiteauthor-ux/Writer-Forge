@@ -5,11 +5,11 @@
         WindowStartupLocation="CenterOwner">
     <DockPanel Margin="14">
         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8"
-                   Text="Describe this image for screen readers and search. Leave empty and mark decorative if the image is purely visual."/>
+                   Text="Describe this object for screen readers and search. Leave empty and mark decorative if it is purely visual."/>
         <TextBox x:Name="AltBox" AcceptsReturn="True" TextWrapping="Wrap"
                  VerticalScrollBarVisibility="Auto" Margin="0,0,0,10"/>
         <CheckBox x:Name="DecorativeBox" DockPanel.Dock="Bottom"
-                  Content="Mark as decorative (screen readers will skip this image)"
+                  Content="Mark as decorative (screen readers will skip this object)"
                   Margin="0,0,0,10"/>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" DockPanel.Dock="Bottom">
             <Button Content="Cancel" Width="80" Margin="0,0,8,0" IsCancel="True"/>

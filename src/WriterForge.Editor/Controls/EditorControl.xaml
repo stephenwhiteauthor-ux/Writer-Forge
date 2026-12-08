@@ -150,6 +150,9 @@
                                 <MenuItem Header="Delete row" Tag="table" Click="CtxDelRow_Click"/>
                                 <MenuItem Header="Delete column" Tag="table" Click="CtxDelCol_Click"/>
                                 <MenuItem Header="Delete table" Tag="table" Click="CtxDelTable_Click"/>
+                                <Separator Tag="table"/>
+                                <MenuItem Header="Alt Text…" Tag="table" Click="CtxTableAltText_Click"/>
+                                <MenuItem Header="Insert caption" Tag="table" Click="CtxTableCaption_Click"/>
                             </ContextMenu>
                         </RichTextBox.ContextMenu>
                         <FlowDocument PagePadding="0">

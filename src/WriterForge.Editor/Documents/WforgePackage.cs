@@ -87,6 +87,19 @@ namespace WriterForge.Editor.Documents
         public string? Id { get; set; }
     }
 
+    /// <summary>
+    /// Object metadata for one table (alt text, decorative flag, stable id),
+    /// keyed by table ordinal in document order (pre-order, nested included).
+    /// RTF cannot carry attached properties on Table elements.
+    /// </summary>
+    public sealed class TableRecord
+    {
+        public int Index { get; set; }
+        public string? AltText { get; set; }
+        public bool Decorative { get; set; }
+        public string? Id { get; set; }
+    }
+
     /// <summary>Metadata stored alongside the document inside a .wforge package.</summary>
     public sealed class DocumentMetadata
     {
@@ -170,6 +183,9 @@ namespace WriterForge.Editor.Documents
 
         /// <summary>Embedded images to re-create on load (RTF drops UI containers).</summary>
         public List<ImageRecord>? Images { get; set; }
+
+        /// <summary>Per-table object metadata (alt text/decorative/id), by table ordinal.</summary>
+        public List<TableRecord>? TableMeta { get; set; }
 
         /// <summary>Paragraph-anchored comments (Review tab).</summary>
         public List<CommentRecord>? Comments { get; set; }

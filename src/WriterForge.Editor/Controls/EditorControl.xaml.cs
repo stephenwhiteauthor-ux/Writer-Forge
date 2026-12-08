@@ -8307,6 +8307,41 @@ namespace WriterForge.Editor.Controls
         private void CtxMergeCells_Click(object sender, RoutedEventArgs e) => MergeCells();
         private void CtxSplitCells_Click(object sender, RoutedEventArgs e) => SplitCells();
 
+        /// <summary>Edit the caret table's alt text / decorative flag (object metadata).</summary>
+        private void CtxTableAltText_Click(object sender, RoutedEventArgs e)
+        {
+            var ctx = TableContextAtCaret();
+            if (ctx is null) return;
+            var table = ctx.Value.Table;
+            var dlg = new Windows.AltTextWindow(
+                EditorTags.GetObjectAltText(table),
+                EditorTags.GetObjectDecorative(table))
+            { Owner = Window.GetWindow(this) };
+            if (dlg.ShowDialog() != true) return;
+            EditorTags.SetObjectAltText(table,
+                dlg.Decorative || dlg.AltText.Length == 0 ? null : dlg.AltText);
+            EditorTags.SetObjectDecorative(table, dlg.Decorative);
+            EditorTags.EnsureObjectId(table);
+            SetDirty(true);
+        }
+
+        /// <summary>Insert an auto-numbered "Table N:" caption after the caret table.</summary>
+        private void CtxTableCaption_Click(object sender, RoutedEventArgs e)
+        {
+            var ctx = TableContextAtCaret();
+            if (ctx is null) return;
+            var count = BlockTree.AllParagraphs(Document.Document)
+                .Count(p => EditorTags.GetStyleKey(p) == "StyleCaption"
+                    && CaptionPattern.Match(PlainCaptionText(p)) is { Success: true } m
+                    && m.Groups["label"].Value.Equals("Table", StringComparison.OrdinalIgnoreCase));
+            var caption = InsertCaptionAfter(ctx.Value.Table, "Table", count + 1);
+            NoteStructureChanged(); // triggers RenumberCaptions for exact sequence
+            var pos = caption.ContentEnd.GetPositionAtOffset(-1);
+            Document.CaretPosition = pos ?? caption.ContentEnd;
+            Document.Focus();
+            SetDirty(true);
+        }
+
         // ---------- Footnotes / endnotes ----------
 
         /// <summary>
