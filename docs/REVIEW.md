@@ -76,6 +76,13 @@ product's scope because it caused word-processor problems.
 **Rule going forward:** do not add equation/math editing features to
 WriterForge. If a document needs math, it is produced in MathForge.
 
+**No integration:** MathForge is not a dependency of WriterForge in any
+form — no embedding protocol, no "edit in MathForge" handoff, no shared
+file format, no launch/link mechanism. As far as this codebase is
+concerned, MathForge does not exist. Users who need an equation in a
+document insert it as an ordinary image (which can carry alt text and a
+caption like any other image).
+
 ## Open questions
 
 - Does WriterForge need its own project/database, or are documents always
