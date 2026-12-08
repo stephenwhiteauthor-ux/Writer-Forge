@@ -129,15 +129,66 @@ namespace WriterForge.Editor.Services
 
             var xml = CustomXmlPart.GetXml(document);
             metadata.CustomXml = xml.Length > 0 ? xml : null;
+
+            var placeholders = CollectBlockPlaceholders(document);
+            metadata.BlockPlaceholders = placeholders.Count > 0 ? placeholders : null;
+        }
+
+        /// <summary>
+        /// Paragraph boundary (ImageStore.AllParas order — table cells
+        /// included) for every BlockUIContainer in document order. RTF drops
+        /// each BUC to an empty paragraph, so these are the positions where
+        /// paragraph ordinals shift on load.
+        /// </summary>
+        private static List<int> CollectBlockPlaceholders(FlowDocument document)
+        {
+            var boundaries = new List<int>();
+            var seen = 0;
+
+            void Walk(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    switch (b)
+                    {
+                        case Paragraph:
+                            seen++;
+                            break;
+                        case Section section:
+                            Walk(section.Blocks);
+                            break;
+                        case List list:
+                            foreach (var item in list.ListItems) Walk(item.Blocks);
+                            break;
+                        case Table table:
+                            foreach (var group in table.RowGroups)
+                            foreach (var row in group.Rows)
+                            foreach (var cell in row.Cells)
+                                Walk(cell.Blocks);
+                            break;
+                        case BlockUIContainer:
+                            boundaries.Add(seen);
+                            break;
+                    }
+                }
+            }
+            Walk(document.Blocks);
+            return boundaries;
         }
 
         /// <summary>
         /// Re-apply collected annotations to a freshly loaded document.
-        /// Returns false when the paragraph count doesn't match (document was
-        /// structurally altered — annotations are skipped rather than misapplied).
+        /// Returns false when the document doesn't match the collected shape
+        /// (structurally altered, or RTF placeholders can't be identified) —
+        /// annotations are skipped rather than misapplied.
         /// </summary>
         public static bool Apply(FlowDocument document, DocumentMetadata metadata)
         {
+            // RTF replaces every BlockUIContainer with an empty paragraph,
+            // shifting all paragraph ordinals recorded at collect time.
+            // Remove those placeholders first so ordinals line up again.
+            if (!RemoveBlockPlaceholders(document, metadata)) return false;
+
             var paragraphs = BlockTree.AllParagraphs(document).ToList();
 
             // Validate everything up-front: a structurally different document
@@ -196,8 +247,7 @@ namespace WriterForge.Editor.Services
                 foreach (var m in marks)
                 {
                     var p = paragraphs[m.ParagraphIndex];
-                    var pos = p.ContentStart.GetPositionAtOffset(m.Offset);
-                    var run = pos?.Parent as Run ?? FindRunAt(p, pos);
+                    var run = FindRunByOffset(p, m.Offset);
                     if (run is not null) EditorTags.SetFootnoteId(run, m.Id);
                 }
             }
@@ -214,8 +264,7 @@ namespace WriterForge.Editor.Services
                     }
                     else
                     {
-                        var pos = p.ContentStart.GetPositionAtOffset(f.Offset);
-                        var run = pos?.Parent as Run ?? FindRunAt(p, pos);
+                        var run = FindRunByOffset(p, f.Offset);
                         if (run is not null)
                         {
                             EditorTags.SetFieldKind(run, f.Kind);
@@ -315,15 +364,131 @@ namespace WriterForge.Editor.Services
             }
         }
 
-        private static Run? FindRunAt(Paragraph paragraph, TextPointer? pos)
+        /// <summary>
+        /// Locate the run at a collect-time character offset. Resolved by
+        /// offset rather than TextPointer so offsets landing on a
+        /// InlineUIContainer's one-unit span still find the adjacent run.
+        /// </summary>
+        private static Run? FindRunByOffset(Paragraph paragraph, int offset)
         {
-            if (pos is null) return null;
+            Run? containing = null, after = null, before = null;
+            var afterStart = int.MaxValue;
+            var beforeStart = -1;
             foreach (var run in DocumentTextMap.EnumerateRuns(paragraph.Inlines))
             {
-                if (pos.CompareTo(run.ContentStart) >= 0 && pos.CompareTo(run.ContentEnd) <= 0)
-                    return run;
+                var start = paragraph.ContentStart.GetOffsetToPosition(run.ContentStart);
+                if (start < 0) continue;
+                if (start == offset) return run;
+                var end = paragraph.ContentStart.GetOffsetToPosition(run.ContentEnd);
+                if (end < 0) end = start + run.Text.Length;
+                if (start < offset && offset < end) containing = run;
+                if (start > offset && start < afterStart) { afterStart = start; after = run; }
+                else if (start < offset && start > beforeStart) { beforeStart = start; before = run; }
             }
-            return null;
+            return containing ?? after ?? before;
+        }
+
+        // ---------- RTF block-object placeholders ----------
+
+        /// <summary>
+        /// Delete the empty paragraphs RTF emits in place of each
+        /// BlockUIContainer so collect-time paragraph ordinals line up again.
+        /// Placeholders are identified purely by position: exactly one empty
+        /// paragraph per recorded block object, at the boundaries stored in
+        /// <see cref="DocumentMetadata.BlockPlaceholders"/>. Any deviation —
+        /// count mismatch or a non-empty paragraph where a placeholder is
+        /// expected — aborts with false and nothing is removed.
+        /// </summary>
+        private static bool RemoveBlockPlaceholders(FlowDocument document, DocumentMetadata metadata)
+        {
+            var boundaries = metadata.BlockPlaceholders ?? FallbackPlaceholders(metadata);
+            if (boundaries is not { Count: > 0 }) return true;
+
+            var paras = ImageStore.AllParas(document);
+            var n = paras.Count - boundaries.Count;
+            if (n < 0) return false;
+
+            var counts = new int[n + 1];
+            foreach (var b in boundaries)
+            {
+                if (b < 0 || b > n) return false;
+                counts[b]++;
+            }
+
+            // Verify-then-delete: collect the placeholders first so a failed
+            // match never leaves the document half-stripped.
+            var remove = new List<Paragraph>();
+            var l = 0;
+            for (var c = 0; c <= n; c++)
+            {
+                for (var i = 0; i < counts[c]; i++)
+                {
+                    if (l >= paras.Count || !IsPlaceholder(paras[l])) return false;
+                    remove.Add(paras[l]);
+                    l++;
+                }
+                if (c < n)
+                {
+                    if (l >= paras.Count) return false;
+                    l++; // the real paragraph at collect ordinal c
+                }
+            }
+            if (l != paras.Count) return false;
+
+            foreach (var p in remove) RemoveBlock(document, p);
+            return true;
+        }
+
+        /// <summary>
+        /// Pre-<see cref="DocumentMetadata.BlockPlaceholders"/> packages:
+        /// approximate placeholder boundaries from the object records
+        /// themselves (AllParagraphs-space anchors treated as AllParas
+        /// boundaries — exact whenever no table-cell paragraphs intervene).
+        /// </summary>
+        private static List<int>? FallbackPlaceholders(DocumentMetadata metadata)
+        {
+            var list = new List<int>();
+            if (metadata.CodeBlocks is { } codeBlocks)
+                foreach (var r in codeBlocks) list.Add(r.BeforeParagraph);
+            if (metadata.DirectoryTrees is { } dirTrees)
+                foreach (var r in dirTrees) list.Add(r.BeforeParagraph);
+            if (metadata.RepeatingSections is { } repSections)
+                foreach (var r in repSections) list.Add(r.BeforeParagraph);
+            if (metadata.Images is { } images)
+                foreach (var r in images.Where(r => r.IsBlock))
+                    list.Add(r.ParaIndex < 0 ? -1 : r.ParaIndex + (r.BeforeAnchor ? 0 : 1));
+            return list.Count > 0 ? list : null;
+        }
+
+        /// <summary>An RTF placeholder is a paragraph carrying no content at all.</summary>
+        private static bool IsPlaceholder(Paragraph paragraph)
+        {
+            foreach (var inline in paragraph.Inlines)
+                if (InlineHasContent(inline)) return false;
+            return true;
+        }
+
+        private static bool InlineHasContent(Inline inline) => inline switch
+        {
+            Run r => r.Text.Length > 0,
+            LineBreak => true,
+            InlineUIContainer => true,
+            Span s => s.Inlines.Cast<Inline>().Any(InlineHasContent),
+            _ => false,
+        };
+
+        private static void RemoveBlock(FlowDocument document, Paragraph paragraph)
+        {
+            var coll = paragraph.Parent switch
+            {
+                Section s => s.Blocks,
+                TableCell tc => tc.Blocks,
+                ListItem li => li.Blocks,
+                _ => document.Blocks,
+            };
+            if (!coll.Cast<Block>().Contains(paragraph)) coll = document.Blocks;
+            if (coll.Cast<Block>().Contains(paragraph))
+                ((System.Collections.IList)coll).Remove(paragraph);
         }
     }
 }

@@ -171,6 +171,53 @@ namespace WriterForge.Editor.Services
             // settings.xml (evenAndOddHeaders) isn't reachable through the
             // typed SDK API — inject it at the package level instead.
             if (meta?.DifferentOddEven == true) EnsureSettingsPart(path);
+            RelocateImageParts(path);
+        }
+
+        /// <summary>Namespace for WriterForge extension attributes in .docx output.</summary>
+        private const string WfExtNs = "http://writerforge.dev/docx";
+
+        /// <summary>
+        /// The SDK writes image parts to package-root /media/; Word expects
+        /// them under /word/media/. Move the parts and rewrite relationship
+        /// targets to match.
+        /// </summary>
+        private static void RelocateImageParts(string path)
+        {
+            using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Update);
+            var media = zip.Entries
+                .Where(e => e.FullName.StartsWith("media/", StringComparison.Ordinal))
+                .ToList();
+            if (media.Count == 0) return;
+
+            foreach (var entry in media)
+            {
+                var target = "word/" + entry.FullName;
+                if (zip.GetEntry(target) is not null) continue;
+                byte[] bytes;
+                using (var s = entry.Open())
+                {
+                    using var ms = new MemoryStream();
+                    s.CopyTo(ms);
+                    bytes = ms.ToArray();
+                }
+                entry.Delete();
+                var replacement = zip.CreateEntry(target);
+                using (var s = replacement.Open()) s.Write(bytes, 0, bytes.Length);
+            }
+
+            foreach (var rel in zip.Entries.Where(e =>
+                         e.FullName.EndsWith(".rels", StringComparison.Ordinal)))
+            {
+                string xml;
+                using (var r = new StreamReader(rel.Open())) xml = r.ReadToEnd();
+                if (!xml.Contains("Target=\"/media/")) continue;
+                xml = xml.Replace("Target=\"/media/", "Target=\"media/");
+                rel.Delete();
+                var replacement = zip.CreateEntry(rel.FullName);
+                using var w = new StreamWriter(replacement.Open());
+                w.Write(xml);
+            }
         }
 
         /// <summary>Add word/settings.xml with w:evenAndOddHeaders if absent.</summary>
@@ -372,6 +419,7 @@ namespace WriterForge.Editor.Services
                 foreach (var p in paragraphs)
                     foreach (var inline in p.Inlines)
                         CollectObjectParas(inline, p, objParas);
+                CollectBlockObjectParas(document, objParas);
             }
 
             foreach (var c in comments)
@@ -418,6 +466,57 @@ namespace WriterForge.Editor.Services
             part.Comments = wpComments;
             part.Comments.Save();
             return map;
+        }
+
+        /// <summary>
+        /// Map object ids on block-level elements (BlockUIContainer, Table)
+        /// to the nearest following paragraph — Word comment ranges need a
+        /// paragraph anchor, so block-object comments degrade to it. Objects
+        /// after the last paragraph fall back to the preceding one.
+        /// </summary>
+        private static void CollectBlockObjectParas(FlowDocument document,
+            Dictionary<string, Paragraph> map)
+        {
+            var pending = new Queue<string>();
+            Paragraph? last = null;
+
+            void Flush(Paragraph p)
+            {
+                while (pending.Count > 0) map[pending.Dequeue()] = p;
+                last = p;
+            }
+
+            void Walk(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    switch (b)
+                    {
+                        case Paragraph p:
+                            Flush(p);
+                            break;
+                        case Section s:
+                            Walk(s.Blocks);
+                            break;
+                        case List l:
+                            foreach (var item in l.ListItems) Walk(item.Blocks);
+                            break;
+                        case Table t:
+                            if (EditorTags.GetObjectId(t) is { } tableId) pending.Enqueue(tableId);
+                            foreach (var group in t.RowGroups)
+                            foreach (var row in group.Rows)
+                            foreach (var cell in row.Cells)
+                                Walk(cell.Blocks);
+                            break;
+                        case BlockUIContainer buc:
+                            if (EditorTags.GetObjectId(buc) is { } id) pending.Enqueue(id);
+                            break;
+                    }
+                }
+            }
+            Walk(document.Blocks);
+            while (pending.Count > 0 && last is not null)
+                map[pending.Dequeue()] = last;
         }
 
         /// <summary>
@@ -905,12 +1004,20 @@ namespace WriterForge.Editor.Services
 
             var inline = new WpDrInline();
             inline.Append(new WpDrExtent { Cx = (int)(w * 9525), Cy = (int)(h * 9525) });
-            inline.Append(new WpDrDocProps
+            var docPr = new WpDrDocProps
             {
                 Id = (uint)id,
                 Name = $"Picture {id}",
                 Description = descr,
-            });
+            };
+            // descr="" can't distinguish decorative from undescribed, so mark
+            // decorative images with a namespaced extension attribute.
+            if (decorative)
+            {
+                docPr.AddNamespaceDeclaration("wf", WfExtNs);
+                docPr.SetAttribute(new OpenXmlAttribute("wf", "decorative", WfExtNs, "1"));
+            }
+            inline.Append(docPr);
 
             var pic = new APic();
             pic.Append(new APicNv(
@@ -1962,12 +2069,14 @@ namespace WriterForge.Editor.Services
 
             string? alt = null, relId = null;
             long cx = 0, cy = 0;
+            var decorative = false;
             foreach (var el in frame.Descendants())
             {
                 switch (el.LocalName)
                 {
-                    case "docPr" when alt is null:
-                        alt = Attr(el, "descr");
+                    case "docPr":
+                        alt ??= Attr(el, "descr");
+                        if (AttrNs(el, "decorative", WfExtNs) == "1") decorative = true;
                         break;
                     case "cNvPr" when alt is null:
                         alt = Attr(el, "descr");
@@ -1988,10 +2097,17 @@ namespace WriterForge.Editor.Services
             {
                 bmp = new System.Windows.Media.Imaging.BitmapImage();
                 bmp.BeginInit();
-                using (var s = part.GetStream()) bmp.StreamSource = s;
-                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-                bmp.EndInit();
-                bmp.Freeze();
+                // Package streams aren't seekable — decode from a copy.
+                using (var s = part.GetStream())
+                using (var ms = new MemoryStream())
+                {
+                    s.CopyTo(ms);
+                    ms.Position = 0;
+                    bmp.StreamSource = ms;
+                    bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                }
             }
             catch { return null; }
 
@@ -2008,6 +2124,7 @@ namespace WriterForge.Editor.Services
             }
             var container = new InlineUIContainer(img);
             if (!string.IsNullOrEmpty(alt)) EditorTags.SetObjectAltText(container, alt);
+            EditorTags.SetObjectDecorative(container, decorative);
             EditorTags.EnsureObjectId(container);
             return container;
         }
@@ -2016,6 +2133,13 @@ namespace WriterForge.Editor.Services
         {
             foreach (var a in el.GetAttributes())
                 if (a.LocalName == localName) return a.Value;
+            return null;
+        }
+
+        private static string? AttrNs(OpenXmlElement el, string localName, string ns)
+        {
+            foreach (var a in el.GetAttributes())
+                if (a.LocalName == localName && a.NamespaceUri == ns) return a.Value;
             return null;
         }
 

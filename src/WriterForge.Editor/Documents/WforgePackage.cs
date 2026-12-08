@@ -234,6 +234,14 @@ namespace WriterForge.Editor.Documents
         /// <summary>Custom XML part bound via the XML Mapping pane.</summary>
         public string? CustomXml { get; set; }
 
+        /// <summary>
+        /// AllParas-space paragraph boundary (paragraphs seen so far, table
+        /// cells included) for every BlockUIContainer in document order.
+        /// RTF drops each BUC to an empty paragraph, so these mark where
+        /// paragraph ordinals shift on load. Null on pre-fix packages.
+        /// </summary>
+        public List<int>? BlockPlaceholders { get; set; }
+
         // ---------- Templates (.forgedotm) ----------
         /// <summary>Typing default font size in points (null = app default 10.5/14px).</summary>
         public double? DefaultFontSize { get; set; }

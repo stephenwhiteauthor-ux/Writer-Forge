@@ -19,7 +19,7 @@ namespace WriterForge.Editor.Services
     internal static class ImageStore
     {
         /// <summary>All paragraphs in document order, including table cells.</summary>
-        private static List<Paragraph> AllParas(FlowDocument doc)
+        internal static List<Paragraph> AllParas(FlowDocument doc)
         {
             var list = new List<Paragraph>();
             void Walk(IEnumerable<Block> blocks)
