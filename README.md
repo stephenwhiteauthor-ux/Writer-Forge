@@ -29,7 +29,10 @@ business-oriented feature creep.
 - Print & PDF export (QuestPDF)
 
 Deliberately excluded: mail merge, VBA, forms, labels, envelopes, SharePoint,
-corporate workflows. See [`docs/WordProcessor-Spec-v1.0.md`](docs/WordProcessor-Spec-v1.0.md)
+corporate workflows, and **math/equation editing** — math lives in the
+separate MathForge (MathStudio) product; see
+[`docs/REVIEW.md`](docs/REVIEW.md). See
+[`docs/WordProcessor-Spec-v1.0.md`](docs/WordProcessor-Spec-v1.0.md)
 for the full specification and [`docs/REVIEW.md`](docs/REVIEW.md) for the
 architecture decisions and build order.
 

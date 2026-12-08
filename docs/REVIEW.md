@@ -53,6 +53,29 @@ before implementation started.
 7. Print/PDF (QuestPDF), macro recorder
 8. Embedding/host integration for future applications
 
+## Product boundary: math lives in MathForge, not WriterForge
+
+**Decision (user-directed):** All mathematical editing is owned by the
+separate **MathForge (MathStudio)** product. WriterForge is a word processor
+only — prose, styles, tables, images, citations. Math was removed from this
+product's scope because it caused word-processor problems.
+
+**Current state in this repo:**
+
+- `MathPaletteControl`, `NativeMath.Editor`, and related math source still
+  exist but are **dead code** — nothing instantiates them, so no math UI is
+  reachable in the shipped app. They are cleanup candidates, not features to
+  wire up.
+- `MathStudio/` solution lives in this repo but is a **separate product**.
+- Caption labels "Equation" remain in the References ribbon — these are just
+  caption *categories* for numbering display equations (e.g. images of
+  equations), not math editing. Keep them.
+- Object metadata (`EditorTags`) is generic by design so future object types
+  can reuse it; equations are simply not a WriterForge object type.
+
+**Rule going forward:** do not add equation/math editing features to
+WriterForge. If a document needs math, it is produced in MathForge.
+
 ## Open questions
 
 - Does WriterForge need its own project/database, or are documents always
