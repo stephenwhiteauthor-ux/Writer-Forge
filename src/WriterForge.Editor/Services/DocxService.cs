@@ -768,8 +768,24 @@ namespace WriterForge.Editor.Services
                 foreach (var id in cids)
                     wp.AppendChild(new WpCommentRangeStart { Id = id });
 
+            // Bibliography-entry paragraphs carry their field kind on the
+            // Paragraph tag; wrap the whole entry in a complex Word field so
+            // the marker survives a .docx round-trip (see ImportInlineChildren).
+            var bibArg = EditorTags.GetFieldKind(paragraph) == "bibentry"
+                ? EditorTags.GetFieldArg(paragraph) : null;
+            var wrapBibEntry = !string.IsNullOrEmpty(bibArg);
+            if (wrapBibEntry)
+            {
+                wp.AppendChild(WfFieldDelimiter(WpFieldCharValues.Begin));
+                wp.AppendChild(WfFieldInstructionRun(WfFieldInstruction("bibentry", bibArg!)));
+                wp.AppendChild(WfFieldDelimiter(WpFieldCharValues.Separate));
+            }
+
             foreach (var inline in paragraph.Inlines)
                 ExportInline(inline, wp, state);
+
+            if (wrapBibEntry)
+                wp.AppendChild(WfFieldDelimiter(WpFieldCharValues.End));
 
             if (cids is not null)
                 foreach (var id in cids)
@@ -789,7 +805,7 @@ namespace WriterForge.Editor.Services
             switch (inline)
             {
                 case Run r:
-                    parent.AppendChild(ExportRun(r));
+                    ExportPossiblyFieldedRun(r, parent);
                     break;
                 case LineBreak:
                     parent.AppendChild(new WpRun(new WpBreak()));
@@ -983,6 +999,47 @@ namespace WriterForge.Editor.Services
             return wpRun;
         }
 
+        // ---------- WF reference fields (cite / xref / bibentry) ----------
+
+        /// <summary>
+        /// Runs tagged as live reference fields ("cite"/"xref") are wrapped in
+        /// a complex Word field whose instruction carries the WF field kind
+        /// and argument, so the metadata survives a .docx round-trip. Word
+        /// displays the cached result text and ignores the unknown
+        /// <c>WFFIELD</c> instruction; untagged runs export unchanged.
+        /// </summary>
+        private static void ExportPossiblyFieldedRun(Run run, OpenXmlComposite parent)
+        {
+            var kind = EditorTags.GetFieldKind(run);
+            var arg = EditorTags.GetFieldArg(run);
+            if ((kind is "cite" or "xref") && !string.IsNullOrEmpty(arg))
+            {
+                parent.AppendChild(WfFieldDelimiter(WpFieldCharValues.Begin));
+                parent.AppendChild(WfFieldInstructionRun(WfFieldInstruction(kind, arg)));
+                parent.AppendChild(WfFieldDelimiter(WpFieldCharValues.Separate));
+                parent.AppendChild(ExportRun(run));
+                parent.AppendChild(WfFieldDelimiter(WpFieldCharValues.End));
+            }
+            else
+            {
+                parent.AppendChild(ExportRun(run));
+            }
+        }
+
+        /// <summary>
+        /// Field instruction for a WF reference field, e.g.
+        /// <c> WFFIELD cite "smith2020" </c>. Embedded quotes are doubled so
+        /// <see cref="WfFieldInstrRegex"/> can recover them losslessly.
+        /// </summary>
+        private static string WfFieldInstruction(string kind, string arg) =>
+            $" WFFIELD {kind} \"{arg.Replace("\"", "\"\"")}\" ";
+
+        private static WpRun WfFieldDelimiter(WpFieldCharValues type) =>
+            new(new WpFieldChar { FieldCharType = type });
+
+        private static WpRun WfFieldInstructionRun(string instruction) =>
+            new(new WpFieldCode(instruction) { Space = SpaceProcessingModeValues.Preserve });
+
         /// <summary>Text decorations excluding spell/grammar proof underlines.</summary>
         private static IEnumerable<TextDecoration> GetRealDecorations(Run run)
         {
@@ -1151,7 +1208,9 @@ namespace WriterForge.Editor.Services
                         else s.Text.Append(sf.InnerText);
                         break;
                     case WpFieldChar fc:
-                        switch (fc.FieldCharType?.Value.ToString())
+                        // SDK 3.x: FieldCharValues is a struct — InnerText
+                        // carries "begin"/"separate"/"end", ToString() doesn't.
+                        switch (fc.FieldCharType?.InnerText?.ToLowerInvariant())
                         {
                             case "begin":
                                 s.InField = true; s.CollectingInstr = true;
@@ -1658,19 +1717,73 @@ namespace WriterForge.Editor.Services
         /// Walk run-level children, descending into revision wrappers
         /// (w:ins / w:del / w:moveFrom / w:moveTo) so tracked text survives.
         /// </summary>
+        /// <summary>
+        /// One open complex Word field while walking run-level siblings.
+        /// WriterForge reference fields are emitted as
+        /// fldChar-begin / instrText / fldChar-separate / result / fldChar-end
+        /// run sequences (see <see cref="ExportPossiblyFieldedRun"/>); the
+        /// instruction and result runs are collected here so the WF field
+        /// kind/argument can be restored on "end". A stack keeps nested
+        /// fields (e.g. a cite inside a bibentry paragraph) sane.
+        /// </summary>
+        private sealed class WfFieldFrame
+        {
+            public readonly System.Text.StringBuilder Instr = new();
+            public List<Inline>? Result;
+            /// <summary>Between fldChar begin and separate — instrText lands here.</summary>
+            public bool Collecting = true;
+            /// <summary>Between separate and end — result runs land here.</summary>
+            public bool AwaitingEnd;
+        }
+
         private static void ImportInlineChildren(
             OpenXmlElement parent, InlineCollection inlines, Paragraph host,
             ImportState state, bool deleted = false,
             IReadOnlyList<OpenXmlElement>? runFallbacks = null)
         {
+            var wfFields = new Stack<WfFieldFrame>();
+
             foreach (var el in parent.ChildElements)
             {
                 switch (el)
                 {
                     case WpRun wpRun:
-                        var run = ImportRun(wpRun, deleted, state, runFallbacks);
-                        if (run is not null) inlines.Add(run);
+                    {
+                        var (fkind, finstr) = WfFieldRunInfo(wpRun);
+                        if (fkind == "begin")
+                        {
+                            wfFields.Push(new WfFieldFrame());
+                        }
+                        else if (fkind == "instr" &&
+                                 wfFields.Count > 0 && wfFields.Peek().Collecting)
+                        {
+                            wfFields.Peek().Instr.Append(finstr);
+                        }
+                        else if (fkind == "separate" &&
+                                 wfFields.Count > 0 && wfFields.Peek().Collecting)
+                        {
+                            var f = wfFields.Peek();
+                            f.Collecting = false;
+                            f.AwaitingEnd = true;
+                            f.Result = new List<Inline>();
+                        }
+                        else if (fkind == "end" && wfFields.Count > 0)
+                        {
+                            var f = wfFields.Pop();
+                            ApplyWfField(f.Instr.ToString(), f.Result, host);
+                        }
+                        else
+                        {
+                            var run = ImportRun(wpRun, deleted, state, runFallbacks);
+                            if (run is not null)
+                            {
+                                inlines.Add(run);
+                                foreach (var f in wfFields)
+                                    if (f.AwaitingEnd) f.Result?.Add(run);
+                            }
+                        }
                         break;
+                    }
                     case WpHyperlink wpLink:
                         ImportHyperlink(wpLink, inlines, host, state, deleted, runFallbacks);
                         break;
@@ -1704,6 +1817,68 @@ namespace WriterForge.Editor.Services
                         break;
                 }
             }
+        }
+
+        /// <summary>
+        /// Inspect a w:r for Word field markup: ("begin"|"separate"|"end", null)
+        /// for fldChar runs, ("instr", text) for instrText runs, (null, null)
+        /// for ordinary runs. Field delimiter runs carry no w:t, so skipping
+        /// them here loses nothing.
+        /// </summary>
+        private static (string? Kind, string? Instr) WfFieldRunInfo(WpRun run)
+        {
+            string? fld = null;
+            var instr = new System.Text.StringBuilder();
+            var hasInstr = false;
+            foreach (var node in run.ChildElements)
+            {
+                if (node is WpFieldChar fc)
+                {
+                    // SDK 3.x: FieldCharValues is a struct whose ToString() is
+                    // useless — InnerText carries "begin"/"separate"/"end".
+                    fld ??= fc.FieldCharType?.InnerText?.ToLowerInvariant();
+                }
+                else if (node is WpFieldCode code) // w:instrText
+                {
+                    hasInstr = true;
+                    instr.Append(code.Text);
+                }
+            }
+            if (fld is not null) return (fld, null);
+            return hasInstr ? ("instr", instr.ToString()) : (null, null);
+        }
+
+        /// <summary>Matches a WF reference-field instruction emitted by
+        /// <see cref="WfFieldInstruction"/>; embedded quotes arrive doubled.</summary>
+        private static readonly Regex WfFieldInstrRegex = new(
+            @"^\s*WFFIELD\s+(cite|xref|bibentry)\s+""((?:[^""]|"""")*)""\s*$",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+        /// <summary>
+        /// Restore WriterForge reference-field tags from a completed field's
+        /// instruction. cite/xref tag the field's result runs; bibentry tags
+        /// the host paragraph. Real Word fields and malformed markers are
+        /// left untouched, so plain .docx files import exactly as before.
+        /// </summary>
+        private static void ApplyWfField(string instruction, List<Inline>? resultInlines, Paragraph host)
+        {
+            var m = WfFieldInstrRegex.Match(instruction);
+            if (!m.Success) return;
+            var kind = m.Groups[1].Value.ToLowerInvariant();
+            var arg = m.Groups[2].Value.Replace("\"\"", "\"");
+            if (kind == "bibentry")
+            {
+                EditorTags.SetFieldKind(host, "bibentry");
+                EditorTags.SetFieldArg(host, arg);
+                return;
+            }
+            if (resultInlines is null) return;
+            foreach (var inline in EnumerateRuns(resultInlines))
+                if (inline is Run run)
+                {
+                    EditorTags.SetFieldKind(run, kind);
+                    EditorTags.SetFieldArg(run, arg);
+                }
         }
 
         private static void ImportHyperlink(
