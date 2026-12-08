@@ -373,6 +373,7 @@ namespace WriterForge.Editor.Controls
             // deferred so the document has been laid out (rects are empty
             // before first render) and kept out of the dirty flag.
             ScheduleExpandAllTabChars();
+            RefreshReferenceFields();
             SetDirty(false);
             ResetProofing();
             SyncToolbar();
@@ -8190,7 +8191,7 @@ namespace WriterForge.Editor.Controls
         private void NoteStructureChanged()
         {
             SetDirty(true);
-            if (!_suspendDirty) RenumberCaptions();
+            if (!_suspendDirty) { RenumberCaptions(); ScheduleTofRefresh(); }
             if (CommentList.Count > 0) RefreshCommentHighlights();
             _pageTimer.Stop();
             _pageTimer.Start();
@@ -9117,7 +9118,7 @@ namespace WriterForge.Editor.Controls
         public IReadOnlyList<SourceRecord> GetSources() =>
             Metadata.Sources ?? (IReadOnlyList<SourceRecord>)Array.Empty<SourceRecord>();
 
-        /// <summary>Insert an in-text citation for the source with the given tag.</summary>
+        /// <summary>Insert a live citation field for the source with the given tag.</summary>
         public void InsertCitation(string tag)
         {
             var sources = Metadata.Sources;
@@ -9126,7 +9127,11 @@ namespace WriterForge.Editor.Controls
             var index = sources.FindIndex(s => s.Tag == tag) + 1;
             var src = sources.FirstOrDefault(s => s.Tag == tag);
             if (src is null) return;
-            InsertTextAtCaret(CitationService.FormatCitation(src, style, Math.Max(1, index)));
+            var run = new Run(CitationService.FormatCitation(src, style, Math.Max(1, index)));
+            EditorTags.SetFieldKind(run, "cite");
+            EditorTags.SetFieldArg(run, tag);
+            InsertInlineAtCaret(run);
+            SetDirty(true);
         }
 
         /// <summary>Insert a placeholder citation tag.</summary>
@@ -9139,7 +9144,7 @@ namespace WriterForge.Editor.Controls
         public string BibliographyStyle
         {
             get => Metadata.BibliographyStyle ?? "APA";
-            set { Metadata.BibliographyStyle = value; SetDirty(true); }
+            set { Metadata.BibliographyStyle = value; RefreshReferenceFields(); SetDirty(true); }
         }
 
         /// <summary>
@@ -9160,12 +9165,76 @@ namespace WriterForge.Editor.Controls
                 }));
             }
             foreach (var s in sources)
-                blocks.Add(new Paragraph(new Run(CitationService.FormatBibliographyEntry(s, style)))
+            {
+                var entry = new Paragraph(new Run(CitationService.FormatBibliographyEntry(s, style)))
                 {
                     Margin = new Thickness(36, 2, 0, 2),
-                });
+                };
+                EditorTags.SetFieldKind(entry, "bibentry");
+                EditorTags.SetFieldArg(entry, s.Tag);
+                blocks.Add(entry);
+            }
             InsertBlocksAtCaret(blocks);
             return sources.Count;
+        }
+
+        /// <summary>
+        /// Re-render every live reference field (citations + bibliography
+        /// entries) from the current sources and citation style. Called after
+        /// load, style changes, and source edits.
+        /// </summary>
+        public void RefreshReferenceFields()
+        {
+            var sources = Metadata.Sources;
+            var style = Metadata.BibliographyStyle ?? "APA";
+            var changed = false;
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                // Bibliography entry paragraphs carry the field on the paragraph.
+                if (EditorTags.GetFieldKind(p) == "bibentry")
+                {
+                    var tag = EditorTags.GetFieldArg(p);
+                    var src = sources?.FirstOrDefault(s => s.Tag == tag);
+                    var text = src is null ? "[unknown source]"
+                        : CitationService.FormatBibliographyEntry(src, style);
+                    // Only auto-rewrite untouched generated entries (single run).
+                    if (p.Inlines.Count == 1 && p.Inlines.FirstInline is Run r && r.Text != text)
+                    {
+                        r.Text = text;
+                        changed = true;
+                    }
+                    continue;
+                }
+                Dictionary<string, Paragraph>? idMap = null;
+                foreach (var run in DocumentTextMap.EnumerateRuns(p.Inlines))
+                {
+                    var kind = EditorTags.GetFieldKind(run);
+                    if (kind is null) continue;
+                    var arg = EditorTags.GetFieldArg(run);
+                    string? text = null;
+                    if (kind == "cite" && sources is not null)
+                    {
+                        var src = sources.FirstOrDefault(s => s.Tag == arg);
+                        if (src is not null)
+                        {
+                            var index = sources.FindIndex(s => s.Tag == arg) + 1;
+                            text = CitationService.FormatCitation(src, style, Math.Max(1, index));
+                        }
+                    }
+                    else if (kind == "xref")
+                    {
+                        idMap ??= BlockTree.AllParagraphs(Document.Document)
+                            .Where(x => EditorTags.GetObjectId(x) is not null)
+                            .GroupBy(x => EditorTags.GetObjectId(x)!)
+                            .ToDictionary(g => g.Key, g => g.First());
+                        text = idMap.TryGetValue(arg ?? "", out var target)
+                            ? CaptionDisplayForParagraph(target) ?? "[missing reference]"
+                            : "[missing reference]";
+                    }
+                    if (text is not null && run.Text != text) { run.Text = text; changed = true; }
+                }
+            }
+            if (changed) SetDirty(true);
         }
 
         // ---------- References: captions & table of figures ----------
@@ -9186,6 +9255,7 @@ namespace WriterForge.Editor.Controls
                     && m.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase));
             var para = new Paragraph();
             EditorTags.SetStyleKey(para, "StyleCaption");
+            EditorTags.EnsureObjectId(para); // stable id for live cross-references
             if (_builtInStyles.TryGetValue("StyleCaption", out var capStyle)) para.Style = capStyle;
             para.Inlines.Add(new Run($"{label} {count + 1}: "));
             para.Inlines.Add(new Run());
@@ -9200,6 +9270,8 @@ namespace WriterForge.Editor.Controls
                 if (ReferenceEquals(b, caretPara)) found = true;
             }
             if (next is not null) col.InsertBefore(next, para); else col.Add(para);
+            // Caption stays with the paragraph it follows (page-break binding).
+            EditorTags.SetKeepWithNext(caretPara, true);
 
             // Place caret just after the caption text.
             var pos = para.ContentEnd.GetPositionAtOffset(-1);
@@ -9234,6 +9306,8 @@ namespace WriterForge.Editor.Controls
             }
             foreach (var (para, s, e, text) in fixes)
                 ReplaceTextRange(para, s, e, text);
+            // Caption numbers feed live xref fields — refresh them too.
+            if (fixes.Count > 0) RefreshReferenceFields();
         }
 
         /// <summary>Insert a numbered caption paragraph just after the given block/paragraph.</summary>
@@ -9241,6 +9315,7 @@ namespace WriterForge.Editor.Controls
         {
             var para = new Paragraph();
             EditorTags.SetStyleKey(para, "StyleCaption");
+            EditorTags.EnsureObjectId(para); // stable id for live cross-references
             if (_builtInStyles.TryGetValue("StyleCaption", out var capStyle)) para.Style = capStyle;
             para.Inlines.Add(new Run($"{label} {number}: "));
             para.Inlines.Add(new Run());
@@ -9265,6 +9340,13 @@ namespace WriterForge.Editor.Controls
             else if (!unit.IsBlock && unit.Para is { } ip)
                 caption = InsertCaptionAfter(ip, label, count + 1);
             else return;
+
+            // Bind the caption to its object: an inline image's host paragraph
+            // keeps with the caption paragraph so they never split across a
+            // page break in paged view. (Block-level objects have no WPF
+            // keep-with-previous mechanism — positional adjacency is all we get.)
+            if (!unit.IsBlock && unit.Para is not null)
+                EditorTags.SetKeepWithNext(unit.Para, true);
 
             NoteStructureChanged(); // triggers RenumberCaptions for exact sequence
             var pos = caption.ContentEnd.GetPositionAtOffset(-1);
@@ -9299,55 +9381,153 @@ namespace WriterForge.Editor.Controls
             return captions.Count;
         }
 
-        /// <summary>Rebuild the table of figures (entries tagged 3, title 4).</summary>
-        public bool UpdateTableOfFigures()
+        /// <summary>Rebuild every table of figures in place (one per title region).</summary>
+        public bool UpdateTableOfFigures() => UpdateAllTablesOfFigures() > 0;
+
+        /// <summary>
+        /// Rebuild each TOF region (tag-4 title + its tag-3 entries) from the
+        /// current captions. Returns the number of TOFs rebuilt.
+        /// </summary>
+        private int UpdateAllTablesOfFigures()
         {
-            if (TaggedParagraphs(Document.Document, 3, 4).Count == 0) return false;
-            // Rebuild using the label from the existing title.
-            var title = TaggedParagraphs(Document.Document, 4).FirstOrDefault();
-            var label = title is null ? "Figure"
-                : PlainCaptionText(title).Replace("Table of ", "").TrimEnd('s');
-            var anchor = TocAnchor(TaggedParagraphs(Document.Document, 3, 4));
-            RemoveTagged(3, 4);
-            // Re-scan captions and rebuild manually (InsertTableOfFigures would insert at caret).
+            // Group tagged paragraphs into TOF regions: a tag-4 title opens a
+            // region; following tag-3 paragraphs are its entries.
+            var regions = new List<(Paragraph Title, List<Paragraph> Entries)>();
+            Paragraph? title = null;
+            var entries = new List<Paragraph>();
+            foreach (var p in TaggedParagraphs(Document.Document, 3, 4))
+            {
+                var lvl = EditorTags.GetTocEntry(p);
+                if (lvl == 4)
+                {
+                    if (title is not null) regions.Add((title, entries));
+                    title = p;
+                    entries = new List<Paragraph>();
+                }
+                else if (title is not null)
+                {
+                    entries.Add(p);
+                }
+            }
+            if (title is not null) regions.Add((title, entries));
+            if (regions.Count == 0) return 0;
+
             var pageMap = BuildPageMap();
             var captions = BlockTree.AllParagraphs(Document.Document)
                 .Select(p => (Para: p, Match: CaptionPattern.Match(PlainCaptionText(p))))
-                .Where(x => x.Match.Success
-                    && x.Match.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase))
+                .Where(x => x.Match.Success)
                 .ToList();
-            var tofTitle = new Paragraph(new Run($"Table of {label}s") { FontSize = 16, FontWeight = FontWeights.Bold });
-            EditorTags.SetTocEntry(tofTitle, 4);
-            var blocks = new List<Block> { tofTitle };
-            foreach (var (para, _) in captions)
+
+            var rebuilt = 0;
+            foreach (var (tofTitle, regionEntries) in regions)
             {
-                var entry = new Paragraph { Margin = new Thickness(0, 2, 0, 2) };
-                EditorTags.SetTocEntry(entry, 3);
-                var page = pageMap.TryGetValue(para, out var pg) ? pg.ToString() : "";
-                AddLeaderPage(entry, PlainCaptionText(para), page, 0, TocContentWidth());
-                blocks.Add(entry);
+                var label = PlainCaptionText(tofTitle).Replace("Table of ", "").TrimEnd('s');
+                var groupParas = new List<Paragraph> { tofTitle };
+                groupParas.AddRange(regionEntries);
+
+                var anchor = TocAnchor(groupParas);
+                foreach (var gp in groupParas)
+                    if (ParentBlocksOf(gp) is { } col) col.Remove(gp);
+
+                var newTitle = new Paragraph(new Run($"Table of {label}s") { FontSize = 16, FontWeight = FontWeights.Bold });
+                EditorTags.SetTocEntry(newTitle, 4);
+                var blocks = new List<Block> { newTitle };
+                foreach (var (para, match) in captions)
+                {
+                    if (!match.Groups["label"].Value.Equals(label, StringComparison.OrdinalIgnoreCase)) continue;
+                    var entry = new Paragraph { Margin = new Thickness(0, 2, 0, 2) };
+                    EditorTags.SetTocEntry(entry, 3);
+                    var page = pageMap.TryGetValue(para, out var pg) ? pg.ToString() : "";
+                    AddLeaderPage(entry, PlainCaptionText(para), page, 0, TocContentWidth());
+                    blocks.Add(entry);
+                }
+                InsertBlocksAfter(anchor, blocks);
+                rebuilt++;
             }
-            InsertBlocksAfter(anchor, blocks);
-            SetDirty(true);
-            return true;
+            if (rebuilt > 0) SetDirty(true);
+            return rebuilt;
         }
 
-        /// <summary>Candidate cross-reference insert texts: headings, bookmarks, captions.</summary>
-        public List<string> GetCrossReferenceItems()
+        private DispatcherTimer? _tofTimer;
+
+        /// <summary>Debounced auto-refresh of tables of figures after edits.</summary>
+        private void ScheduleTofRefresh()
         {
-            var items = new List<string>();
+            if (_suspendDirty || _tofTimer is not null) return;
+            if (TaggedParagraphs(Document.Document, 3, 4).Count == 0) return;
+            _tofTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+            _tofTimer.Tick += (_, _) =>
+            {
+                _tofTimer?.Stop();
+                _tofTimer = null;
+                try { UpdateAllTablesOfFigures(); } catch { }
+            };
+            _tofTimer.Start();
+        }
+
+        /// <summary>A selectable cross-reference target (heading, caption, bookmark).</summary>
+        public sealed record CrossRefTarget(string Display, string Kind, string Key);
+
+        /// <summary>Candidate cross-reference targets: headings, captions, bookmarks.</summary>
+        public List<CrossRefTarget> GetCrossReferenceTargets()
+        {
+            var items = new List<CrossRefTarget>();
             foreach (var p in BlockTree.AllParagraphs(Document.Document))
             {
                 var level = StyleKeys.HeadingLevel(EditorTags.GetStyleKey(p));
                 var text = PlainText(p).Trim();
-                if (level > 0 && text.Length > 0) items.Add(text);
+                if (level > 0 && text.Length > 0)
+                    items.Add(new CrossRefTarget(text, "heading", text));
                 else if (EditorTags.GetStyleKey(p) == "StyleCaption"
                          && CaptionPattern.Match(text) is { Success: true } m)
-                    items.Add($"{m.Groups["label"].Value} {m.Groups["num"].Value}");
+                {
+                    var id = EditorTags.EnsureObjectId(p);
+                    items.Add(new CrossRefTarget(
+                        $"{m.Groups["label"].Value} {m.Groups["num"].Value}", "caption", id));
+                }
             }
             foreach (var b in _bookmarks.Select(b => b.Name).Distinct())
-                items.Add($"Bookmark: {b}");
+                items.Add(new CrossRefTarget($"Bookmark: {b}", "bookmark", b));
             return items;
+        }
+
+        /// <summary>Candidate cross-reference insert texts: headings, bookmarks, captions.</summary>
+        public List<string> GetCrossReferenceItems() =>
+            GetCrossReferenceTargets().Select(t => t.Display).ToList();
+
+        /// <summary>
+        /// Insert a cross-reference. Caption targets become live xref fields
+        /// that track renumbering; headings/bookmarks insert plain text.
+        /// </summary>
+        public void InsertCrossReference(CrossRefTarget target)
+        {
+            if (target.Kind == "caption")
+            {
+                var run = new Run(CaptionDisplayFor(target.Key) ?? "[missing reference]");
+                EditorTags.SetFieldKind(run, "xref");
+                EditorTags.SetFieldArg(run, target.Key);
+                InsertInlineAtCaret(run);
+                SetDirty(true);
+                return;
+            }
+            InsertTextAtCaret(target.Display);
+        }
+
+        /// <summary>"Figure 3"-style display text for a caption's object id.</summary>
+        private string? CaptionDisplayFor(string objectId)
+        {
+            foreach (var p in BlockTree.AllParagraphs(Document.Document))
+            {
+                if (EditorTags.GetObjectId(p) != objectId) continue;
+                return CaptionDisplayForParagraph(p);
+            }
+            return null;
+        }
+
+        private static string? CaptionDisplayForParagraph(Paragraph p)
+        {
+            var m = CaptionPattern.Match(PlainCaptionText(p));
+            return m.Success ? $"{m.Groups["label"].Value} {m.Groups["num"].Value}" : null;
         }
 
         // ---------- References: index ----------

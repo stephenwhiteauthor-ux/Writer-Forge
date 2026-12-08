@@ -16,6 +16,8 @@ namespace WriterForge.Editor.Documents
         public int FootnoteId { get; set; }
         /// <summary>TOC inclusion level for non-heading paragraphs (0 = excluded).</summary>
         public int TocLevel { get; set; }
+        /// <summary>Stable object id (cross-reference targets like captions).</summary>
+        public string? ObjectId { get; set; }
     }
 
     /// <summary>Footnote marker location: paragraph ordinal + char offset + id.</summary>
@@ -24,6 +26,19 @@ namespace WriterForge.Editor.Documents
         public int ParagraphIndex { get; set; }
         public int Offset { get; set; }
         public int Id { get; set; }
+    }
+
+    /// <summary>
+    /// Live reference field location: paragraph ordinal + char offset (Run
+    /// fields like citations) — paragraph-level fields (bibliography entries)
+    /// use Offset = -1. Kind: "cite" | "bibentry"; Arg = source tag.
+    /// </summary>
+    public sealed class FieldRecord
+    {
+        public int ParagraphIndex { get; set; }
+        public int Offset { get; set; }
+        public string Kind { get; set; } = "";
+        public string Arg { get; set; } = "";
     }
 
     /// <summary>
@@ -118,6 +133,8 @@ namespace WriterForge.Editor.Documents
         public List<ParaFormatRecord>? ParaFormats { get; set; }
         /// <summary>Footnote/endnote marker positions.</summary>
         public List<FootnoteMarkerRecord>? FootnoteMarkers { get; set; }
+        /// <summary>Live reference fields (citations, bibliography entries).</summary>
+        public List<FieldRecord>? Fields { get; set; }
         /// <summary>User-created paragraph styles (rich records, same shape as template defs).</summary>
         public List<TemplateStyleRecord>? CustomStyles { get; set; }
         /// <summary>Named bookmark positions (paragraph index + offset + context hint).</summary>

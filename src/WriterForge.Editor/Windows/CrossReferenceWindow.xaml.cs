@@ -6,8 +6,8 @@ namespace WriterForge.Editor.Windows
     /// <summary>Pick a heading/bookmark/caption to cross-reference.</summary>
     public partial class CrossReferenceWindow : Window
     {
-        /// <summary>The display text to insert, or null when cancelled.</summary>
-        public string? Selected { get; private set; }
+        /// <summary>Index of the chosen item, or -1 when cancelled.</summary>
+        public int SelectedIndex { get; private set; } = -1;
 
         public CrossReferenceWindow(System.Collections.Generic.IEnumerable<string> items)
         {
@@ -18,8 +18,8 @@ namespace WriterForge.Editor.Windows
 
         private void Insert_Click(object sender, RoutedEventArgs e)
         {
-            Selected = ItemList.SelectedItem as string;
-            if (Selected is null) { DialogResult = false; Close(); return; }
+            if (ItemList.SelectedIndex < 0) { DialogResult = false; Close(); return; }
+            SelectedIndex = ItemList.SelectedIndex;
             DialogResult = true;
             Close();
         }

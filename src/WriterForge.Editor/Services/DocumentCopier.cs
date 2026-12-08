@@ -63,6 +63,10 @@ namespace WriterForge.Editor.Services
             if (fid != 0) EditorTags.SetFootnoteId(dst, fid);
             var sb = EditorTags.GetSectionBreak(src);
             if (sb != 0) EditorTags.SetSectionBreak(dst, sb);
+            var pfk = EditorTags.GetFieldKind(src);
+            if (pfk is not null) EditorTags.SetFieldKind(dst, pfk);
+            var pfa = EditorTags.GetFieldArg(src);
+            if (pfa is not null) EditorTags.SetFieldArg(dst, pfa);
             EditorTags.SetWidowOrphan(dst, EditorTags.GetWidowOrphan(src));
             EditorTags.SetKeepWithNext(dst, EditorTags.GetKeepWithNext(src));
             EditorTags.SetKeepLinesTogether(dst, EditorTags.GetKeepLinesTogether(src));
@@ -145,6 +149,10 @@ namespace WriterForge.Editor.Services
             CopyTextProps(src, run);
             var fid = EditorTags.GetFootnoteId(src);
             if (fid != 0) EditorTags.SetFootnoteId(run, fid);
+            var fkind = EditorTags.GetFieldKind(src);
+            if (fkind is not null) EditorTags.SetFieldKind(run, fkind);
+            var farg = EditorTags.GetFieldArg(src);
+            if (farg is not null) EditorTags.SetFieldArg(run, farg);
             return run;
         }
 

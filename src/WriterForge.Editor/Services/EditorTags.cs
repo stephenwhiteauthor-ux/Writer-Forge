@@ -416,6 +416,38 @@ namespace WriterForge.Editor.Services
             var id = GetObjectId(src);
             if (id is not null) SetObjectId(dst, id);
         }
+
+        /// <summary>
+        /// Field kind for live reference fields ("cite" | "bibentry"), stored
+        /// on a Run (in-text citation) or Paragraph (bibliography entry).
+        /// The rendered text is regenerated from Metadata.Sources + style.
+        /// </summary>
+        public static readonly DependencyProperty FieldKindProperty =
+            DependencyProperty.RegisterAttached(
+                "FieldKind",
+                typeof(string),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetFieldKind(DependencyObject element, string? value) =>
+            element.SetValue(FieldKindProperty, value);
+
+        public static string? GetFieldKind(DependencyObject element) =>
+            element.GetValue(FieldKindProperty) as string;
+
+        /// <summary>Field argument — the source tag for cite/bibentry fields.</summary>
+        public static readonly DependencyProperty FieldArgProperty =
+            DependencyProperty.RegisterAttached(
+                "FieldArg",
+                typeof(string),
+                typeof(EditorTags),
+                new FrameworkPropertyMetadata(null));
+
+        public static void SetFieldArg(DependencyObject element, string? value) =>
+            element.SetValue(FieldArgProperty, value);
+
+        public static string? GetFieldArg(DependencyObject element) =>
+            element.GetValue(FieldArgProperty) as string;
     }
 
     /// <summary>Shared brushes/decoration helpers for spell and grammar proof underlines.</summary>

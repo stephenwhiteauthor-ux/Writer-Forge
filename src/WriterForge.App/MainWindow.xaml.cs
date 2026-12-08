@@ -1904,6 +1904,7 @@ public partial class MainWindow : RibbonWindow
     {
         Editor.Metadata.Sources ??= new List<WriterForge.Editor.Documents.SourceRecord>();
         new SourcesWindow(Editor.Metadata.Sources) { Owner = this }.ShowDialog();
+        Editor.RefreshReferenceFields();
         BuildReferencesMenus();
     }
 
@@ -1942,15 +1943,15 @@ public partial class MainWindow : RibbonWindow
     }
     private void CrossRef_Click(object sender, RoutedEventArgs e)
     {
-        var items = Editor.GetCrossReferenceItems();
-        if (items.Count == 0)
+        var targets = Editor.GetCrossReferenceTargets();
+        if (targets.Count == 0)
         {
             MessageBox.Show("No headings, captions, or bookmarks to reference.", "WriterForge", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        var dlg = new CrossReferenceWindow(items) { Owner = this };
-        if (dlg.ShowDialog() == true && dlg.Selected is { } text)
-            Editor.InsertTextAtCaret(text);
+        var dlg = new CrossReferenceWindow(targets.Select(t => t.Display)) { Owner = this };
+        if (dlg.ShowDialog() == true && dlg.SelectedIndex >= 0)
+            Editor.InsertCrossReference(targets[dlg.SelectedIndex]);
     }
     private void MarkIndex_Click(object sender, RoutedEventArgs e)
     {

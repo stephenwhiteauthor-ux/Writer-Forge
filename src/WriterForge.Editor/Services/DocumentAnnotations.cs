@@ -26,8 +26,9 @@ namespace WriterForge.Editor.Services
                 var key = EditorTags.GetStyleKey(p);
                 var noteId = EditorTags.GetFootnoteId(p);
                 var tocLevel = EditorTags.GetTocLevel(p);
-                if (key is not null || noteId != 0 || tocLevel != 0)
-                    styles.Add(new ParaStyleRecord { Index = i, StyleKey = key ?? "", FootnoteId = noteId, TocLevel = tocLevel });
+                var objId = EditorTags.GetObjectId(p);
+                if (key is not null || noteId != 0 || tocLevel != 0 || objId is not null)
+                    styles.Add(new ParaStyleRecord { Index = i, StyleKey = key ?? "", FootnoteId = noteId, TocLevel = tocLevel, ObjectId = objId });
             }
             metadata.ParagraphStyles = styles.Count > 0 ? styles : null;
 
@@ -86,6 +87,32 @@ namespace WriterForge.Editor.Services
             }
             metadata.FootnoteMarkers = markers.Count > 0 ? markers : null;
 
+            var fields = new List<FieldRecord>();
+            for (var i = 0; i < paragraphs.Count; i++)
+            {
+                var p = paragraphs[i];
+                var pk = EditorTags.GetFieldKind(p);
+                if (pk is not null)
+                    fields.Add(new FieldRecord
+                    {
+                        ParagraphIndex = i, Offset = -1, Kind = pk,
+                        Arg = EditorTags.GetFieldArg(p) ?? "",
+                    });
+                foreach (var run in DocumentTextMap.EnumerateRuns(p.Inlines))
+                {
+                    var k = EditorTags.GetFieldKind(run);
+                    if (k is null) continue;
+                    var offset = p.ContentStart.GetOffsetToPosition(run.ContentStart);
+                    if (offset >= 0)
+                        fields.Add(new FieldRecord
+                        {
+                            ParagraphIndex = i, Offset = offset, Kind = k,
+                            Arg = EditorTags.GetFieldArg(run) ?? "",
+                        });
+                }
+            }
+            metadata.Fields = fields.Count > 0 ? fields : null;
+
             var controls = ContentControlService.Collect(document);
             metadata.ContentControls = controls.Count > 0 ? controls : null;
 
@@ -121,6 +148,8 @@ namespace WriterForge.Editor.Services
                 formats.Any(f => f.Index < 0 || f.Index >= paragraphs.Count)) return false;
             if (metadata.FootnoteMarkers is { } markers &&
                 markers.Any(m => m.ParagraphIndex < 0 || m.ParagraphIndex >= paragraphs.Count)) return false;
+            if (metadata.Fields is { } fields &&
+                fields.Any(f => f.ParagraphIndex < 0 || f.ParagraphIndex >= paragraphs.Count)) return false;
 
             if (metadata.ParagraphStyles is { Count: > 0 } tagged)
             {
@@ -130,6 +159,7 @@ namespace WriterForge.Editor.Services
                     if (s.StyleKey.Length > 0) EditorTags.SetStyleKey(p, s.StyleKey);
                     if (s.FootnoteId != 0) EditorTags.SetFootnoteId(p, s.FootnoteId);
                     if (s.TocLevel != 0) EditorTags.SetTocLevel(p, s.TocLevel);
+                    if (s.ObjectId is not null) EditorTags.SetObjectId(p, s.ObjectId);
                 }
             }
 
@@ -169,6 +199,29 @@ namespace WriterForge.Editor.Services
                     var pos = p.ContentStart.GetPositionAtOffset(m.Offset);
                     var run = pos?.Parent as Run ?? FindRunAt(p, pos);
                     if (run is not null) EditorTags.SetFootnoteId(run, m.Id);
+                }
+            }
+
+            if (metadata.Fields is { Count: > 0 } fieldRecs)
+            {
+                foreach (var f in fieldRecs)
+                {
+                    var p = paragraphs[f.ParagraphIndex];
+                    if (f.Offset < 0)
+                    {
+                        EditorTags.SetFieldKind(p, f.Kind);
+                        EditorTags.SetFieldArg(p, f.Arg);
+                    }
+                    else
+                    {
+                        var pos = p.ContentStart.GetPositionAtOffset(f.Offset);
+                        var run = pos?.Parent as Run ?? FindRunAt(p, pos);
+                        if (run is not null)
+                        {
+                            EditorTags.SetFieldKind(run, f.Kind);
+                            EditorTags.SetFieldArg(run, f.Arg);
+                        }
+                    }
                 }
             }
 
