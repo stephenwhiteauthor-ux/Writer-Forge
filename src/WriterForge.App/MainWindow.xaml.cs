@@ -418,6 +418,26 @@ public partial class MainWindow : RibbonWindow
     private void SpellingPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("spelling");
     private void GrammarPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("grammar");
     private void CommentsPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("comments");
+
+    private void ExportComments_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "Export comment log",
+            Filter = "Text file (*.txt)|*.txt",
+            FileName = "comments.txt",
+        };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, Editor.ExportCommentsLog());
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not export the comment log:\n{ex.Message}", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
     private void TrackPane_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("track");
     private void Accessibility_Click(object sender, RoutedEventArgs e) => Editor.OpenReviewPane("access");
     private void ReadAloud_Click(object sender, RoutedEventArgs e) => Editor.ToggleReadAloud();

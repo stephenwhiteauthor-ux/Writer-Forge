@@ -1375,6 +1375,7 @@
                     </local:MenuButton>
                     <RibbonButton Label="Show All" ToolTip="List all comments" Click="ShowComments_Click" SmallImageSource="pack://application:,,,/assets/icons/show-all.png" LargeImageSource="pack://application:,,,/assets/icons/show-all.png"/>
                     <RibbonButton Label="Pane" ToolTip="Comments task pane" Click="CommentsPane_Click" SmallImageSource="pack://application:,,,/assets/icons/pane.png" LargeImageSource="pack://application:,,,/assets/icons/pane.png"/>
+                    <RibbonButton Label="Export Log" ToolTip="Save a review log of all comments" Click="ExportComments_Click" SmallImageSource="pack://application:,,,/assets/icons/file-options.png" LargeImageSource="pack://application:,,,/assets/icons/file-options.png"/>
                 </RibbonGroup>
                 <RibbonGroup Header="Proofing">    <RibbonGroup.GroupSizeDefinitions>
         <RibbonGroupSizeDefinition>

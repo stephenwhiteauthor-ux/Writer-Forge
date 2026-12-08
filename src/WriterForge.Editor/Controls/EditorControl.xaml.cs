@@ -879,6 +879,31 @@ namespace WriterForge.Editor.Controls
             }
         }
 
+        /// <summary>All Table blocks in document order, including nested tables.</summary>
+        private static IEnumerable<Table> AllTablesDeep(IEnumerable<Block> blocks)
+        {
+            foreach (var b in blocks)
+            {
+                switch (b)
+                {
+                    case Table t:
+                        yield return t;
+                        foreach (TableRowGroup g in t.RowGroups)
+                        foreach (TableRow row in g.Rows)
+                        foreach (TableCell cell in row.Cells)
+                            foreach (var x in AllTablesDeep(cell.Blocks)) yield return x;
+                        break;
+                    case Section s:
+                        foreach (var x in AllTablesDeep(s.Blocks)) yield return x;
+                        break;
+                    case List l:
+                        foreach (ListItem item in l.ListItems)
+                            foreach (var x in AllTablesDeep(item.Blocks)) yield return x;
+                        break;
+                }
+            }
+        }
+
         private static IEnumerable<BlockUIContainer> AllTableBlockUIContainers(Table t)
         {
             foreach (var rg in t.RowGroups)
@@ -2044,9 +2069,9 @@ namespace WriterForge.Editor.Controls
         private Dictionary<string, (DependencyObject Unit, Paragraph? Para)> ObjectUnitMap()
         {
             var map = new Dictionary<string, (DependencyObject Unit, Paragraph? Para)>();
-            Paragraph? NearestPara(BlockUIContainer buc)
+            Paragraph? NearestPara(Block block)
             {
-                var (_, list) = SiblingSnapshot(buc);
+                var (_, list) = SiblingSnapshot(block);
                 return list.OfType<Paragraph>().FirstOrDefault();
             }
             foreach (var p in BlockTree.AllParagraphs(Document.Document))
@@ -2055,6 +2080,11 @@ namespace WriterForge.Editor.Controls
             {
                 var id = EditorTags.GetObjectId(buc);
                 if (id is not null) map[id] = (buc, NearestPara(buc));
+            }
+            foreach (var t in AllTablesDeep(Document.Document.Blocks))
+            {
+                var id = EditorTags.GetObjectId(t);
+                if (id is not null) map[id] = (t, NearestPara(t));
             }
             return map;
 
@@ -2511,6 +2541,45 @@ namespace WriterForge.Editor.Controls
             return items;
         }
 
+        /// <summary>
+        /// Build a plain-text review log of all comments (resolved marked),
+        /// for the spec's standalone unresolved-comments export.
+        /// </summary>
+        public string ExportCommentsLog()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("WriterForge comment log");
+            sb.AppendLine($"Exported: {DateTimeOffset.Now:yyyy-MM-dd HH:mm}");
+            sb.AppendLine();
+            var paras = BlockTree.AllParagraphs(Document.Document).ToList();
+            var objMap = CommentList.Any(c => c.ObjectId is not null) ? ObjectUnitMap() : null;
+            var unresolved = 0;
+            foreach (var c in CommentList)
+            {
+                if (!c.Resolved) unresolved++;
+                var pi = EffectiveCommentParagraph(c, objMap);
+                var anchor = "";
+                if (c.ObjectId is not null)
+                {
+                    anchor = objMap is not null && objMap.TryGetValue(c.ObjectId, out var u)
+                        ? (EditorTags.GetObjectAltText(u.Unit) ?? "object") : "object";
+                    anchor = $"[{anchor}]";
+                }
+                else if (pi >= 0 && pi < paras.Count)
+                {
+                    var t = PlainText(paras[pi]).Trim();
+                    if (t.Length > 60) t = t[..60] + "…";
+                    anchor = $"[{t}]";
+                }
+                var when = c.Timestamp?.ToString("yyyy-MM-dd HH:mm") ?? "";
+                sb.AppendLine($"{(c.Resolved ? "[resolved] " : "[open]     ")}{c.Author} {when} {anchor}");
+                sb.AppendLine($"    {c.Text}");
+                sb.AppendLine();
+            }
+            sb.AppendLine($"{CommentList.Count} comment(s), {unresolved} unresolved.");
+            return sb.ToString();
+        }
+
         private List<ReviewItem> CollectCommentItems()
         {
             var items = new List<ReviewItem>();
@@ -2525,8 +2594,8 @@ namespace WriterForge.Editor.Controls
                 if (c.ObjectId is not null)
                 {
                     preview = objMap is not null && objMap.TryGetValue(c.ObjectId, out var u)
-                        ? (EditorTags.GetObjectAltText(u.Unit) ?? "image")
-                        : "image";
+                        ? (EditorTags.GetObjectAltText(u.Unit) ?? "object")
+                        : "object";
                 }
                 else
                 {
@@ -8360,6 +8429,17 @@ namespace WriterForge.Editor.Controls
             Document.CaretPosition = pos ?? caption.ContentEnd;
             Document.Focus();
             SetDirty(true);
+        }
+
+        /// <summary>Anchor a review comment to the caret table (object comment).</summary>
+        private void CtxTableComment_Click(object sender, RoutedEventArgs e)
+        {
+            var ctx = TableContextAtCaret();
+            if (ctx is null) return;
+            var dlg = new Windows.TextInputWindow("Comment on table", "Comment:", "")
+            { Owner = Window.GetWindow(this) };
+            if (dlg.ShowDialog() == true && dlg.Value.Length > 0)
+                AddObjectComment(ctx.Value.Table, dlg.Value);
         }
 
         // ---------- Footnotes / endnotes ----------
