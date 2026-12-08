@@ -2271,6 +2271,7 @@ namespace WriterForge.Editor.Controls
             public List<string> Suggestions { get; init; } = new();
             public int CommentIndex { get; init; } = -1;
             public bool CommentResolved { get; init; }
+            public bool CommentIsObject { get; init; }
             public int GlobalOffset { get; init; } = -1;
             /// <summary>Set for code-check findings: the block and 1-based line to jump to.</summary>
             public CodeBlockControl? CodeBlock { get; init; }
@@ -2311,6 +2312,8 @@ namespace WriterForge.Editor.Controls
             OutlinePane.Visibility = Visibility.Collapsed;
             _reviewPaneOpen = true;
             ReviewPane.Visibility = Visibility.Visible;
+            CommentFilterBox.Visibility = _reviewMode == ReviewMode.Comments
+                ? Visibility.Visible : Visibility.Collapsed;
             RefreshReviewPane();
         }
 
@@ -2334,7 +2337,14 @@ namespace WriterForge.Editor.Controls
                 "code" => ReviewMode.Code,
                 _ => ReviewMode.Spelling,
             };
+            CommentFilterBox.Visibility = _reviewMode == ReviewMode.Comments
+                ? Visibility.Visible : Visibility.Collapsed;
             RefreshReviewPane();
+        }
+
+        private void CommentFilter_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_reviewMode == ReviewMode.Comments) RefreshReviewPane();
         }
 
         private void ReviewRefresh_Click(object sender, RoutedEventArgs e) => RefreshReviewPane();
@@ -2353,6 +2363,16 @@ namespace WriterForge.Editor.Controls
                 ReviewMode.Code => CollectCodeItems(),
                 _ => CollectSpellingItems(),
             };
+            if (_reviewMode == ReviewMode.Comments && _reviewItems is { } commentItems
+                && CommentFilterBox.SelectedItem is ComboBoxItem filter)
+            {
+                _reviewItems = filter.Tag as string switch
+                {
+                    "objects" => commentItems.Where(i => i.CommentIsObject).ToList(),
+                    "text" => commentItems.Where(i => !i.CommentIsObject).ToList(),
+                    _ => commentItems,
+                };
+            }
             ReviewList.ItemsSource = _reviewItems;
             ConfigureReviewButtons();
         }
@@ -2610,6 +2630,7 @@ namespace WriterForge.Editor.Controls
                     Paragraph = para,
                     CommentIndex = i,
                     CommentResolved = c.Resolved,
+                    CommentIsObject = c.ObjectId is not null,
                 });
             }
             return items;
@@ -2671,30 +2692,46 @@ namespace WriterForge.Editor.Controls
                 }
                 prevLevel = level;
             }
-            var imgCount = 0;
-            void CheckImage(DependencyObject unit, Paragraph? para)
+            var objectCount = 0;
+            void CheckObject(DependencyObject unit, string kind, Paragraph? para)
             {
-                imgCount++;
+                objectCount++;
                 var alt = EditorTags.GetObjectAltText(unit);
                 if (EditorTags.GetObjectDecorative(unit) || !string.IsNullOrWhiteSpace(alt))
                     return;
                 items.Add(new ReviewItem
                 {
-                    Text = "Image has no alt text (screen readers cannot describe it)",
+                    Text = $"{kind} has no alt text (screen readers cannot describe it)",
                     Paragraph = para,
                 });
             }
             foreach (var inline in BlockTree.AllInlines(Document.Document))
             {
                 if (inline is InlineUIContainer c && c.Child is System.Windows.Controls.Image)
-                    CheckImage(c, c.Parent as Paragraph ?? FindAncestorParagraph(c));
+                    CheckObject(c, "Image", c.Parent as Paragraph ?? FindAncestorParagraph(c));
             }
             foreach (var buc in DocumentObjects())
             {
-                if (FindDescendant<System.Windows.Controls.Image>(buc.Child as DependencyObject) is not null)
-                    CheckImage(buc, null);
+                var kind = buc.Child switch
+                {
+                    CodeBlockControl => "Code block",
+                    DirectoryTreeControl => "Directory tree",
+                    _ => FindDescendant<System.Windows.Controls.Image>(buc.Child as DependencyObject) is not null
+                        ? "Image" : null,
+                };
+                if (kind is not null) CheckObject(buc, kind, null);
             }
-            if (items.Count == 0 && imgCount == 0)
+            foreach (var t in AllTablesDeep(Document.Document.Blocks))
+            {
+                objectCount++;
+                var alt = EditorTags.GetObjectAltText(t);
+                if (EditorTags.GetObjectDecorative(t) || !string.IsNullOrWhiteSpace(alt)) continue;
+                items.Add(new ReviewItem
+                {
+                    Text = "Table has no alt text (screen readers cannot describe it)",
+                });
+            }
+            if (items.Count == 0 && objectCount == 0)
                 items.Add(new ReviewItem { Text = "No accessibility issues found." });
             return items;
         }

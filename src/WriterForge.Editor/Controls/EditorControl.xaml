@@ -197,6 +197,13 @@
                                         <ComboBoxItem Content="Accessibility" Tag="access"/>
                                         <ComboBoxItem Content="Code" Tag="code"/>
                                     </ComboBox>
+                                    <ComboBox x:Name="CommentFilterBox" Width="130" Margin="0,0,8,0"
+                                              Visibility="Collapsed"
+                                              SelectionChanged="CommentFilter_Changed">
+                                        <ComboBoxItem Content="All comments" Tag="all" IsSelected="True"/>
+                                        <ComboBoxItem Content="Object comments" Tag="objects"/>
+                                        <ComboBoxItem Content="Text comments" Tag="text"/>
+                                    </ComboBox>
                                     <Button Content="Refresh" Padding="10,2" Margin="0,0,6,0"
                                             Click="ReviewRefresh_Click"/>
                                     <Button Content="Close" Padding="10,2" Click="ReviewClose_Click"/>
