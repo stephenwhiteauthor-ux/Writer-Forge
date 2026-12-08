@@ -298,6 +298,10 @@ namespace WriterForge.Editor.Documents
         public string SourcePath { get; set; } = "";
         /// <summary>Scan depth used when re-importing SourcePath.</summary>
         public int SourceDepth { get; set; } = 4;
+        /// <summary>Object alt text (accessibility).</summary>
+        public string? AltText { get; set; }
+        public bool Decorative { get; set; }
+        public string? Id { get; set; }
     }
 
     /// <summary>A code listing anchored before a paragraph (AllParagraphs index).</summary>
@@ -328,6 +332,10 @@ namespace WriterForge.Editor.Documents
         public int GuideColumn { get; set; }
         /// <summary>Tint text beyond GuideColumn.</summary>
         public bool GuideWarn { get; set; }
+        /// <summary>Object alt text (accessibility).</summary>
+        public string? AltText { get; set; }
+        public bool Decorative { get; set; }
+        public string? Id { get; set; }
     }
 
     /// <summary>A content control (form field) anchored to a paragraph + offset.</summary>

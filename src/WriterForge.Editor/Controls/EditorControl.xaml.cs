@@ -177,6 +177,7 @@ namespace WriterForge.Editor.Controls
                 rtb.PreviewMouseRightButtonDown += Document_PreviewMouseRightButtonDown;
             };
             _hitImageFilter = HitImageFilter;
+            _hitObjectFilter = HitObjectFilter;
             _imgAdorner.Children.Add(_adornerFrame);
             foreach (var h in new[] { _adornerHandleBR, _adornerHandleR, _adornerHandleB })
             {
@@ -766,6 +767,9 @@ namespace WriterForge.Editor.Controls
         private Image? _hitImg;
         private RichTextBox? _hitRtb;
         private readonly HitTestResultCallback _hitImageFilter;
+        private readonly HitTestResultCallback _hitObjectFilter;
+        private DependencyObject? _hitObject;
+        private RichTextBox? _hitObjectRtb;
 
         private void Document_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -949,6 +953,22 @@ namespace WriterForge.Editor.Controls
                 return HitTestResultBehavior.Stop;
             }
             return HitTestResultBehavior.Continue;
+        }
+
+        /// <summary>Hit-test callback: first code block or directory tree
+        /// (annotatable objects) hosted by a RichTextBox.</summary>
+        private HitTestResultBehavior HitObjectFilter(HitTestResult r)
+        {
+            if (r.VisualHit is not DependencyObject v) return HitTestResultBehavior.Continue;
+            var code = FindAncestor<CodeBlockControl>(v);
+            var tree = code is null ? FindAncestor<DirectoryTreeControl>(v) : null;
+            var hit = (DependencyObject?)code ?? tree;
+            if (hit is null) return HitTestResultBehavior.Continue;
+            var host = FindAncestor<RichTextBox>(hit);
+            if (host is null) return HitTestResultBehavior.Continue;
+            _hitObject = hit;
+            _hitObjectRtb = host;
+            return HitTestResultBehavior.Stop;
         }
 
         /// <summary>Track the image under the cursor and keep the adorner on it.
@@ -11023,6 +11043,22 @@ namespace WriterForge.Editor.Controls
                 return;
             }
 
+            // Code block / directory tree under the cursor → object menu.
+            _hitObject = null;
+            _hitObjectRtb = null;
+            try
+            {
+                VisualTreeHelper.HitTest(this, null, _hitObjectFilter,
+                    new PointHitTestParameters(e.GetPosition(this)));
+            }
+            catch { }
+            if (_hitObject is not null)
+            {
+                ShowObjectContextMenu(_hitObjectRtb ?? rtb, _hitObject);
+                e.Handled = true;
+                return;
+            }
+
             if (!ReferenceEquals(rtb, Document)) return;
 
             var point = e.GetPosition(Document);
@@ -11248,6 +11284,50 @@ namespace WriterForge.Editor.Controls
                     align.Items.Add(item);
                 }
                 menu.Items.Add(align);
+            }
+
+            menu.IsOpen = true;
+        }
+
+        /// <summary>
+        /// Context menu for annotatable block objects that aren't images —
+        /// code blocks and directory trees. Metadata lives on the wrapping
+        /// BlockUIContainer (same convention as images).
+        /// </summary>
+        private void ShowObjectContextMenu(RichTextBox rtb, DependencyObject element)
+        {
+            var container = FindAncestor<BlockUIContainer>(element)
+                ?? AllBlockUIContainers(rtb.Document.Blocks)
+                    .FirstOrDefault(b => ReferenceEquals(b.Child, element));
+            if (container is null) return;
+
+            var isDoc = ReferenceEquals(rtb, Document);
+            var menu = new ContextMenu { Placement = PlacementMode.MousePoint };
+
+            menu.Items.Add(ActionItem("Alt Text…", () =>
+            {
+                var dlg = new Windows.AltTextWindow(
+                    EditorTags.GetObjectAltText(container),
+                    EditorTags.GetObjectDecorative(container))
+                { Owner = Window.GetWindow(this) };
+                if (dlg.ShowDialog() != true) return;
+                EditorTags.SetObjectAltText(container,
+                    dlg.Decorative || dlg.AltText.Length == 0 ? null : dlg.AltText);
+                EditorTags.SetObjectDecorative(container, dlg.Decorative);
+                EditorTags.EnsureObjectId(container);
+                if (isDoc) SetDirty(true); else NoteSliceImageEdit(rtb);
+            }));
+
+            if (isDoc)
+            {
+                var kind = container.Child is CodeBlockControl ? "code block" : "object";
+                menu.Items.Add(ActionItem("Comment", () =>
+                {
+                    var dlg = new Windows.TextInputWindow($"Comment on {kind}", "Comment:", "")
+                    { Owner = Window.GetWindow(this) };
+                    if (dlg.ShowDialog() == true && dlg.Value.Length > 0)
+                        AddObjectComment(container, dlg.Value);
+                }));
             }
 
             menu.IsOpen = true;

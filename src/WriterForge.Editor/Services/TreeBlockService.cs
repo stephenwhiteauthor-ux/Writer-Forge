@@ -43,6 +43,9 @@ namespace WriterForge.Editor.Services
                                 Style = tree.ConnectorStyle,
                                 KeepTogether = tree.KeepTogether,
                                 SourcePath = tree.SourcePath,
+                                AltText = EditorTags.GetObjectAltText(buc),
+                                Decorative = EditorTags.GetObjectDecorative(buc),
+                                Id = EditorTags.EnsureObjectId(buc),
                             });
                             break;
                     }
@@ -77,6 +80,9 @@ namespace WriterForge.Editor.Services
                     SourceDepth = rec.SourceDepth,
                 };
                 var container = new BlockUIContainer(tree);
+                if (rec.AltText is not null) EditorTags.SetObjectAltText(container, rec.AltText);
+                EditorTags.SetObjectDecorative(container, rec.Decorative);
+                if (rec.Id is not null) EditorTags.SetObjectId(container, rec.Id);
                 if (rec.BeforeParagraph < paragraphs.Count)
                 {
                     var target = paragraphs[rec.BeforeParagraph];

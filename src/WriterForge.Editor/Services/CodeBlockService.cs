@@ -35,7 +35,7 @@ namespace WriterForge.Editor.Services
                             foreach (var item in list.ListItems) Walk(item.Blocks);
                             break;
                         case BlockUIContainer buc when buc.Child is CodeBlockControl code:
-                            records.Add(MakeRecord(code, seen));
+                            records.Add(MakeRecord(code, buc, seen));
                             break;
                     }
                 }
@@ -44,7 +44,7 @@ namespace WriterForge.Editor.Services
             return records;
         }
 
-        private static CodeBlockRecord MakeRecord(CodeBlockControl c, int beforeParagraph)
+        private static CodeBlockRecord MakeRecord(CodeBlockControl c, BlockUIContainer buc, int beforeParagraph)
         {
             static string Flat(Dictionary<int, int> d)
                 => string.Join(';', d.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}:{kv.Value}"));
@@ -66,6 +66,9 @@ namespace WriterForge.Editor.Services
                 KeepTogether = c.KeepTogether,
                 GuideColumn = c.GuideColumn,
                 GuideWarn = c.GuideWarn,
+                AltText = EditorTags.GetObjectAltText(buc),
+                Decorative = EditorTags.GetObjectDecorative(buc),
+                Id = EditorTags.EnsureObjectId(buc),
             };
         }
 
@@ -97,6 +100,9 @@ namespace WriterForge.Editor.Services
                 code.RestoreElisions(rec.ElisionsJson);
 
                 var container = new BlockUIContainer(code);
+                if (rec.AltText is not null) EditorTags.SetObjectAltText(container, rec.AltText);
+                EditorTags.SetObjectDecorative(container, rec.Decorative);
+                if (rec.Id is not null) EditorTags.SetObjectId(container, rec.Id);
                 if (rec.BeforeParagraph < paragraphs.Count)
                 {
                     var target = paragraphs[rec.BeforeParagraph];
