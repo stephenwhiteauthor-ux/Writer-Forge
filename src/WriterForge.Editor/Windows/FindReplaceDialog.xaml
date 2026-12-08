@@ -45,7 +45,8 @@
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                 <CheckBox x:Name="IgnorePunctBox" Content="Ignore punctuation" Margin="0,0,12,0"/>
-                <CheckBox x:Name="IgnoreSpaceBox" Content="Ignore whitespace"/>
+                <CheckBox x:Name="IgnoreSpaceBox" Content="Ignore whitespace" Margin="0,0,12,0"/>
+                <CheckBox x:Name="AltTextBox" Content="Alt text"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                 <TextBlock Text="Direction:" VerticalAlignment="Center" Margin="0,0,8,0"/>

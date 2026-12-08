@@ -18,8 +18,29 @@ namespace WriterForge.Editor.Windows
 
         private readonly RichTextBox _editor;
         private readonly List<TextRange> _matches = new();
-        private int _currentIndex = -1;
+        private readonly List<ObjectMatch> _objectMatches = new();
+        private readonly List<NavEntry> _nav = new();
+        private int _navIndex = -1;
         private string _signature = "";
+
+        /// <summary>An alt-text match on an annotatable object (image, table, code block…).</summary>
+        private sealed class ObjectMatch
+        {
+            public required DependencyObject Unit;
+            public required TextPointer Anchor;
+            public required string Alt;
+            public int Start;
+            public int Length;
+        }
+
+        /// <summary>One navigable result: either a text range or an object alt-text match.</summary>
+        private sealed class NavEntry
+        {
+            public required bool IsObject;
+            public TextRange? Range;
+            public ObjectMatch? Obj;
+            public required TextPointer SortPos;
+        }
 
         public FindReplaceDialog(RichTextBox editor)
         {
@@ -34,14 +55,16 @@ namespace WriterForge.Editor.Windows
 
         private string Signature =>
             $"{FindBox.Text}|{MatchCaseBox.IsChecked}|{WholeWordBox.IsChecked}|{RegexBox.IsChecked}" +
-            $"|{IgnorePunctBox.IsChecked}|{IgnoreSpaceBox.IsChecked}";
+            $"|{IgnorePunctBox.IsChecked}|{IgnoreSpaceBox.IsChecked}|{AltTextBox.IsChecked}";
 
         private void EnsureMatches()
         {
             if (Signature == _signature) return;
             _signature = Signature;
             _matches.Clear();
-            _currentIndex = -1;
+            _objectMatches.Clear();
+            _nav.Clear();
+            _navIndex = -1;
 
             var query = FindBox.Text;
             if (query.Length == 0) { UpdateStatus(); return; }
@@ -49,6 +72,9 @@ namespace WriterForge.Editor.Windows
             try
             {
                 _matches.AddRange(FindAll(query));
+                if (AltTextBox.IsChecked == true)
+                    FindObjectMatches(query);
+                BuildNav();
             }
             catch (ArgumentException)
             {
@@ -56,6 +82,137 @@ namespace WriterForge.Editor.Windows
                 return;
             }
             UpdateStatus();
+        }
+
+        /// <summary>Merge text and object matches into document order for Find Next.</summary>
+        private void BuildNav()
+        {
+            foreach (var r in _matches)
+                _nav.Add(new NavEntry { IsObject = false, Range = r, SortPos = r.Start });
+            foreach (var o in _objectMatches)
+                _nav.Add(new NavEntry { IsObject = true, Obj = o, SortPos = o.Anchor });
+            _nav.Sort((a, b) => a.SortPos.CompareTo(b.SortPos));
+        }
+
+        /// <summary>Search alt text on images, tables, code blocks and other tagged objects.</summary>
+        private void FindObjectMatches(string query)
+        {
+            var matchCase = MatchCaseBox.IsChecked == true;
+            var useRegex = RegexBox.IsChecked == true;
+            var wholeWord = WholeWordBox.IsChecked == true;
+            var comparison = matchCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+
+            foreach (var (unit, anchor) in EnumerateAnnotatable(_editor.Document))
+            {
+                var alt = EditorTags.GetObjectAltText(unit);
+                if (string.IsNullOrEmpty(alt)) continue;
+
+                if (useRegex)
+                {
+                    var pattern = wholeWord ? $@"\b(?:{query})\b" : query;
+                    var options = matchCase ? RegexOptions.None : RegexOptions.IgnoreCase;
+                    foreach (Match m in Regex.Matches(alt, pattern, options))
+                        _objectMatches.Add(new ObjectMatch
+                        { Unit = unit, Anchor = anchor, Alt = alt, Start = m.Index, Length = m.Length });
+                }
+                else
+                {
+                    var index = 0;
+                    while (index <= alt.Length - query.Length)
+                    {
+                        var found = alt.IndexOf(query, index, comparison);
+                        if (found < 0) break;
+                        if (!wholeWord || IsWholeWord(alt, found, query.Length))
+                            _objectMatches.Add(new ObjectMatch
+                            { Unit = unit, Anchor = anchor, Alt = alt, Start = found, Length = query.Length });
+                        index = found + Math.Max(1, query.Length);
+                    }
+                }
+            }
+        }
+
+        /// <summary>All objects carrying alt-text metadata, with a sort anchor in the document.</summary>
+        private static IEnumerable<(DependencyObject Unit, TextPointer Anchor)> EnumerateAnnotatable(FlowDocument doc)
+        {
+            var results = new List<(DependencyObject, TextPointer)>();
+            void CollectBlocks(IEnumerable<Block> blocks)
+            {
+                foreach (var b in blocks)
+                {
+                    switch (b)
+                    {
+                        case Paragraph p: CollectInlines(p.Inlines); break;
+                        case BlockUIContainer buc:
+                            if ((EditorTags.GetObjectAltText(buc) is not null
+                                 || EditorTags.GetObjectDecorative(buc))
+                                && AnchorOf(buc) is { } a1) results.Add((buc, a1));
+                            break;
+                        case Table t:
+                            if ((EditorTags.GetObjectAltText(t) is not null
+                                 || EditorTags.GetObjectDecorative(t))
+                                && FirstParagraph(t) is { } ft) results.Add((t, ft.ContentStart));
+                            foreach (TableRowGroup g in t.RowGroups)
+                            foreach (TableRow row in g.Rows)
+                            foreach (TableCell cell in row.Cells)
+                                CollectBlocks(cell.Blocks);
+                            break;
+                        case Section s: CollectBlocks(s.Blocks); break;
+                        case List l:
+                            foreach (ListItem item in l.ListItems) CollectBlocks(item.Blocks);
+                            break;
+                    }
+                }
+            }
+            void CollectInlines(IEnumerable<Inline> inlines)
+            {
+                foreach (var inline in inlines)
+                {
+                    switch (inline)
+                    {
+                        case InlineUIContainer c:
+                            if ((EditorTags.GetObjectAltText(c) is not null
+                                 || EditorTags.GetObjectDecorative(c))
+                                && AnchorOf(c) is { } a) results.Add((c, a));
+                            break;
+                        case Hyperlink h: CollectInlines(h.Inlines); break;
+                        case Span s: CollectInlines(s.Inlines); break;
+                    }
+                }
+            }
+            CollectBlocks(doc.Blocks);
+            return results;
+        }
+
+        private static TextPointer? AnchorOf(DependencyObject unit) => unit switch
+        {
+            InlineUIContainer c => c.ContentStart,
+            BlockUIContainer b => b.ContentStart,
+            _ => null,
+        };
+
+        /// <summary>First paragraph inside a table (for caret placement / sort anchor).</summary>
+        private static Paragraph? FirstParagraph(Block block)
+        {
+            switch (block)
+            {
+                case Paragraph p: return p;
+                case Table t:
+                    foreach (TableRowGroup g in t.RowGroups)
+                    foreach (TableRow row in g.Rows)
+                    foreach (TableCell cell in row.Cells)
+                        foreach (var b in cell.Blocks)
+                            if (FirstParagraph(b) is { } fp) return fp;
+                    return null;
+                case Section s:
+                    foreach (var b in s.Blocks) if (FirstParagraph(b) is { } fp) return fp;
+                    return null;
+                case List l:
+                    foreach (ListItem item in l.ListItems)
+                        foreach (var b in item.Blocks)
+                            if (FirstParagraph(b) is { } fp) return fp;
+                    return null;
+                default: return null;
+            }
         }
 
         private List<TextRange> FindAll(string query)
@@ -193,13 +350,32 @@ namespace WriterForge.Editor.Windows
             foreach (var range in _matches)
                 range.ApplyPropertyValue(TextElement.BackgroundProperty, MatchBrush);
 
-            if (_currentIndex >= 0 && _currentIndex < _matches.Count)
+            if (_navIndex < 0 || _navIndex >= _nav.Count) { UpdateStatus(); return; }
+            var entry = _nav[_navIndex];
+            if (entry.IsObject)
             {
-                var current = _matches[_currentIndex];
-                current.ApplyPropertyValue(TextElement.BackgroundProperty, CurrentBrush);
-                _editor.Selection.Select(current.Start, current.End);
+                HighlightObject(entry.Obj!);
+                UpdateStatus($"Alt text: \"{entry.Obj!.Alt.Substring(entry.Obj.Start, Math.Min(entry.Obj.Length, entry.Obj.Alt.Length - entry.Obj.Start))}\"");
+                return;
             }
+
+            var current = entry.Range!;
+            current.ApplyPropertyValue(TextElement.BackgroundProperty, CurrentBrush);
+            _editor.Selection.Select(current.Start, current.End);
             UpdateStatus();
+        }
+
+        /// <summary>Select an inline image unit, or place the caret at a block/table anchor.</summary>
+        private void HighlightObject(ObjectMatch m)
+        {
+            try
+            {
+                if (m.Unit is InlineUIContainer c)
+                    _editor.Selection.Select(c.ContentStart, c.ContentEnd);
+                else
+                    _editor.CaretPosition = m.Anchor;
+            }
+            catch { /* anchor may be stale after edits */ }
         }
 
         private void ClearHighlights()
@@ -207,14 +383,16 @@ namespace WriterForge.Editor.Windows
             foreach (var range in _matches)
                 range.ApplyPropertyValue(TextElement.BackgroundProperty, Brushes.Transparent);
             _matches.Clear();
-            _currentIndex = -1;
+            _objectMatches.Clear();
+            _nav.Clear();
+            _navIndex = -1;
         }
 
         private void UpdateStatus(string? message = null)
         {
-            StatusText.Text = message ?? (_matches.Count == 0
+            StatusText.Text = message ?? (_nav.Count == 0
                 ? "No matches"
-                : $"{_currentIndex + 1} of {_matches.Count}");
+                : $"{_navIndex + 1} of {_nav.Count}");
         }
 
         // ---------- Button handlers ----------
@@ -222,19 +400,19 @@ namespace WriterForge.Editor.Windows
         private void FindNext_Click(object sender, RoutedEventArgs e)
         {
             var research = EnsureMatchesFresh();
-            if (_matches.Count == 0) return;
+            if (_nav.Count == 0) return;
 
             var forward = DirDownBox.IsChecked == true;
-            if (research || _currentIndex < 0)
+            if (research || _navIndex < 0)
             {
                 // First search: start at the first match after (or before) the caret.
-                _currentIndex = forward
+                _navIndex = forward
                     ? IndexFromCaret(forward: true)
                     : IndexFromCaret(forward: false);
             }
             else
             {
-                _currentIndex = (_currentIndex + (forward ? 1 : -1) + _matches.Count) % _matches.Count;
+                _navIndex = (_navIndex + (forward ? 1 : -1) + _nav.Count) % _nav.Count;
             }
             HighlightCurrent();
         }
@@ -247,32 +425,45 @@ namespace WriterForge.Editor.Windows
             return true;
         }
 
-        /// <summary>Index of first match after the caret (forward) or before it.</summary>
+        /// <summary>Index of first nav entry after the caret (forward) or before it.</summary>
         private int IndexFromCaret(bool forward)
         {
             var caret = _editor.CaretPosition;
             if (forward)
             {
-                for (var i = 0; i < _matches.Count; i++)
-                    if (_matches[i].Start.CompareTo(caret) >= 0) return i;
+                for (var i = 0; i < _nav.Count; i++)
+                    if (_nav[i].SortPos.CompareTo(caret) >= 0) return i;
                 return 0;
             }
-            for (var i = _matches.Count - 1; i >= 0; i--)
-                if (_matches[i].Start.CompareTo(caret) <= 0) return i;
-            return _matches.Count - 1;
+            for (var i = _nav.Count - 1; i >= 0; i--)
+                if (_nav[i].SortPos.CompareTo(caret) <= 0) return i;
+            return _nav.Count - 1;
         }
 
         private void Replace_Click(object sender, RoutedEventArgs e)
         {
             EnsureMatches();
-            if (_currentIndex < 0 || _currentIndex >= _matches.Count) return;
+            if (_navIndex < 0 || _navIndex >= _nav.Count) return;
 
-            _matches[_currentIndex].Text = ReplaceBox.Text;
+            var entry = _nav[_navIndex];
+            if (entry.IsObject)
+            {
+                var m = entry.Obj!;
+                var alt = EditorTags.GetObjectAltText(m.Unit) ?? m.Alt;
+                var safeStart = Math.Min(m.Start, Math.Max(0, alt.Length - m.Length));
+                var newAlt = alt.Remove(safeStart, Math.Min(m.Length, alt.Length - safeStart))
+                    .Insert(safeStart, ReplaceBox.Text);
+                EditorTags.SetObjectAltText(m.Unit, newAlt.Length > 0 ? newAlt : null);
+            }
+            else
+            {
+                entry.Range!.Text = ReplaceBox.Text;
+            }
             _signature = ""; // force rebuild — document changed
             EnsureMatches();
-            if (_matches.Count > 0)
+            if (_nav.Count > 0)
             {
-                _currentIndex = Math.Min(_currentIndex, _matches.Count - 1);
+                _navIndex = Math.Min(_navIndex, _nav.Count - 1);
                 HighlightCurrent();
             }
         }
@@ -280,17 +471,32 @@ namespace WriterForge.Editor.Windows
         private void ReplaceAll_Click(object sender, RoutedEventArgs e)
         {
             EnsureMatches();
-            var count = _matches.Count;
-            if (count == 0) return;
+            if (_nav.Count == 0) return;
 
+            var textCount = _matches.Count;
+            var objCount = _objectMatches.Count;
             foreach (var range in _matches)
                 range.Text = ReplaceBox.Text;
 
+            // Group object matches by unit and apply all replacements back-to-front
+            // so earlier offsets stay valid within each alt string.
+            foreach (var g in _objectMatches.GroupBy(m => m.Unit))
+            {
+                var alt = EditorTags.GetObjectAltText(g.Key) ?? g.First().Alt;
+                foreach (var m in g.OrderByDescending(m => m.Start))
+                {
+                    var start = Math.Min(m.Start, Math.Max(0, alt.Length - m.Length));
+                    alt = alt.Remove(start, Math.Min(m.Length, alt.Length - start))
+                        .Insert(start, ReplaceBox.Text);
+                }
+                EditorTags.SetObjectAltText(g.Key, alt.Length > 0 ? alt : null);
+            }
+
             _signature = "";
             EnsureMatches();
-            _currentIndex = -1;
+            _navIndex = -1;
             HighlightCurrent();
-            UpdateStatus($"Replaced {count} occurrence{(count == 1 ? "" : "s")}");
+            UpdateStatus($"Replaced {textCount + objCount} occurrence{(textCount + objCount == 1 ? "" : "s")}");
         }
 
         private void Close_Click(object sender, RoutedEventArgs e) => Close();
