@@ -5639,8 +5639,9 @@ namespace WriterForge.Editor.Controls
         public void ShowStatistics()
         {
             var stats = DocumentStatsService.Analyze(Document.Document);
+            var structure = DocumentStructureService.Analyze(Document.Document);
             var owner = Window.GetWindow(this);
-            new DocumentStatsWindow(stats) { Owner = owner }.ShowDialog();
+            new DocumentStatsWindow(stats, structure) { Owner = owner }.ShowDialog();
         }
 
         /// <summary>Run a typography cleanup tool; returns the number of changes made.</summary>

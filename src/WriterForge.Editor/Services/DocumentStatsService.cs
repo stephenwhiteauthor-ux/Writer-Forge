@@ -41,6 +41,9 @@ namespace WriterForge.Editor.Services
                 SpeakingMinutes: words / SpeakingWpm);
         }
 
+        /// <summary>Count words in arbitrary text using the same pattern as <see cref="Analyze"/>.</summary>
+        public static int CountWords(string text) => WordPattern.Matches(text).Count;
+
         public static string FormatTime(double minutes)
         {
             if (minutes < 1) return $"{minutes * 60:F0} sec";
