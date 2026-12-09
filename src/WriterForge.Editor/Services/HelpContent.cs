@@ -14,7 +14,8 @@ namespace WriterForge.Editor.Services
             new("Accessibility check", "Review",
             [
                 "Open the Review tab and click Accessibility.",
-                "WriterForge scans the document for missing alt text, heading-order gaps, and low-contrast issues.",
+                "WriterForge scans the document for missing alt text on images, tables, code blocks and directory trees, plus heading-order gaps and low-contrast issues.",
+                "Right-click any object → Alt Text to describe it, or mark it decorative if it's purely visual.",
                 "Fix each finding listed, then re-run the check.",
             ]),
             new("AutoCorrect", "Review",
@@ -27,7 +28,7 @@ namespace WriterForge.Editor.Services
             [
                 "Place the caret where the table goes, then Insert → Table and pick a grid size.",
                 "Use the Table Layout tools to add/remove rows and columns, merge cells, and sort.",
-                "Right-click the table for borders, shading, and header-row options.",
+                "Right-click inside a table for row/column tools, Cell Shading for background colour, Alt Text for an accessible summary, and Caption for a numbered label.",
             ]),
             new("Checking code", "Coding",
             [
@@ -51,10 +52,11 @@ namespace WriterForge.Editor.Services
                 "Coding → Link Active Tree to Folder attaches an existing tree; Refresh re-scans now.",
                 "Copy As → Plain Unicode Tree produces ASCII-art output for docs and READMEs.",
             ]),
-            new("Comments and track changes", "Review",
+            new("Comments and review", "Review",
             [
-                "Select text and click New Comment, or use Review → Track Changes before editing.",
-                "The review pane lists comments; navigate with Previous/Next.",
+                "Select text and click New Comment — or right-click an image, table, code block or directory tree and choose Comment to anchor the note to that object.",
+                "The review pane lists comments; filter by Object or Text, navigate with Previous/Next, and Resolve/Reopen each one.",
+                "Review → Export Log saves a .txt report of all comments with authors, timestamps and anchors.",
                 "Accept or reject each tracked change from the pane.",
             ]),
             new("Content controls and forms", "Developer",
@@ -66,7 +68,13 @@ namespace WriterForge.Editor.Services
             new("Document statistics", "Review",
             [
                 "Review → Word Count shows words, characters, paragraphs, and pages.",
+                "The Chapters & Scenes section breaks the count down by Heading 1 (chapter) and Heading 2 (scene).",
                 "The status bar updates live as you type.",
+            ]),
+            new("Document properties and recent files", "File",
+            [
+                "File → Document Properties edits the document Title and Author (saved inside .wforge files).",
+                "The File backstage lists Recent Files — your last ten opened or saved documents; missing files are greyed out.",
             ]),
             new("Equations from MathForge", "Insert",
             [
@@ -78,13 +86,14 @@ namespace WriterForge.Editor.Services
             new("Find and replace", "Home",
             [
                 "Press Ctrl+F or Home → Find to search the document.",
-                "Ctrl+H opens replace; options cover case, whole word, and wildcards.",
+                "Ctrl+H opens replace; options cover case, whole word, wildcards, and searching alt text.",
                 "Matches are highlighted as you step through them.",
             ]),
             new("Fonts and styles", "Home",
             [
                 "Select text, then pick a font, size, and color from the Home ribbon.",
-                "The Styles gallery applies paragraph styles (Heading 1–3, Title, Quote…).",
+                "The Styles gallery applies paragraph styles (Heading 1–9, Title, Quote…).",
+                "Headings 1–9 all appear in the Outline view and round-trip through DOCX.",
                 "Right-click a style to modify it, or assign it a keyboard shortcut under Format → Shortcut Key.",
             ]),
             new("Headers, footers, and page numbers", "Insert",
@@ -94,11 +103,31 @@ namespace WriterForge.Editor.Services
                 "Insert → Page Number places numbers top/bottom with format options.",
                 "Different first page and odd/even options live under Header & Footer Tools.",
             ]),
-            new("Images and objects", "Insert",
+            new("Images, captions, and alt text", "Insert",
             [
-                "Insert → Picture places an image at the caret.",
-                "Picture Tools → Arrange controls position, wrap, and alignment.",
+                "Insert → Picture places an image at the caret; Picture Tools → Arrange controls position, wrap, and alignment.",
+                "Right-click an image (or table, code block, directory tree) → Alt Text describes it for screen readers; mark decorative objects to skip them.",
+                "Right-click → Caption adds a numbered label (Figure, Table, Equation or custom) — numbers renumber automatically when objects move.",
+                "Cross Reference inserts live links to captions; Table of Figures rebuilds itself after edits.",
                 "Effects adds shadows, glows, and soft edges to pictures and WordArt.",
+            ]),
+            new("Captions and cross-references", "References",
+            [
+                "References → Caption numbers figures, tables and equations; numbering updates itself as you edit.",
+                "Cross Reference links to a heading, bookmark, caption or footnote — the number stays live if things renumber.",
+                "Table of Figures lists captions with page numbers and refreshes automatically.",
+                "Citations are live fields: change the citation style or edit a source and every citation plus the bibliography re-renders.",
+            ]),
+            new("Outline view", "View",
+            [
+                "View → Outline shows the document's heading structure (levels 1–9) with collapsible sections.",
+                "Promote/Demote and Move Up/Down reorganise sections; double-click an entry to jump to it.",
+                "Alt+Shift+arrow keys do the same from the keyboard.",
+            ]),
+            new("Writing analysis", "Review",
+            [
+                "Review → Analysis opens the writing-analysis report: repeated words, sentence starters, adverbs, passive voice and overused words.",
+                "Edit names… stores your character list; mention counts appear in the analysis and double-click jumps to the first mention.",
             ]),
             new("Keyboard shortcuts", "Help",
             [
@@ -133,7 +162,7 @@ namespace WriterForge.Editor.Services
             ]),
             new("Page setup and printing", "Layout",
             [
-                "File → Page Setup covers paper size, margins, and orientation.",
+                "File → Page Setup covers paper size — presets plus a Custom width×height option — margins, and orientation.",
                 "File → Print opens a range picker: all pages, current page, selection, or a page range — then the system print dialog.",
                 "File → Print Preview shows the same paginated output without printing.",
                 "Export as PDF writes a PDF copy; Export as Tagged PDF adds accessibility structure.",
