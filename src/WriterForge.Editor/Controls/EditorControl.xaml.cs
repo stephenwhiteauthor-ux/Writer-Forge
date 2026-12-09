@@ -3263,9 +3263,9 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Outline view ----------
 
-        /// <summary>Outline level: 1–3 for headings, 4 for body/other paragraphs.</summary>
+        /// <summary>Outline level: 1–9 for headings, 10 for body/other paragraphs.</summary>
         private static int OutlineLevel(Paragraph para) =>
-            StyleKeys.HeadingLevel(EditorTags.GetStyleKey(para)) is > 0 and var h ? h : 4;
+            StyleKeys.HeadingLevel(EditorTags.GetStyleKey(para)) is > 0 and var h ? h : 10;
 
         private Paragraph? SelectedOutlineParagraph() =>
             OutlineList.SelectedItem is ListBoxItem { Tag: Paragraph p } ? p : null;
@@ -3282,7 +3282,7 @@ namespace WriterForge.Editor.Controls
             for (var i = 0; i + 1 < paras.Count; i++)
             {
                 var level = OutlineLevel(paras[i]);
-                if (level <= 3 && OutlineLevel(paras[i + 1]) > level)
+                if (level <= 9 && OutlineLevel(paras[i + 1]) > level)
                     hasKids.Add(paras[i]);
             }
 
@@ -3293,7 +3293,7 @@ namespace WriterForge.Editor.Controls
                 {
                     var level = OutlineLevel(para);
                     bool hidden;
-                    if (level <= 3)
+                    if (level <= 9)
                     {
                         while (stack.Count > 0 && stack[^1].Level >= level)
                             stack.RemoveAt(stack.Count - 1);
@@ -3311,7 +3311,7 @@ namespace WriterForge.Editor.Controls
                     if (text.Length > 90) text = text[..90] + "…";
 
                     var row = new StackPanel { Orientation = Orientation.Horizontal };
-                    var kids = level <= 3 && hasKids.Contains(para);
+                    var kids = level <= 9 && hasKids.Contains(para);
                     var collapsed = _outlineCollapsed.Contains(para);
                     var toggle = new Button
                     {
@@ -3329,7 +3329,7 @@ namespace WriterForge.Editor.Controls
                     row.Children.Add(toggle);
                     row.Children.Add(new TextBlock
                     {
-                        Text = level <= 3 ? $"L{level}" : "Body",
+                        Text = level <= 9 ? $"L{level}" : "Body",
                         Width = 36,
                         FontSize = 10,
                         Foreground = Brushes.Gray,
@@ -3338,9 +3338,9 @@ namespace WriterForge.Editor.Controls
                     row.Children.Add(new TextBlock
                     {
                         Text = text,
-                        FontWeight = level <= 3 ? FontWeights.SemiBold : FontWeights.Normal,
-                        FontStyle = level <= 3 ? FontStyles.Normal : FontStyles.Italic,
-                        Foreground = level <= 3 ? Brushes.Black : Brushes.Gray,
+                        FontWeight = level <= 9 ? FontWeights.SemiBold : FontWeights.Normal,
+                        FontStyle = level <= 9 ? FontStyles.Normal : FontStyles.Italic,
+                        Foreground = level <= 9 ? Brushes.Black : Brushes.Gray,
                         VerticalAlignment = VerticalAlignment.Center,
                         TextTrimming = TextTrimming.CharacterEllipsis,
                     });
@@ -3349,7 +3349,7 @@ namespace WriterForge.Editor.Controls
                     {
                         Content = row,
                         Tag = para,
-                        Padding = new Thickness(level <= 3 ? (level - 1) * 24 + 22 : 94, 3, 8, 3),
+                        Padding = new Thickness(level <= 9 ? (level - 1) * 24 + 22 : 94, 3, 8, 3),
                     });
                 }
             }
@@ -3398,10 +3398,10 @@ namespace WriterForge.Editor.Controls
         {
             if (SelectedOutlineParagraph() is not { } para) return;
             var level = OutlineLevel(para);
-            var target = Math.Clamp(level + delta, 1, 4);
+            var target = Math.Clamp(level + delta, 1, 10);
             if (target == level) return;
 
-            var key = target >= 4 ? "StyleNormal" : StyleKeys.KeyForLevel(target);
+            var key = target >= 10 ? "StyleNormal" : StyleKeys.KeyForLevel(target);
             if (key is null) return;
             if (FindResource(key) is Style style) para.Style = style;
             EditorTags.SetStyleKey(para, key);

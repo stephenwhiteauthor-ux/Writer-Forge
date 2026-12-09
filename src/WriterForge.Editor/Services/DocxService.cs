@@ -1066,11 +1066,12 @@ namespace WriterForge.Editor.Services
         {
             if (key is not null)
             {
+                if (key.StartsWith("StyleHeading", StringComparison.Ordinal) &&
+                    int.TryParse(key["StyleHeading".Length..], out var hl) &&
+                    hl is >= 1 and <= 9)
+                    return $"Heading{hl}";
                 return key switch
                 {
-                    "StyleHeading1" => "Heading1",
-                    "StyleHeading2" => "Heading2",
-                    "StyleHeading3" => "Heading3",
                     "StyleQuote" => "Quote",
                     "StyleCaption" => "Caption",
                     _ => null,
@@ -1790,7 +1791,7 @@ namespace WriterForge.Editor.Services
                 "Caption" => "StyleCaption",
                 _ when styleId?.StartsWith("Heading", StringComparison.OrdinalIgnoreCase) == true &&
                      int.TryParse(styleId["Heading".Length..], out var level) =>
-                    level <= 1 ? "StyleHeading1" : level == 2 ? "StyleHeading2" : "StyleHeading3",
+                    level is >= 1 and <= 9 ? $"StyleHeading{level}" : null,
                 _ => null,
             };
             EditorTags.SetStyleKey(paragraph, styleKey);
