@@ -111,6 +111,7 @@ public partial class MainWindow : RibbonWindow
     private void OpenBackstage()
     {
         RefreshBackstageInfo();
+        PopulateRecentFiles();
         BackstagePanel.Visibility = Visibility.Visible;
     }
 
@@ -130,6 +131,88 @@ public partial class MainWindow : RibbonWindow
         BsFileName.Text = _filePath is null ? "Untitled" : Path.GetFileName(_filePath);
         BsFilePath.Text = _filePath ?? "Not saved yet";
         BsStats.Text = $"Words: {Editor.WordCount}    {(Editor.IsDirty ? "Unsaved changes" : "All changes saved")}";
+    }
+
+    // ---------- Backstage: recent files ----------
+
+    private const int MaxRecentFiles = 10;
+
+    /// <summary>Rebuild the Recent Files list in the backstage nav.</summary>
+    private void PopulateRecentFiles()
+    {
+        RecentFilesPanel.Children.Clear();
+        if (_settings.RecentFiles.Count == 0)
+        {
+            RecentFilesPanel.Children.Add(new TextBlock
+            {
+                Text = "(no recent files)",
+                Foreground = System.Windows.Media.Brushes.Gray,
+                FontSize = 12,
+                Margin = new Thickness(0, 2, 0, 4),
+            });
+            return;
+        }
+        foreach (var path in _settings.RecentFiles)
+        {
+            var exists = File.Exists(path);
+            var button = new Button
+            {
+                Content = Path.GetFileName(path),
+                ToolTip = exists ? path : $"{path}\n(file no longer exists)",
+                Tag = path,
+                Padding = new Thickness(10, 5, 10, 5),
+                Margin = new Thickness(0, 1, 0, 0),
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                IsEnabled = exists,
+            };
+            button.Click += RecentFile_Click;
+            RecentFilesPanel.Children.Add(button);
+        }
+    }
+
+    private void RecentFile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: string path } || !File.Exists(path)) return;
+        if (!ConfirmDiscard()) return;
+        try
+        {
+            Editor.LoadDocument(path);
+            _filePath = path;
+            RecordRecentFile(path);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"Could not open the file:\n{ex.Message}", "WriterForge",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        CloseBackstage();
+        UpdateTitle();
+    }
+
+    /// <summary>Add a .wforge/.docx path to the MRU (newest first, capped).</summary>
+    private void RecordRecentFile(string path)
+    {
+        var ext = Path.GetExtension(path);
+        if (!ext.Equals(".wforge", StringComparison.OrdinalIgnoreCase) &&
+            !ext.Equals(".docx", StringComparison.OrdinalIgnoreCase))
+            return;
+        _settings.RecentFiles.RemoveAll(p => string.Equals(p, path, StringComparison.OrdinalIgnoreCase));
+        _settings.RecentFiles.Insert(0, path);
+        if (_settings.RecentFiles.Count > MaxRecentFiles)
+            _settings.RecentFiles.RemoveRange(MaxRecentFiles, _settings.RecentFiles.Count - MaxRecentFiles);
+        _settings.Save();
+    }
+
+    /// <summary>Backstage: edit Title/Author document metadata.</summary>
+    private void DocumentProperties_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new DocumentPropertiesWindow(Editor.Metadata) { Owner = this };
+        if (dialog.ShowDialog() == true)
+            Editor.SetDocumentProperties(dialog.NewTitle, dialog.NewAuthor);
+        RefreshBackstageInfo();
     }
 
     // ---------- Ribbon: state sync ----------
@@ -846,6 +929,7 @@ public partial class MainWindow : RibbonWindow
             File.WriteAllBytes(copyPath, bytes);
             Editor.LoadDocument(copyPath);
             _filePath = copyPath;
+            RecordRecentFile(copyPath);
             CloseBackstage();
             UpdateTitle();
         }
@@ -871,6 +955,7 @@ public partial class MainWindow : RibbonWindow
         {
             Editor.LoadDocument(dialog.FileName);
             _filePath = dialog.FileName;
+            RecordRecentFile(dialog.FileName);
         }
         catch (Exception ex)
         {
@@ -897,6 +982,7 @@ public partial class MainWindow : RibbonWindow
             if (_settings.BackupCopies) BackupExisting(_filePath);
             Editor.SaveDocument(_filePath);
             WritingStatsService.RecordSave(_filePath, Editor.WordCount);
+            RecordRecentFile(_filePath);
         }
         catch (Exception ex)
         {
@@ -1064,6 +1150,7 @@ public partial class MainWindow : RibbonWindow
             Editor.SaveDocument(dialog.FileName);
             _filePath = dialog.FileName;
             WritingStatsService.RecordSave(_filePath, Editor.WordCount);
+            RecordRecentFile(dialog.FileName);
         }
         catch (Exception ex)
         {

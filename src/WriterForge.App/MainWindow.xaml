@@ -1949,6 +1949,9 @@
                                 Background="Transparent" BorderThickness="0" Click="NewFromTemplate_Click"/>
                         <Button Content="Open" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.OpenDocumentCommand}"/>
+                        <Expander Header="Recent Files" IsExpanded="True" Margin="0,4,0,1">
+                            <StackPanel x:Name="RecentFilesPanel" Margin="14,4,0,0"/>
+                        </Expander>
                         <Button Content="Save" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Command="{x:Static local:MainWindow.SaveDocumentCommand}"/>
                         <Button Content="Save As" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
@@ -1970,6 +1973,8 @@
                                 Background="Transparent" BorderThickness="0" Command="PrintPreview"/>
                         <Button Content="Page Setup" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Click="PageSetup_Click"/>
+                        <Button Content="Document Properties…" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
+                                Background="Transparent" BorderThickness="0" Click="DocumentProperties_Click"/>
                         <Separator Margin="0,10"/>
                         <Button Content="Options" Padding="12,9" Margin="0,1" HorizontalContentAlignment="Left"
                                 Background="Transparent" BorderThickness="0" Click="Options_Click"/>

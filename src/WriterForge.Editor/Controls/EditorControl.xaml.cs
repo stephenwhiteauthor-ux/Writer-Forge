@@ -5635,6 +5635,17 @@ namespace WriterForge.Editor.Controls
 
         // ---------- Services: stats, typography, find/replace ----------
 
+        /// <summary>Apply Title/Author from the Document Properties dialog; marks the document dirty when changed.</summary>
+        public void SetDocumentProperties(string? title, string? author)
+        {
+            var t = string.IsNullOrWhiteSpace(title) ? null : title.Trim();
+            var a = string.IsNullOrWhiteSpace(author) ? null : author.Trim();
+            if (Metadata.Title == t && Metadata.Author == a) return;
+            Metadata.Title = t;
+            Metadata.Author = a;
+            SetDirty(true);
+        }
+
         /// <summary>Show the document statistics dialog.</summary>
         public void ShowStatistics()
         {

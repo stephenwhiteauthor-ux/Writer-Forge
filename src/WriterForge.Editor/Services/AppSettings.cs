@@ -48,6 +48,9 @@ namespace WriterForge.Editor.Services
         /// <summary>Most recently applied font families, newest first (Font box).</summary>
         public List<string> RecentFonts { get; set; } = new();
 
+        /// <summary>Most recently opened/saved .wforge/.docx files, newest first.</summary>
+        public List<string> RecentFiles { get; set; } = new();
+
         // ==================== Options window ====================
 
         // ---- General ----
