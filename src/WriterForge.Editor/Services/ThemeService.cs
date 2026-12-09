@@ -242,7 +242,7 @@ namespace WriterForge.Editor.Services
                     d.Foreground ??= accent;
 
                 var style = new Style(typeof(Paragraph));
-                if (d.FontFamily is not null) style.Setters.Add(new Setter(TextElement.FontFamilyProperty, new FontFamily(d.FontFamily)));
+                if (d.FontFamily is not null) style.Setters.Add(new Setter(TextElement.FontFamilyProperty, FontManager.FontFamilyFor(d.FontFamily)));
                 if (d.FontSize is { } size) style.Setters.Add(new Setter(TextElement.FontSizeProperty, size));
                 if (d.FontWeight is { } w) style.Setters.Add(new Setter(TextElement.FontWeightProperty, w));
                 if (d.FontStyle is { } fs) style.Setters.Add(new Setter(TextElement.FontStyleProperty, fs));
@@ -275,7 +275,7 @@ namespace WriterForge.Editor.Services
             var style = new Style(typeof(Paragraph));
 
             if (r.FontFamily is not null)
-                style.Setters.Add(new Setter(TextElement.FontFamilyProperty, new FontFamily(r.FontFamily)));
+                style.Setters.Add(new Setter(TextElement.FontFamilyProperty, FontManager.FontFamilyFor(r.FontFamily)));
             if (r.FontSize is { } size)
                 style.Setters.Add(new Setter(TextElement.FontSizeProperty, size));
             style.Setters.Add(new Setter(TextElement.FontWeightProperty,

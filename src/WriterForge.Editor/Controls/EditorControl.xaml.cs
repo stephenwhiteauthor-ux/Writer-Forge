@@ -365,6 +365,7 @@ namespace WriterForge.Editor.Controls
             {
                 _suspendDirty = false;
             }
+            FontManager.RebindDocumentFonts(Document.Document);
             RefreshThemeStyles(markDirty: false);
             ThemeService.ApplySpacing(Document.Document, Metadata);
             RefreshCommentHighlights();
@@ -4031,7 +4032,7 @@ namespace WriterForge.Editor.Controls
         private static void ApplyStyleCharProps(Paragraph p, TemplateStyleRecord rec)
         {
             if (rec.FontFamily is { Length: > 0 } ff)
-                p.SetValue(TextElement.FontFamilyProperty, new FontFamily(ff));
+                p.SetValue(TextElement.FontFamilyProperty, FontManager.FontFamilyFor(ff));
             if (rec.FontSize is { } fs)
                 p.SetValue(TextElement.FontSizeProperty, fs);
             if (rec.Bold is { } b)
@@ -4094,7 +4095,7 @@ namespace WriterForge.Editor.Controls
             if (rec is null) return;
 
             if (rec.FontFamily is { Length: > 0 } ff)
-                ApplyProperty(TextElement.FontFamilyProperty, new FontFamily(ff));
+                ApplyProperty(TextElement.FontFamilyProperty, FontManager.FontFamilyFor(ff));
             if (rec.FontSize is { } fs)
                 ApplyProperty(TextElement.FontSizeProperty, fs);
             if (rec.Bold is { } b)
@@ -4221,7 +4222,7 @@ namespace WriterForge.Editor.Controls
 
         private void ApplyFontName(string name)
         {
-            var family = new FontFamily(name);
+            var family = FontManager.FontFamilyFor(name);
             ApplyProperty(TextElement.FontFamilyProperty, family);
             if (ActiveSelection.IsEmpty) ActiveEditor.FontFamily = family;
         }
@@ -5753,7 +5754,7 @@ namespace WriterForge.Editor.Controls
                 if (key is not null && _builtInStyles.TryGetValue(key, out var style))
                     para.Style = style;
             }
-            Document.FontFamily = new FontFamily(ThemeService.BodyFontFor(Metadata));
+            Document.FontFamily = FontManager.FontFamilyFor(ThemeService.BodyFontFor(Metadata));
             SyncPageChrome();
             if (markDirty) SetDirty(true);
             _pageTimer.Stop();
@@ -10987,7 +10988,7 @@ namespace WriterForge.Editor.Controls
                     FontSize = s.FontSize ?? 13,
                     FontWeight = s.Bold ? FontWeights.Bold : FontWeights.Normal,
                     FontStyle = s.Italic ? FontStyles.Italic : FontStyles.Normal,
-                    FontFamily = s.FontFamily is { Length: > 0 } ff ? new FontFamily(ff) : null,
+                    FontFamily = s.FontFamily is { Length: > 0 } ff ? FontManager.FontFamilyFor(ff) : null,
                     Foreground = ThemeService.ParseColor(s.Color) ?? Brushes.Black,
                     TextTrimming = TextTrimming.CharacterEllipsis,
                 };

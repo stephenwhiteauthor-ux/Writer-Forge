@@ -2277,7 +2277,7 @@ namespace WriterForge.Editor.Services
             }
             if (!string.IsNullOrEmpty(font))
             {
-                try { run.FontFamily = new FontFamily(font); } catch { /* unknown font name */ }
+                try { run.FontFamily = FontManager.FontFamilyFor(font); } catch { /* unknown font name */ }
             }
 
             var color = First<WpColor>()?.Val?.Value;

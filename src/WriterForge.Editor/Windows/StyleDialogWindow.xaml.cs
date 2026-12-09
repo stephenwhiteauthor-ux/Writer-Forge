@@ -198,7 +198,7 @@ namespace WriterForge.Editor.Windows
             SyncDraft();
             var eff = _editor.PreviewStyleRecord(_previewKey, _draft);
             PreviewText.FontFamily = eff?.FontFamily is { Length: > 0 } ff
-                ? new FontFamily(ff) : new FontFamily("Georgia");
+                ? FontManager.FontFamilyFor(ff) : new FontFamily("Georgia");
             PreviewText.FontSize = eff?.FontSize ?? 13;
             PreviewText.FontWeight = eff?.Bold == true ? FontWeights.Bold : FontWeights.Normal;
             PreviewText.FontStyle = eff?.Italic == true ? FontStyles.Italic : FontStyles.Normal;

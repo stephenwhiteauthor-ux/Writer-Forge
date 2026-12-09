@@ -54,11 +54,7 @@ namespace WriterForge.Editor.Windows
 
         private void PopulateFamilyBox()
         {
-            var names = Fonts.SystemFontFamilies
-                .Select(f => f.Source)
-                .Where(FontManager.IsFontEnabled)
-                .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase)
-                .ToList();
+            var names = FontManager.AllFontNames();
             // Recently used fonts first, deduplicated.
             if (_settings?.RecentFonts is { Count: > 0 } recents)
             {
@@ -126,7 +122,7 @@ namespace WriterForge.Editor.Windows
             var family = FamilyBox.Text.Trim();
             if (family.Length > 0)
             {
-                try { PreviewText.FontFamily = new FontFamily(family); }
+                try { PreviewText.FontFamily = FontManager.FontFamilyFor(family); }
                 catch { /* unknown family name — keep current */ }
             }
             if (double.TryParse(SizeBox.Text.Trim(), NumberStyles.Float,

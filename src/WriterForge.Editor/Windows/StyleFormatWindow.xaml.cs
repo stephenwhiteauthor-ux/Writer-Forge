@@ -94,14 +94,11 @@ namespace WriterForge.Editor.Windows
             text.Trim().Length == 0 || text.Trim().Equals("Auto", StringComparison.OrdinalIgnoreCase);
 
         private static double FontLineSpacing(string? family) =>
-            family is { Length: > 0 } f ? new FontFamily(f).LineSpacing : 1.2;
+            family is { Length: > 0 } f ? FontManager.FontFamilyFor(f).LineSpacing : 1.2;
 
         private void PopulateFonts()
         {
-            foreach (var f in Fonts.SystemFontFamilies
-                         .Select(f => f.Source)
-                         .Where(FontManager.IsFontEnabled)
-                         .OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase))
+            foreach (var f in FontManager.AllFontNames())
                 FmtFamilyBox.Items.Add(f);
         }
 

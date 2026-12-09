@@ -49,7 +49,7 @@ public static class StyleTileFactory
             FontSize = s.FontSize is { } sz ? Math.Min(sz, 20) : 12,
             FontWeight = s.Bold ? FontWeights.Bold : FontWeights.Normal,
             FontStyle = s.Italic ? FontStyles.Italic : FontStyles.Normal,
-            FontFamily = s.FontFamily is { Length: > 0 } ff ? new FontFamily(ff) : null,
+            FontFamily = s.FontFamily is { Length: > 0 } ff ? FontManager.FontFamilyFor(ff) : null,
             Foreground = ThemeService.ParseColor(s.Color) ?? Brushes.Black,
             TextTrimming = TextTrimming.CharacterEllipsis,
             TextAlignment = TextAlignment.Center,

@@ -652,12 +652,7 @@ public partial class MainWindow : RibbonWindow
     /// <summary>Rescan installed fonts (Options → Fonts → AutoUpdateFonts).</summary>
     private void RefreshFontList()
     {
-        _allFonts = Fonts.SystemFontFamilies
-            .Select(f => f.Source)
-            .Where(FontManager.IsFontEnabled)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(f => f, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        _allFonts = FontManager.AllFontNames();
     }
 
     private void RebuildFontItems(string filter)
@@ -2084,6 +2079,8 @@ public partial class MainWindow : RibbonWindow
         Editor.SetMeasurementUnit(_settings.MeasurementUnit);
         Editor.SetLivePreview(_settings.EnableLivePreview);
         ToolTipService.SetIsEnabled(this, _settings.ShowScreenTips);
+        // Options → Fonts may have changed the library path or contents.
+        FontManager.Invalidate();
         // Options → Fonts → AutoUpdateFonts: pick up newly installed fonts
         // and disabled-font changes without restarting.
         if (_settings.AutoUpdateFonts)

@@ -606,7 +606,7 @@ namespace WriterForge.Editor.Controls
                 VerticalAlignment = VerticalAlignment.Center,
             };
             if (!string.IsNullOrWhiteSpace(WatermarkFont))
-                text.FontFamily = new FontFamily(WatermarkFont);
+                text.FontFamily = FontManager.FontFamilyFor(WatermarkFont);
             if (WatermarkDiagonal)
                 text.LayoutTransform = new RotateTransform(-45);
             return text;
