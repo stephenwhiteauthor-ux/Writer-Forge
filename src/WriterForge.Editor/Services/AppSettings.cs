@@ -42,6 +42,8 @@ namespace WriterForge.Editor.Services
         public List<string> Authors { get; set; } = new();
         /// <summary>Author stamped on new comments/tracked changes.</summary>
         public string DefaultAuthor { get; set; } = "";
+        /// <summary>Character names counted by Review → Writing Analysis.</summary>
+        public List<string> CharacterNames { get; set; } = new();
         /// <summary>Developer > Legacy Tools: shaded form fields.</summary>
         public bool FormFieldShading { get; set; }
 

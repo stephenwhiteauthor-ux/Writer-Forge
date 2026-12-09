@@ -1666,7 +1666,7 @@ public partial class MainWindow : RibbonWindow
 
     private void Analysis_Click(object sender, RoutedEventArgs e)
     {
-        new WritingAnalysisWindow(Editor) { Owner = this }.ShowDialog();
+        new WritingAnalysisWindow(Editor, _settings) { Owner = this }.ShowDialog();
     }
 
     private void Progress_Click(object sender, RoutedEventArgs e)

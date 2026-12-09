@@ -6,11 +6,16 @@ namespace WriterForge.Editor.Services
     /// <summary>A single finding: a category, text span, and human-readable detail.</summary>
     public sealed record AnalysisFinding(string Category, int Offset, int Length, string Detail);
 
+    /// <summary>Mention count for one configured character name.</summary>
+    public sealed record NameFrequency(string Name, int Count, int FirstOffset);
+
     /// <summary>Results of a writing-analysis pass over the document.</summary>
     public sealed class AnalysisReport
     {
         public required List<AnalysisFinding> Findings { get; init; }
         public required Dictionary<string, int> Counts { get; init; }
+        /// <summary>Character-name mention counts, sorted by frequency (empty when no names configured).</summary>
+        public required List<NameFrequency> NameFrequencies { get; init; }
         public int Total => Findings.Count;
     }
 
@@ -57,7 +62,7 @@ namespace WriterForge.Editor.Services
 
         private const int MaxFindings = 500;
 
-        public static AnalysisReport Analyze(FlowDocument document)
+        public static AnalysisReport Analyze(FlowDocument document, IReadOnlyList<string>? characterNames = null)
         {
             var map = DocumentTextMap.Build(document);
             var findings = new List<AnalysisFinding>();
@@ -76,7 +81,38 @@ namespace WriterForge.Editor.Services
             if (findings.Count > MaxFindings)
                 findings = findings.Take(MaxFindings).ToList();
 
-            return new AnalysisReport { Findings = findings, Counts = counts };
+            return new AnalysisReport
+            {
+                Findings = findings,
+                Counts = counts,
+                NameFrequencies = CountCharacterNames(map.Text, characterNames),
+            };
+        }
+
+        // Configured character names: whole-word, case-insensitive counts.
+        // Possessives ("John's") count as the name — an apostrophe is not a
+        // word character, so \b still matches at the name boundary.
+        private static List<NameFrequency> CountCharacterNames(string text, IReadOnlyList<string>? names)
+        {
+            var result = new List<NameFrequency>();
+            if (names is null) return result;
+
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var raw in names)
+            {
+                var name = raw.Trim();
+                if (name.Length == 0 || !seen.Add(name)) continue;
+                var matches = Regex.Matches(text,
+                    @"\b" + Regex.Escape(name) + @"\b",
+                    RegexOptions.IgnoreCase);
+                if (matches.Count == 0) continue;
+                result.Add(new NameFrequency(name, matches.Count, matches[0].Index));
+            }
+
+            return result
+                .OrderByDescending(n => n.Count)
+                .ThenBy(n => n.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
         }
 
         private static void Add(List<AnalysisFinding> findings, string category, int offset, int length, string detail)

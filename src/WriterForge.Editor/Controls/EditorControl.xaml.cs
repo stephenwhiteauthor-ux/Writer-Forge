@@ -6118,7 +6118,23 @@ namespace WriterForge.Editor.Controls
         }
 
         /// <summary>Run the writing-analysis pass over the document.</summary>
-        public AnalysisReport AnalyzeDocument() => WriterAnalysisService.Analyze(Document.Document);
+        /// <param name="characterNames">Configured character names to count (may be null/empty).</param>
+        public AnalysisReport AnalyzeDocument(IReadOnlyList<string>? characterNames = null) =>
+            WriterAnalysisService.Analyze(Document.Document, characterNames);
+
+        /// <summary>Select the text at a <see cref="DocumentTextMap"/> offset/length and scroll it into view.</summary>
+        public bool SelectTextSpan(int offset, int length)
+        {
+            DocumentTextMap map;
+            try { map = DocumentTextMap.Build(Document.Document); }
+            catch { return false; }
+            var range = map.RangeForSpan(offset, length);
+            if (range is null) return false;
+            Document.Selection.Select(range.Start, range.End);
+            range.Start.Paragraph?.BringIntoView();
+            Document.Focus();
+            return true;
+        }
 
         /// <summary>Highlight the given findings in the document (replaces any previous highlights).</summary>
         public void HighlightFindings(IEnumerable<AnalysisFinding> findings)
