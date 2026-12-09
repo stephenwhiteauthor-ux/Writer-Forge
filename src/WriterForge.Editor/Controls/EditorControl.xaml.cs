@@ -8434,6 +8434,47 @@ namespace WriterForge.Editor.Controls
         private void CtxMergeCells_Click(object sender, RoutedEventArgs e) => MergeCells();
         private void CtxSplitCells_Click(object sender, RoutedEventArgs e) => SplitCells();
 
+        /// <summary>Pick a background colour for the cell containing the caret.</summary>
+        private void CtxCellShading_Click(object sender, RoutedEventArgs e)
+        {
+            var ctx = TableContextAtCaret();
+            if (ctx is null) return;
+            var current = ctx.Value.Cell.Background as SolidColorBrush;
+            var initial = current is { Color.A: > 0 }
+                ? $"#{current.Color.R:X2}{current.Color.G:X2}{current.Color.B:X2}"
+                : null;
+            var dlg = new ColourPickerWindow(initial) { Owner = Window.GetWindow(this) };
+            if (dlg.ShowDialog() == true && dlg.ResultHex is { } hex)
+                SetCellShading(hex);
+        }
+
+        /// <summary>Remove the caret cell's background colour.</summary>
+        private void CtxClearCellShading_Click(object sender, RoutedEventArgs e) => SetCellShading(null);
+
+        /// <summary>
+        /// Set (or clear, when <paramref name="hex"/> is null) the background of
+        /// the table cell containing the caret. v1 applies to the caret cell
+        /// only — FlowDocument tables have no multi-cell selection.
+        /// </summary>
+        public bool SetCellShading(string? hex)
+        {
+            var ctx = TableContextAtCaret();
+            if (ctx is null) return false;
+            if (hex is null)
+            {
+                ctx.Value.Cell.Background = null;
+            }
+            else
+            {
+                var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));
+                brush.Freeze();
+                ctx.Value.Cell.Background = brush;
+            }
+            NoteStructureChanged();
+            SyncToolbar();
+            return true;
+        }
+
         /// <summary>Edit the caret table's alt text / decorative flag (object metadata).</summary>
         private void CtxTableAltText_Click(object sender, RoutedEventArgs e)
         {

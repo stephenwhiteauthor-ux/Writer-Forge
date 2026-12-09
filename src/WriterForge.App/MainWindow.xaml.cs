@@ -2151,9 +2151,15 @@ public partial class MainWindow : RibbonWindow
 
     private void PageSetup_Click(object sender, RoutedEventArgs e)
     {
+        var flowDoc = Editor.DocumentSurface.Document;
+        var pageW = Editor.Metadata.PageWidth is > 0 ? Editor.Metadata.PageWidth.Value
+            : flowDoc.PageWidth > 0 ? flowDoc.PageWidth : 816;
+        var pageH = Editor.Metadata.PageHeight is > 0 ? Editor.Metadata.PageHeight.Value
+            : flowDoc.PageHeight > 0 ? flowDoc.PageHeight : 1056;
         var dialog = new PageSetupWindow(
             Editor.Metadata.Header, Editor.Metadata.Footer,
-            Editor.Metadata.VerticalAlignment, Editor.Metadata.Gutter) { Owner = this };
+            Editor.Metadata.VerticalAlignment, Editor.Metadata.Gutter,
+            new Size(pageW, pageH)) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         Editor.ApplyPageSetup(dialog.PageSize, dialog.Margins, dialog.Header, dialog.Footer);
         Editor.SetGutter(dialog.Gutter);

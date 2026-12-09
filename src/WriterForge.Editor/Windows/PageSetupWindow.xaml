@@ -14,16 +14,28 @@
         </Grid.RowDefinitions>
 
         <GroupBox Header="Paper" Padding="8">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Size:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox x:Name="SizeBox" Width="180" SelectedIndex="0">
-                    <ComboBoxItem Content="Letter (8.5 × 11 in)" Tag="letter"/>
-                    <ComboBoxItem Content="A4 (210 × 297 mm)" Tag="a4"/>
-                    <ComboBoxItem Content="Legal (8.5 × 14 in)" Tag="legal"/>
-                </ComboBox>
-                <StackPanel Margin="16,0,0,0">
-                    <RadioButton x:Name="PortraitButton" Content="Portrait" IsChecked="True"/>
-                    <RadioButton x:Name="LandscapeButton" Content="Landscape" Margin="0,4,0,0"/>
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Size:" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <ComboBox x:Name="SizeBox" Width="180" SelectedIndex="0"
+                              SelectionChanged="SizeBox_SelectionChanged">
+                        <ComboBoxItem Content="Letter (8.5 × 11 in)" Tag="letter"/>
+                        <ComboBoxItem Content="A4 (210 × 297 mm)" Tag="a4"/>
+                        <ComboBoxItem Content="Legal (8.5 × 14 in)" Tag="legal"/>
+                        <ComboBoxItem Content="Custom…" Tag="custom"/>
+                    </ComboBox>
+                    <StackPanel Margin="16,0,0,0">
+                        <RadioButton x:Name="PortraitButton" Content="Portrait" IsChecked="True"/>
+                        <RadioButton x:Name="LandscapeButton" Content="Landscape" Margin="0,4,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel x:Name="CustomSizePanel" Orientation="Horizontal" Margin="0,8,0,0"
+                            Visibility="Collapsed">
+                    <TextBlock Text="Width (in):" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="CustomWidthBox" Width="60"/>
+                    <TextBlock Text="×" VerticalAlignment="Center" Margin="10,0,10,0"/>
+                    <TextBlock Text="Height (in):" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="CustomHeightBox" Width="60"/>
                 </StackPanel>
             </StackPanel>
         </GroupBox>

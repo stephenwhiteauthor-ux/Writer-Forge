@@ -697,8 +697,15 @@ namespace WriterForge.Editor.Services
                 foreach (var cell in row.Cells)
                 {
                     var tc = new WpTblCell();
-                    tc.Append(new WpTblCellPr(
-                        new WpTblWidth { Width = colWidth.ToString(), Type = WpTblWidthUnit.Dxa }));
+                    var tcPr = new WpTblCellPr(
+                        new WpTblWidth { Width = colWidth.ToString(), Type = WpTblWidthUnit.Dxa });
+                    if (CellShadingFill(cell) is { } fill)
+                        tcPr.Append(new DocumentFormat.OpenXml.Wordprocessing.Shading
+                        {
+                            Val = DocumentFormat.OpenXml.Wordprocessing.ShadingPatternValues.Clear,
+                            Fill = fill,
+                        });
+                    tc.Append(tcPr);
                     var wrote = false;
                     foreach (var block in cell.Blocks)
                     {
@@ -725,6 +732,14 @@ namespace WriterForge.Editor.Services
                 tbl.Append(tr);
             }
             parent.AppendChild(tbl);
+        }
+
+        /// <summary>Hex fill ("RRGGBB") for a cell's solid background, or null when unshaded.</summary>
+        private static string? CellShadingFill(WFTableCell cell)
+        {
+            if (cell.Background is not SolidColorBrush { Color.A: > 0 } brush) return null;
+            var c = brush.Color;
+            return $"{c.R:X2}{c.G:X2}{c.B:X2}";
         }
 
         /// <summary>Export one block into a table cell (paragraphs, nested tables, lists flattened).</summary>
@@ -1437,6 +1452,27 @@ namespace WriterForge.Editor.Services
                 foreach (var wtc in wr.Elements<WpTblCell>())
                 {
                     var wcell = new WFTableCell();
+                    // w:shd@fill → cell background (solid hex colours only;
+                    // theme references and "auto" are ignored).
+                    var fill = wtc.TableCellProperties
+                        ?.GetFirstChild<DocumentFormat.OpenXml.Wordprocessing.Shading>()
+                        ?.Fill?.Value;
+                    if (fill is { Length: >= 6 } &&
+                        !fill.Equals("auto", StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            var hex = fill.StartsWith('#') ? fill : "#" + fill;
+                            if (hex.Length == 7 && hex.Skip(1).All(Uri.IsHexDigit))
+                            {
+                                var brush = new SolidColorBrush(
+                                    (Color)ColorConverter.ConvertFromString(hex));
+                                brush.Freeze();
+                                wcell.Background = brush;
+                            }
+                        }
+                        catch { /* unparseable fill — leave cell unshaded */ }
+                    }
                     var cellBlocks = new List<Block>();
                     ImportBlocks(wtc, cellBlocks, state);
                     foreach (var b in cellBlocks) wcell.Blocks.Add(b);

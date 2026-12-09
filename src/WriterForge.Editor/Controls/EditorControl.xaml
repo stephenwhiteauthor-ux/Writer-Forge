@@ -146,6 +146,8 @@
                                 <Separator Tag="table"/>
                                 <MenuItem Header="Merge cells" Tag="table" Click="CtxMergeCells_Click"/>
                                 <MenuItem Header="Split cells" Tag="table" Click="CtxSplitCells_Click"/>
+                                <MenuItem Header="Cell Shading…" Tag="table" Click="CtxCellShading_Click"/>
+                                <MenuItem Header="Clear cell shading" Tag="table" Click="CtxClearCellShading_Click"/>
                                 <Separator Tag="table"/>
                                 <MenuItem Header="Delete row" Tag="table" Click="CtxDelRow_Click"/>
                                 <MenuItem Header="Delete column" Tag="table" Click="CtxDelCol_Click"/>
